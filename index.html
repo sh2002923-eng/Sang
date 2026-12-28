@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>스매시 테니스</title>
-<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts and a difficulty, then move with WASD, press Space for a forehand and Shift for a backhand, and fill a gauge for a special shot. Similar to family sports games and Virtua Tennis.">
+<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts and a difficulty, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -18,11 +18,14 @@
   </div>
   <div id="gauge"><span id="gaugeT">필살 게이지</span><div><i id="gaugeI"></i></div></div>
   <div class="keys" id="left"><div id="pad"><i></i></div><div class="key" id="move"><kbd>W A S D</kbd><small>이동, 방향 조준</small></div></div>
-  <div class="keys" id="right"><div class="key" id="kB"><kbd>Shift</kbd><small>백핸드</small></div><div class="key" id="kF"><kbd>Space</kbd><small>포핸드</small></div></div>
+  <div class="keys" id="right"><div class="key" id="kS"><kbd>Q, E</kbd><small>슬라이스</small></div><div class="key" id="kB"><kbd>Shift</kbd><small>백핸드</small></div><div class="key" id="kF"><kbd>Space</kbd><small>포핸드</small></div></div>
 </div>
 <div id="tools"><button id="mute">소리 켬</button><button id="pause" hidden>멈춤</button></div>
 <div id="call" role="status"></div>
 <div id="tag" aria-hidden="true"></div>
+<div id="rev" hidden></div>
+<div id="ult" hidden><span></span><b></b></div>
+<div id="flash"></div>
 <div id="vs" hidden><div class="who"><b></b><span></span></div></div>
 
 <section id="menu">
@@ -31,7 +34,7 @@
     <div id="cards"></div>
     <div id="info"><h2 id="iN"></h2><p id="iT"></p><div id="bars"></div><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button></div></div>
     <div id="nav"><button id="back">뒤로</button><button id="next" class="go">결정</button></div>
-    <p id="help">A, D로 고르고 Space로 결정, Esc로 뒤로</p>
+    <p id="help">A, D로 고르고 Space로 결정. 경기 중 Space 포핸드, Shift 백핸드, Q와 E 슬라이스</p>
   </div>
 </section>
 
@@ -41,6 +44,8 @@
     <dt>W A S D</dt><dd>이동. 칠 때 누르고 있으면 A, D는 좌우, W는 깊게, S는 짧게</dd>
     <dt>Space</dt><dd>포핸드. 공이 내 오른쪽에 올 때</dd>
     <dt>Shift</dt><dd>백핸드. 공이 내 왼쪽에 올 때</dd>
+    <dt>Q, E</dt><dd>슬라이스. Q는 왼쪽, E는 오른쪽 공. S를 누른 채 치면 드롭샷</dd>
+    <dt>네트 앞</dt><dd>바운드 전에 치면 발리, 높이 뜬 공은 스매시</dd>
     <dt>서브</dt><dd>Space로 띄우고, 공이 가장 높을 때 Space</dd>
     <dt>필살샷</dt><dd>게이지가 가득 찬 뒤 타이밍 맞게 치면 저절로 나가요</dd>
   </dl>

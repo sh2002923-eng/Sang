@@ -15,7 +15,7 @@ function drawBars(){
 }
 function showInfo(){
   const s=STEPS[step3], it=s.list[PICK[s.key]];
-  $('iN').textContent=it.name; $('iT').textContent=step3===0?it.type:it.note;
+  $('iN').textContent=it.name; $('iT').textContent=step3===0?`${it.type}, 필살샷 「${it.ult}」`:it.note;
   $('bars').hidden=step3===2; $('levels').hidden=step3!==2; if(step3<2) drawBars();
   document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===PICK[s.key]));
 }
@@ -33,7 +33,7 @@ function choose(i,quiet){
 function confirmStep(){ audioOn(); sound('ok'); if(step3<2) openStep(step3+1); else begin(); }
 function goBack(){ if(step3>0){ sound('back'); openStep(step3-1); } }
 function openMenu(n=0){
-  G.phase='menu'; G.paused=false; G.ball.live=false; G.p.mood=G.o.mood=''; for(const id of ['stop','end','hud','pause','vs']) $(id).hidden=true;
+  G.phase='menu'; G.paused=false; G.cine=G.review=null; $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; G.p.mood=G.o.mood=''; for(const id of ['stop','end','hud','pause','vs']) $(id).hidden=true;
   $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; document.body.classList.add('menu'); openStep(n); showDemo('fore');
 }
 function pickLevel(d){
@@ -56,7 +56,7 @@ function setPause(on){
 // ───────── 매 프레임 ─────────
 let prev=0, acc=0, clock=0, slowN=0; const pv=new V3();
 function hud(){
-  const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle();
+  const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
   $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild, c=CHARS[a.look]; w.className=mine?'who':'who o'; w.children[0].textContent=c.name; w.children[1].textContent=`${mine?'나':'상대'}, ${c.type}, ${RACKETS[a.racket].name} 라켓`; }
   // 다가오는 공이 어느 쪽인지 키를 밝혀 알려 준다 (쉬움, 보통)
   let lit='';
@@ -64,13 +64,19 @@ function hud(){
   $('kF').classList.toggle('lit',lit==='F'||(G.server==='p'&&(G.phase==='serve'||G.phase==='toss'))); $('kB').classList.toggle('lit',lit==='B');
   const full=G.gauge>=100; $('gaugeI').style.width=G.gauge+'%'; $('gauge').classList.toggle('full',full); $('gaugeT').textContent=full?'필살샷 준비 완료!':'필살 게이지';
   const T=G.tag, e=$('tag'), age=T?(performance.now()-T.t)/900:2;
-  if(age<1&&!intro&&!idle()){ pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp((pv.x+1)/2*W,half,W-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
+  if(age<1&&!intro&&!idle()&&!G.cine){ pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp((pv.x+1)/2*W,half,W-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
 }
 function frame(now){
   const dt=Math.min(.05,(now-prev)/1000); prev=now; if(!G.paused) clock+=dt;
   slowN=dt>.026?slowN+1:Math.max(0,slowN-1); if(slowN>50&&maxDPR>.75){ maxDPR=maxDPR>1?1:.75; slowN=0; resize(); }   // 느린 기기에서는 해상도를 낮춘다
+  $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
-  else{
+  else if(G.cine){
+    if(!G.paused) G.cine.t+=dt; const c=CHARS[PICK.char], k=G.cine.t/CINE;
+    $('ult').hidden=k<.2; $('ult').firstElementChild.textContent=c.name; $('ult').lastElementChild.textContent=c.ult; $('ult').style.setProperty('--u',c.shirt==='#ffffff'?c.trim:c.shirt);
+    $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0;
+    hud(); if(k>=1){ G.cine=null; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock); } else drawCine(clock);
+  }else{
     if(!G.paused&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
       acc+=dt*k; while(acc>=STEP){ step(STEP); acc-=STEP; }
@@ -97,6 +103,8 @@ addEventListener('keydown',e=>{
   if(/^Key[WASD]$/.test(c)){ keys.add(c); e.preventDefault(); }
   if(c==='Space'){ e.preventDefault(); if(!e.repeat) pressSwing('fore'); }
   if(c.startsWith('Shift')&&!e.repeat) pressSwing('back');
+  if(c==='KeyQ'&&!e.repeat) pressSwing('back',true);
+  if(c==='KeyE'&&!e.repeat) pressSwing('fore',true);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>setPause(true));
@@ -108,7 +116,7 @@ $('levels').onclick=e=>{ if(e.target.dataset.d){ pickLevel(+e.target.dataset.d);
 $('again').onclick=begin; $('change').onclick=$('quit').onclick=()=>openMenu(0);
 $('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
 $('mute').onclick=e=>{ audioOn(); setMuted(!muted); e.target.textContent=muted?'소리 끔':'소리 켬'; e.target.blur(); };
-$('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back');
+$('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
 $('c').onpointerdown=()=>{ if(G.phase==='intro') pressSwing('fore'); };
 const pad=$('pad'), nub=pad.firstElementChild;
 const drag=e=>{ const r=pad.getBoundingClientRect(), x=(e.clientX-r.left-r.width/2)/45, y=(e.clientY-r.top-r.height/2)/45, n=Math.max(1,Math.hypot(x,y)); stick.x=x/n; stick.y=y/n; nub.style.transform=`translate(${stick.x*36}px,${stick.y*36}px)`; };

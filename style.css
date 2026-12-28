@@ -69,6 +69,14 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 .who b{display:block;font-weight:400;font-size:clamp(44px,9vw,92px);line-height:1}
 .who span{font-size:20px}
 
+#rev{position:fixed;inset:0;border:solid #10163acc;border-width:9vh 0;pointer-events:none}
+#rev::after{content:"느린 화면";position:absolute;left:20px;bottom:18px;background:var(--red);color:#fff;border-radius:99px;padding:3px 16px}
+#ult{position:fixed;left:-4vw;right:-4vw;bottom:9%;background:var(--u);color:#fff;padding:12px 10vw 16px;transform:rotate(-4deg);border-block:8px solid #fff;pointer-events:none;animation:slam .35s var(--pop)}
+#ult span{display:block;font-size:24px;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#ult b{font-weight:400;font-size:clamp(42px,8.5vw,96px);line-height:1.05;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
+@keyframes slam{from{transform:rotate(-4deg) translateX(-100%)}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+
 .keys{position:fixed;bottom:16px;display:flex;gap:10px;align-items:end;pointer-events:none}
 #left{left:16px}#right{right:16px}
 .key{background:#fff;border-radius:16px;padding:8px 16px;text-align:center;line-height:1.25;min-height:54px;box-shadow:0 4px 0 var(--shade);transition:transform .12s}
@@ -77,8 +85,9 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 kbd{font:inherit}
 #pad{display:none}
 @media(pointer:coarse){
-  .key{pointer-events:auto;touch-action:none;min-height:86px;min-width:86px;border-radius:50%;padding:30px 6px}
-  #move,.key kbd{display:none}.key small{font-size:16px}
+  .key{pointer-events:auto;touch-action:none;min-height:78px;min-width:72px;border-radius:50%;padding:27px 4px}
+  #right{gap:6px}#kS{margin-bottom:0}
+  #move,.key kbd{display:none}.key small{font-size:15px}
   #pad{display:block;width:124px;height:124px;border-radius:50%;background:#fff9;border:3px solid #fff;pointer-events:auto;touch-action:none;position:relative}
   #pad i{position:absolute;left:36px;top:36px;width:46px;height:46px;border-radius:50%;background:var(--red)}
 }
@@ -102,4 +111,6 @@ dt{background:var(--sun);border-radius:10px;padding:1px 12px;text-align:center;a
   #help{display:none}.go{min-height:50px}
   .win{place-items:end center;padding-right:16px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(pointer:coarse) and (max-width:379px){#pad{scale:.82;transform-origin:0 100%}}
+body:has(#rev:not([hidden])) #call{top:12vh}

@@ -20,6 +20,8 @@ function sound(kind){
   ({hit(){ noise(t,.09,900,1.2); tone(320,t,.08,.2,'sine',160); },
     good(){ noise(t,.12,1300,1.7); tone(420,t,.1,.25,'sine',180); tone(1320,t+.03,.25,.1); tone(1760,t+.09,.3,.08); },
     special(){ noise(t,.5,700,2,.7); tone(180,t,.5,.35,'sawtooth',900); tone(880,t+.1,.5,.12,'square',1760); },
+    charge(){ tone(120,t,1.3,.3,'sawtooth',720); [523,659,784,1047,1319].forEach((f,i)=>tone(f,t+.25+i*.16,.25,.1,'square')); noise(t+1.25,.6,600,1.6,.6); },
+    drum(){ for(let i=0;i<16;i++) noise(t+i*.15,.09,160+i*8,.35+i*.03,1.2); },
     full(){ [660,880,1100,1320].forEach((f,i)=>tone(f,t+i*.06,.2,.12)); },
     bounce(){ noise(t,.06,420,.8); }, net(){ noise(t,.15,240,1); },
     cheer(){ noise(t,1.6,1000,.28,.5,true); [784,988,1175,1568].forEach((f,i)=>tone(f,t+i*.09,.35,.1)); },

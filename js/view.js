@@ -33,6 +33,11 @@ function buildHead(c){
     const bl=blob(M(c.skin==='#a86a44'?'#c9704e':'#ff9a8d',{transparent:true,opacity:.75}),s*.205,-.09,-.25,.05,.03,.02); bl.castShadow=false; h.add(bl);
     if(!animal){ h.add(blob(skin,s*.335,-.02,.01,.06,.075,.045)); const br=blob(hair,s*.125,.105,-.3,.055,.013,.014); br.rotation.z=-s*.15; h.add(br); }
   }
+  // 기쁠 때는 눈이 ^^ 모양이 된다
+  const eyes=h.children.filter(o=>o.position.z<-.29&&Math.abs(Math.abs(o.position.x)-.12)<.03&&o.position.y<.05), glad=new THREE.Group(); glad.visible=false; h.add(glad);
+  for(const s of [-1,1]) glad.add(mesh(new THREE.TorusGeometry(.055,.016,8,16,Math.PI),dark,s*.125,-.02,-.315));
+  const open=blob(M('#8b2f2f'),0,-.125,c.style==='bear'?-.345:-.3,.06,.05,.02); glad.add(open);
+  h.userData.face=on=>{ glad.visible=on; eyes.forEach(o=>o.visible=!on); mouth.visible=!on; };
   const mouth=mesh(new THREE.TorusGeometry(.055,.012,8,16,Math.PI),M('#8b2f2f'),0,-.09,-.318); mouth.rotation.z=Math.PI; h.add(mouth);
   if(!animal){
     h.add(blob(skin,0,-.035,-.33,.03,.026,.03));
@@ -80,10 +85,11 @@ function buildPerson(c){
   const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; holder.clear(); racket=buildRacket(RACKETS[i]); racket.scale.setScalar(1.25); holder.add(racket); },
     // a: 게임의 선수 상태, look: 바라볼 방향(라디안), t: 시간
     pose(a,t,look=0){
-      const po=poseOf(a,t), sp=Math.hypot(a.vx,a.vy), amp=clamp(sp/6,0,1), r=a.r, f=a.f;
+      const po=poseOf(a,t); head.userData.face(!!po.glad);
+      const sp=Math.hypot(a.vx,a.vy), amp=clamp(sp/6,0,1), r=a.r, f=a.f;
       const idle=a.swing?0:Math.sin(t*5)*.018, bob=Math.abs(Math.sin(a.run))*amp*.07+idle+(po.jump||0), sm=sp>.3?a.vx*r/sp:0, fm=sp>.3?a.vy*f/sp:0;
       const lean=clamp(a.vx*r/36,-.18,.18);
-      body.position.set(0,HIP+bob-.02,0); body.rotation.set((po.bow||0)-amp*Math.max(0,fm)*.18,po.turn,-lean); 
+      body.position.set(0,HIP+bob-.02,0); body.rotation.set((po.bow||0)-amp*Math.max(0,fm)*.18,po.turn,-lean+(po.sway||0)); g.rotation.y+=po.spin||0; 
       head.rotation.set(po.nod||0,clamp(look-po.turn,-1.1,1.1),0);
       const ct=Math.cos(po.turn), st=Math.sin(po.turn), sh=k=>[k*.2*b*ct+lean*.45,k*.2*b*st,SHO+bob];
       [[-1,po.off],[1,po.hand]].forEach(([k,h],i)=>{ const p=sh(k), q=[h[0],h[1],h[2]], m=lerpA(p,q,.5); m[2]-=.1; m[0]+=k*.07; const A=arms[i]; A.slv(lerpA(p,m,.8),p); A.up(p,m); A.lo(m,q); A.hand.position.set(q[0],q[2],-q[1]); });
@@ -98,16 +104,40 @@ function buildPerson(c){
 // 자세: 라켓 손, 라켓 방향, 반대 손 [옆, 앞, 높이]
 function poseOf(a,t){
   const s=a.swing;
-  if(a.mood==='cheer'){ const j=Math.abs(Math.sin(t*6))*.2, w=Math.sin(t*12)*.06; return {hand:[.36+w,.08,1.62+j],dir:[.15,.1,1],off:[-.36+w,.08,1.6+j],turn:0,jump:j,nod:.12}; }
+  if(a.mood==='cheer') return cheerPose(CHARS[a.look].id,t);
+  if(a.mood==='ult') return ultPose(a.k);
   if(a.mood==='sad') return {hand:[.3,.12,.62],dir:[.12,.35,-.8],off:[-.3,.12,.6],turn:0,bow:-.22,nod:-.45};
   if(a.mood==='pose'){ const w=Math.sin(t*3)*.03; return {hand:[.42,.2,1.0+w],dir:[.35,.12,1],off:[-.33,.02,.72],turn:-.12}; }
   if(a.toss) return {hand:[.36,-.22,1.2],dir:[.1,-.45,.75],off:[-.15,.35,1.62],turn:-.5,nod:.3};
   if(!s){ const b=Math.sin(t*5)*.02; return {hand:[.13,.4,.86+b],dir:[-.45,.35,.75],off:[-.08,.42,.95+b],turn:0}; }
-  if(s.kind==='serve'){ const k=ease(clamp((s.t-CONTACT)/.3,0,1)); return {hand:lerpA([.22,.15,1.68],[-.25,.5,.7],k),dir:lerpA([.05,.2,1],[-.4,.5,-.7],k),off:[-.3,.2,.9],turn:.4*k,jump:.14*(1-k)}; }
+  if(s.style==='smash'&&s.t<CONTACT){ const k=ease(s.t/CONTACT); return {hand:lerpA([.35,-.3,1.3],[.22,.15,1.68],k),dir:lerpA([.1,-.6,-.3],[.05,.2,1],k),off:lerpA([-.2,.3,1.65],[-.3,.25,1.1],k),turn:-.4*(1-k),jump:.22*k,nod:.3}; }
+  if(s.style==='slice'||s.style==='volley'){                    // 깎기: 위에서 아래로, 발리: 짧게 밀기
+    const v=s.style==='volley', u=s.t<CONTACT?ease(s.t/CONTACT)*.5:.5+.5*ease(clamp((s.t-CONTACT)/.2,0,1)), fo=s.kind==='fore';
+    const ang=v?(fo?lerp(-.35,1.05,u):lerp(3.5,2.1,u)):(fo?lerp(-1.1,1.5,u):lerp(4.3,1.7,u)), c=Math.cos(ang), n=Math.sin(ang);
+    const z=v?clamp(s.z-.15,.55,1.4):u<.5?lerp(1.5,clamp(s.z,.4,1.45),u*2):lerp(clamp(s.z,.4,1.45),.55,(u-.5)*2), rad=v?.5+.12*Math.sin(u*Math.PI):.56;
+    return {hand:[c*rad,n*rad+.1,z],dir:[c,n,v?.55:lerp(.8,-.25,u)],off:fo?[-.42,.25,1.1]:[-.15+.5*u,-.25*u+.2,1.1],turn:(fo?u-.5:.5-u)*(v?.5:.9),bow:s.z<.7?-.2:-.06};
+  }
+  if(s.kind==='serve'||s.style==='smash'){ const k=ease(clamp((s.t-CONTACT)/.3,0,1)); return {hand:lerpA([.22,.15,1.68],[-.25,.5,.7],k),dir:lerpA([.05,.2,1],[-.4,.5,-.7],k),off:[-.3,.2,.9],turn:.4*k,jump:.14*(1-k)}; }
   const u=s.t<CONTACT?ease(s.t/CONTACT)*.45:.45+.55*ease(clamp((s.t-CONTACT)/.22,0,1));
   const ang=s.kind==='fore'?lerp(-1.5,2.5,u):lerp(4.5,.35,u), z=u<.45?lerp(.8,s.z,u/.45):lerp(s.z,1.45,(u-.45)/.55);
   const c=Math.cos(ang), n=Math.sin(ang), hand=[c*.56,n*.56+.1,clamp(z,.5,1.45)], dir=[c,n,clamp(z-.95,-.5,.6)];
   return {hand,dir,off:s.kind==='back'?[hand[0]+dir[0]*.1,hand[1]+dir[1]*.1,hand[2]]:[-.4,.3,1.05],turn:(s.kind==='fore'?u-.45:.45-u)*1.2};
+}
+
+// 캐릭터마다 다른 득점 세리머니
+function cheerPose(id,t){
+  const b=Math.abs(Math.sin(t*6)), w=Math.sin(t*6), o={glad:true,turn:0,nod:.08};
+  if(id==='haru') return {...o,hand:[.32,.12,1.2+b*.5],dir:[.15,.1,1],off:[-.26,.3,1.0-b*.12],jump:b*.16,sway:-.08};                                  // 주먹 불끈
+  if(id==='mina'){ const j=Math.abs(Math.sin(t*3))*.24; return {...o,hand:[.6,.0,1.3],dir:[.8,0,.5],off:[-.6,0,1.35],jump:j,spin:ease(t*3/Math.PI%1)*Math.PI*2}; }  // 빙글 점프
+  if(id==='dan') return {...o,hand:[.5,.06,1.32+b*.05],dir:[-.15,.1,1],off:[-.5,.06,1.36+b*.05],bow:.1,sway:Math.sin(t*3)*.12,jump:-.05*b};                 // 알통 자랑
+  if(id==='sora') return {...o,hand:[.1+b*.12,.34,1.15],dir:[.5,.1,1],off:[-.1-b*.12,.34,1.15],sway:w*.16,jump:b*.06,nod:0};                              // 짝짝 박수
+  if(id==='gom') return {...o,hand:[.5,.1,1.2+w*.4],dir:[.3,.1,1],off:[-.5,.1,1.2-w*.4],sway:w*.26,turn:w*.35,jump:b*.05};                               // 엉덩이춤
+  return {...o,hand:[.3,.05,1.6],dir:[.2,0,1],off:[-.3,.05,1.6],jump:Math.abs(Math.sin(t*7.5))*.42,sway:Math.sin(t*3.75)*.1};                             // 깡총깡총
+}
+// 필살샷 컷신 자세. k: 0 기 모으기 → 1 라켓 치켜들기
+function ultPose(k){
+  const u=ease(clamp((k-.5)/.18,0,1)), sh=(1-u)*Math.sin(k*160)*.012;
+  return {hand:lerpA([.5+sh,-.1,.75],[.42,.1,1.68],u),dir:lerpA([.7,-.4,-.2],[.35,.1,1],u),off:lerpA([-.42+sh,.3,.95],[-.5,.05,.72],u),turn:lerp(-.35,.12,u),bow:lerp(-.16,.1,u),jump:lerp(-.09,.05,u),nod:lerp(-.12,.1,u)};
 }
 
 // ───────── 코트 3종 ─────────
@@ -198,10 +228,26 @@ function spawn(f){
   if(f.k==='hit'){ wave('#ffffff',.6); burst(5,['#ffffff'],2.4,.06); }
   if(f.k==='star'){ wave('#fff04a',1.1); burst(18,['#fff04a','#ffffff','#ffb300'],4.4,.1); }
   if(f.k==='special'){ wave('#ff4b3e',2.4); wave('#fff04a',1.5); burst(50,[RACKETS[PICK.racket].a,'#fff04a','#ffffff'],7,.14); }
+  if(f.k==='quake'){ wave(THREE_DUST[PICK.court],4); burst(40,[THREE_DUST[PICK.court],'#8a5a34'],6,.2); }
   if(f.k==='confetti') put(200,()=>({p:[rnd(-9,9),rnd(7,13),rnd(-8,14)],v:[rnd(-1,1),rnd(-1.5,0),rnd(-1,1)],s:rnd(.1,.17),c:POP[Math.random()*6|0],t:rnd(3,5),g:.5,flat:1}));
 }
 const THREE_DUST=['#ffc79a','#bfeaff','#cbb8ff'], dummy=new THREE.Object3D();
+// 세리머니 때 떠오르는 하트, 별, 음표
+const ICON=['#ff5a8a','#ffd23c','#36b3ff'].map((c,k)=>paint(96,96,g=>{ g.translate(48,50); g.fillStyle=c; g.strokeStyle='#fff'; g.lineWidth=8; g.lineJoin='round'; g.beginPath();
+  if(k===0){ g.moveTo(0,30); g.bezierCurveTo(-50,-4,-26,-42,0,-16); g.bezierCurveTo(26,-42,50,-4,0,30); }
+  if(k===1) for(let i=0;i<10;i++){ const r=i%2?15:36, a=i*Math.PI/5-Math.PI/2; g.lineTo(Math.cos(a)*r,Math.sin(a)*r); }
+  if(k===2){ g.ellipse(-10,22,15,11,-.3,0,7); g.moveTo(3,20); g.lineTo(3,-32); g.quadraticCurveTo(26,-24,24,-2); g.quadraticCurveTo(18,-14,9,-14); g.lineTo(9,20); }
+  g.closePath(); g.stroke(); g.fill(); }));
+const icons=Array.from({length:14},(_,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON[i%3],transparent:true,depthWrite:false})); s.userData.t=9; s.visible=false; dyn.add(s); return s; }); let iconT=0;
+function updateIcons(dt){
+  const a=['point','final','over'].includes(G.phase)&&[G.p,G.o].find(q=>q.mood==='cheer');
+  if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.position.set(a.x+rnd(-.75,.75),rnd(1,1.6),a.y+rnd(-.2,.3)); }
+  for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
+}
+const mark=mesh(new THREE.CircleGeometry(.05,28),new THREE.MeshBasicMaterial({color:'#2a1408',transparent:true,opacity:.8,depthWrite:false}),0,.032,0,false); mark.rotation.x=-Math.PI/2; dyn.add(mark);
+const twins=[-1,1].map(s=>{ const m=blob(new THREE.MeshBasicMaterial({color:'#fff6a0',transparent:true,opacity:.75}),0,-9,0,.12); m.castShadow=false; dyn.add(m); return m; });
 function updateFx(dt,t){
+  updateIcons(dt);
   G.fx.splice(0).forEach(spawn);
   for(let i=P.length-1;i>=0;i--){ const q=P[i]; if((q.t-=dt)<0){ P.splice(i,1); continue; } q.v[1]-=q.g*dt; for(let k=0;k<3;k++) q.p[k]+=q.v[k]*dt; if(q.p[1]<.05) q.p[1]=.05; }
   P.forEach((q,i)=>{ dummy.position.set(...q.p); dummy.rotation.set(t*4+i,t*3+i*2,i); const s=q.s*Math.min(1,q.t*4); dummy.scale.set(s,q.flat?s*.12:s,s*(q.flat?.6:1)); dummy.updateMatrix(); bits.setMatrixAt(i,dummy.matrix); bits.setColorAt(i,tc.set(q.c)); });
@@ -214,36 +260,71 @@ const cam=new THREE.PerspectiveCamera(36,1,.3,300), look=new V3(0,0,0), camTo=ne
 const menuScene=new THREE.Scene(); { menuScene.add(new THREE.HemisphereLight('#ffffff','#ffcf8a',2)); const l=new THREE.DirectionalLight('#ffffff',2.4); l.position.set(-3,5,5); l.castShadow=true; l.shadow.mapSize.set(1024,1024); Object.assign(l.shadow.camera,{left:-2,right:2,top:3,bottom:-2}); l.shadow.normalBias=.02; menuScene.add(l);
   const d=mesh(new THREE.CylinderGeometry(.82,.9,.16,56),M('#ffffff'),0,-.08,0); d.receiveShadow=true; const e=mesh(new THREE.CylinderGeometry(.95,1,.1,56),M('#ff4b3e'),0,-.18,0); menuScene.add(d,e); }
 const menuCam=new THREE.PerspectiveCamera(28,1,.1,50);
-const demo={me:true,r:1,f:-1,x:0,y:0,vx:0,vy:0,run:0,swing:null,toss:false,mood:'pose'}; let shown=null;
+const demo={me:true,look:0,r:1,f:-1,x:0,y:0,vx:0,vy:0,run:0,swing:null,toss:false,mood:'pose'}; let shown=null;
 let W=0,H=0,maxDPR=2;
 function resize(){
   W=innerWidth; H=innerHeight; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
   const tall=W<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
 }
+const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
 let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
 function placePeople(){ for(const q of people) q.g.removeFromParent(); for(const a of [G.p,G.o]){ const q=people[a.look]; q.setRacket(a.racket); dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
-  const b=G.ball, over=G.phase==='over';
+  const b=G.ball, over=G.phase==='over', rev=G.review, party=G.winner==='p'&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
   for(const a of [G.p,G.o]){
     const q=people[a.look]; if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
-    const win=over&&a.mood==='cheer', face=over&&a.me===(G.games.p>G.games.o); q.g.rotation.y=(a.me?0:Math.PI)+(face&&a.me?Math.PI:0)+(G.phase==='intro'&&a.me?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
+    const face=(over&&G.games.p>G.games.o)||party; q.g.visible=!rev; q.g.rotation.y=(a.me?0:Math.PI)+(face&&a.me?Math.PI:0)+(G.phase==='intro'&&a.me?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(a.me||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
   }
-  ball.visible=spot.visible=b.live; if(b.live){ ball.position.set(b.x,b.z+.1,b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)); }
-  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26:.1)*(i+3)/20); m.material.color.set(G.special?(i%2?'#ff4b3e':'#ffd23c'):'#fffbb0'); m.material.opacity=i/18*(G.special?.85:.45); } });
+  ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
+  twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });
+  mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
+  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:.1)*(i+3)/20); m.material.color.set(G.special?ULTC[G.special][i%2]:TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:.45); } });
   ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); }
   // 카메라
   if(G.phase==='intro'&&!calm){
     const k=G.t; if(k<1.7){ camTo.set(G.p.x+1.6-k*.5,1.5,G.p.y+4.2); lookTo.set(G.p.x+.35,.95,G.p.y); } else { camTo.set(G.o.x-1.6+(k-1.7)*.5,1.5,G.o.y+4.2); lookTo.set(G.o.x-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
+  }else if(rev){                                                  // 판독: 선 높이에서 공 자국을 본다
+    const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
+    if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
+  }else if(party){ const s=W<760?0:1.3; camTo.set(G.p.x-s,1.5,G.p.y+5.2); lookTo.set(G.p.x-s,W<760?1.6:1.35,G.p.y);
   }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=W<760?0:1.15; camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+5.2); lookTo.set(a.x+s,W<760?.2:1.1,a.y); }
   else { camTo.set(G.p.x*.22,8.6,25.2+(G.p.y-12.6)*1.1); lookTo.set(G.p.x*.12,0,1.6+(G.p.y-12.6)*.75); }
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
   renderer.render(sceneNow,cam);
+}
+// ───────── 필살샷 컷신 ─────────
+const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#ffb84d',hop:'#6cc93f'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=2;
+cineScene.add(new THREE.HemisphereLight('#ffffff','#ffd0a0',2)); { const l=new THREE.DirectionalLight('#ffffff',2.6); l.position.set(-3,4,5); cineScene.add(l); }
+const rays=mesh(new THREE.CircleGeometry(16,64),new THREE.MeshBasicMaterial({color:'#fff'}),0,1,-7,false); cineScene.add(rays);
+const props=new THREE.Group(); cineScene.add(props); let cineFor=-1;
+function cineProp(fx){
+  const g=new THREE.Group(), [a,b]=ULTC[fx], A=M(a,{emissive:a,emissiveIntensity:.35}), B=M(b,{emissive:b,emissiveIntensity:.35});
+  if(fx==='fire'){ const o=mesh(new THREE.ConeGeometry(.17,.55,14),A,0,.1,0), i=mesh(new THREE.ConeGeometry(.1,.34,14),B,0,.04,.09); g.add(blob(A,0,-.13,0,.17),o,i,blob(B,0,-.12,.09,.1)); }
+  if(fx==='curve'){ const o=mesh(new THREE.TorusGeometry(.26,.05,10,30,5),A), i=mesh(new THREE.TorusGeometry(.13,.04,10,24,5),B); g.add(o,i); }
+  if(fx==='quake') g.add(mesh(new THREE.DodecahedronGeometry(.24),A),mesh(new THREE.DodecahedronGeometry(.11),B,.24,-.12,.05));
+  if(fx==='clone'){ const s=new THREE.Shape(); for(let i=0;i<10;i++){ const r=i%2?.12:.28, q=i*Math.PI/5+Math.PI/2; s[i?'lineTo':'moveTo'](Math.cos(q)*r,Math.sin(q)*r); } g.add(mesh(new THREE.ExtrudeGeometry(s,{depth:.07,bevelSize:.03,bevelThickness:.03,bevelSegments:3}),A)); }
+  if(fx==='giant'){ g.add(blob(A,0,-.06,0,.2,.16,.08)); for(const [x,y] of [[-.21,.1],[-.08,.2],[.08,.2],[.21,.1]]) g.add(blob(A,x,y,0,.075,.09,.07)); }
+  if(fx==='hop'){ const c=mesh(new THREE.ConeGeometry(.13,.55,16),A); c.rotation.z=Math.PI; g.add(c); for(const s of [-1,0,1]){ const l=blob(B,s*.07,.38,0,.045,.15,.045); l.rotation.z=-s*.4; g.add(l); } }
+  return g;
+}
+function dressCine(){
+  const c=CHARS[PICK.char]; if(cineFor!==PICK.char){ cineFor=PICK.char; props.clear(); for(let i=0;i<9;i++) props.add(cineProp(c.fx));
+    rays.material.map=paint(1024,1024,g=>{ g.translate(512,512); g.fillStyle=CINEBG[c.fx]; g.fillRect(-512,-512,1024,1024); const R=seedRand(5); for(let i=0;i<34;i++){ const q=i/34*6.283, w=.03+R()*.07; g.fillStyle=i%3?'#ffffff44':ULTC[c.fx][1]; g.beginPath(); g.moveTo(Math.cos(q)*70,Math.sin(q)*70); g.lineTo(Math.cos(q-w)*760,Math.sin(q-w)*760); g.lineTo(Math.cos(q+w)*760,Math.sin(q+w)*760); g.fill(); } }); rays.material.needsUpdate=true; }
+  const q=people[PICK.char]; cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
+}
+function drawCine(t){
+  const k=clamp(G.cine.t/CINE,0,1), q=people[PICK.char]; if(q.g.parent!==cineScene) dressCine();
+  q.g.rotation.y=Math.PI-.15+(k<.5?0:.25*ease(clamp((k-.5)/.2,0,1))); q.pose({...demo,mood:'ult',k},t); if(!calm) rays.rotation.z=t*.5;
+  const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=W<760?1.55:1;
+  cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,1.08,out),0); cineCam.updateProjectionMatrix();
+  props.children.forEach((o,i)=>{ const a=i/9*6.283+t*(1.6+burst*3), r=.75+out*.35+burst*1.1; o.position.set(Math.cos(a)*r,1.05+Math.sin(a*2+i)*.35+burst*Math.sin(a)*.5,Math.sin(a)*r*.7-.1-burst*2.4); o.scale.setScalar(ease(clamp((k-.12-i*.02)/.15,0,1))*(1+burst*.35)); o.rotation.set(0,Math.sin(t*3+i)*.5,Math.sin(t*4+i)*.3); });
+  renderer.render(cineScene,cineCam);
 }
 function showDemo(swing){
   const q=people[PICK.char]; if(shown!==q){ people.forEach(o=>o.g.removeFromParent()); menuScene.add(q.g); shown=q; q.g.position.set(0,0,0); q.g.scale.setScalar(1); }
