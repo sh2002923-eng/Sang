@@ -31,9 +31,10 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 .bar div{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
 .bar i{height:13px;border-radius:4px;background:#e6eaf5}
 .bar .f{background:var(--sky)}.bar .up{background:#22c17a}.bar .down{background:#ffb8b1}
-#levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-#levels button{background:#eaf1ff;border-radius:14px}
-#levels [aria-pressed=true]{background:var(--ink);color:#fff}
+#modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+#levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+#modes button,#levels button{background:#eaf1ff;border-radius:14px}
+#modes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--ink);color:#fff}
 #nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
 #nav #back{background:#fff;border-radius:18px;padding:0 24px;box-shadow:0 5px 0 var(--shade)}
 .go{background:var(--red);color:#fff;border-radius:18px;font-size:25px;min-height:58px;width:100%;box-shadow:0 5px 0 #c42c22;text-shadow:0 1px 2px #8f1a12}
@@ -71,7 +72,7 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 
 #rev{position:fixed;inset:0;border:solid #10163acc;border-width:9vh 0;pointer-events:none}
 #rev::after{content:"느린 화면";position:absolute;left:20px;bottom:18px;background:var(--red);color:#fff;border-radius:99px;padding:3px 16px}
-#ult{position:fixed;left:-4vw;right:-4vw;bottom:9%;background:var(--u);color:#fff;padding:12px 10vw 16px;transform:rotate(-4deg);border-block:8px solid #fff;pointer-events:none;animation:slam .35s var(--pop)}
+#ult{position:fixed;left:-4vw;right:-4vw;bottom:9%;background:var(--u);color:#fff;padding:12px 10vw 16px;transform:rotate(-4deg);border-block:8px solid #fff;pointer-events:none;animation:slam .2s var(--pop)}
 #ult span{display:block;font-size:24px;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
 #ult b{font-weight:400;font-size:clamp(42px,8.5vw,96px);line-height:1.05;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
 @keyframes slam{from{transform:rotate(-4deg) translateX(-100%)}}

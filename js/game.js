@@ -25,7 +25,7 @@ const COURTS = [
   {name:'클레이 스타디움', note:'햇살 좋은 낮'},
   {name:'바닷가 코트', note:'야자수와 파도'},
   {name:'나이트 시티', note:'불빛 가득한 밤'}];
-const PICK = {char:0, racket:0, court:0};
+const PICK = {char:0, racket:0, court:0, mode:0};
 const total = k => clamp(CHARS[PICK.char][k]+RACKETS[PICK.racket][k],1,6);
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
 const SPIN = {
@@ -35,18 +35,21 @@ const SPIN = {
   volley:{g:11,  up:.62, go:.74, name:'발리'},
   smash: {g:11,  up:.86, go:.86, name:'스매시'}};
 const NET_ZONE = 8;       // 이 안쪽에서 바운드 전에 치면 발리
-const LEVELS = [          // 공 비행시간, 상대 속도, 반응, 실수율, 코너 공략, 서브 비행시간
-  {name:'쉬움',   T:1.6,  speed:2.5, dash:1.3, react:.35, err:.12, wide:1.9, serve:1.15},
-  {name:'보통',   T:1.35, speed:2.9, dash:1.55, react:.28, err:.10, wide:2.7, serve:.95},
-  {name:'어려움', T:1.12, speed:3.4, dash:1.75, react:.2, err:.07, wide:3.3, serve:.8}];
+const LEVELS = [          // 공 비행시간, 속도, 앞으로 달려들 때 배율, 반응, 실수율, 코너 공략, 서브 비행시간, 빈 곳을 노릴 확률, 짧은 각도, 드롭샷 확률, 내 타이밍 폭
+  {name:'쉬움',   T:1.5,  speed:2.8, dash:1.35, react:.32, err:.10,  wide:2.1,  serve:1.1, smart:.45, short:7.2, drop:0, win:1.15},
+  {name:'보통',   T:1.15, speed:3.8, dash:1.6,  react:.24, err:.065, wide:3.0,  serve:.88, smart:.7, short:6.2, drop:.05, win:.95},
+  {name:'어려움', T:1.02, speed:4.4, dash:1.75, react:.17, err:.04,  wide:3.4,  serve:.74, smart:.85, short:5.2, drop:.08, win:.88},
+  {name:'최강',   T:.9,   speed:5.1, dash:1.9,  react:.12, err:.02,  wide:3.65, serve:.66, smart:.95, short:4.6, drop:.11, win:.78}];
+const MATE = {T:1.15, speed:4.2, dash:1.3, react:.2, err:.05, wide:2.9, serve:.9, smart:.7, short:6.2, drop:.03};   // 복식 파트너
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t;
 const rnd = (a,b) => a+Math.random()*(b-a);
 
 // ───────── 상태 ─────────
-const person = me => ({me, x:0, y:me?12.6:-12.6, r:me?1:-1, f:me?-1:1, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0});
+const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0});
 const G = {phase:'menu', paused:false, level:1, t:0, time:0,
-  p:person(true), o:person(false),
+  duo:false, sv:0, recv:null, weak:false,
+  p:person('p',true), o:person('o'), q:person('p'), u:person('o'),   // 나, 상대, 파트너, 상대 2
   ball:{x:0,y:0,z:-9,vx:0,vy:0,vz:0,ax:0,g:GRAV,spin:'top',live:false,trail:[]},
   pts:{p:0,o:0}, games:{p:0,o:0}, server:'p', second:false,
   last:null, bounces:0, isServe:false, netHit:false, rally:0, best:0, land:null, plan:null, fx:[],
@@ -77,23 +80,35 @@ function drawBoard(){
 // ───────── 경기 진행 ─────────
 function newMatch(){
   G.gauge=0; G.cine=null; G.p.look=PICK.char; G.p.racket=PICK.racket;
-  G.o.look=(PICK.char+1+Math.floor(Math.random()*(CHARS.length-1)))%CHARS.length;
-  G.o.racket=Math.floor(Math.random()*RACKETS.length);
+  const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char).sort(()=>Math.random()-.5);
+  for(const a of [G.o,G.q,G.u]){ a.look=rest.pop(); a.racket=Math.floor(Math.random()*RACKETS.length); }
+  G.duo=!!PICK.mode; G.sv=0;
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
+  if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
   G.phase='intro'; $('call').classList.remove('show');
 }
+// 복식은 네 명이 게임마다 돌아가며 서브한다
+const crew = () => G.duo?[G.p,G.o,G.q,G.u]:[G.p,G.o];
+const team = t => crew().filter(a=>a.team===t);
+const server = () => crew()[G.sv];
+const halfW = () => G.duo?5.485:HALF_W;
 function setupServe(){
-  G.phase='serve'; G.t=0; G.last=null; G.bounces=0; G.netHit=false; G.rally=0; G.land=null; G.plan=null;
-  G.ball.live=false; G.ball.trail=[]; G.special=false; G.review=G.close=null; G.hist=[]; G.p.mood=G.o.mood='';
-  const s=serveSign(), mine=G.server==='p';
-  Object.assign(G.p,{x:mine?s*1.1:-s*2.9, y:mine?12.15:12.9, swing:null, toss:false, vx:0, vy:0});
-  Object.assign(G.o,{x:mine?-s*2.9:s*1.1, y:mine?-12.9:-12.15, swing:null, toss:false, vx:0, vy:0});
-  if(mine) call(G.second?'세컨드 서브':'내 서브','Space로 공을 띄우고 가장 높을 때 Space',2.2);
-  else call(G.second?'상대 세컨드 서브':'상대 서브','',1);
+  G.phase='serve'; G.t=0; G.last=null; G.bounces=0; G.netHit=false; G.rally=0; G.land=null; G.plan=null; G.weak=G.isServe=false;
+  G.ball.live=false; G.ball.trail=[]; G.special=false; G.review=G.close=null; G.hist=[];
+  G.server=server().team;
+  const s=serveSign(), sv=server(), foes=team(other(G.server));
+  G.recv=foes[G.duo&&side()<0?1:0];                            // 복식: 듀스 코트는 첫째, 애드 코트는 둘째가 받는다
+  for(const a of crew()){
+    const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:''});
+  }
+  const second=G.second?' 세컨드 서브':' 서브';
+  if(sv===G.p) call(G.second?'세컨드 서브':'내 서브','Space로 공을 띄우고 가장 높을 때 Space',2.2);
+  else call((sv===G.q?'파트너':'상대')+second,G.duo&&sv.team==='o'?(G.recv===G.p?'내가 받아요':'파트너가 받아요'):'',1.2);
   drawBoard();
 }
-function toss(who){
-  const a=G[who]; G.phase='toss'; G.t=0; a.toss=true;
+function toss(a){
+  G.phase='toss'; G.t=0; a.toss=true;
   Object.assign(G.ball,{x:a.x+a.r*.25,y:a.y+a.f*.35,z:1.35,vx:0,vy:0,vz:TOSS_V,ax:0,g:GRAV,spin:'top',live:true,trail:[]});
 }
 // 목표 지점과 비행시간으로 발사 속도를 정하고, 네트를 넘을 때까지 더 높게 띄운다
@@ -108,22 +123,22 @@ function launch(who,tx,ty,T,margin=.3,spin='top',ax=0){
   b.vx=(tx-b.x)/T-ax*T/2; b.vy=(ty-b.y)/T; b.trail=[];
   G.last=who; G.bounces=0; G.netHit=false; G.land={x:tx,y:ty}; G.rally++; G.phase='rally';
   G.best=Math.max(G.best,G.rally);
-  if(who==='p') planOpponent();
+  makePlan(other(who));
 }
 function aim(){
   const k=c=>keys.has(c)?1:0;
   return {x:clamp(k('KeyD')-k('KeyA')+stick.x,-1,1), y:clamp(k('KeyS')-k('KeyW')+stick.y,-1,1)};
 }
-function hitServe(who){
-  const a=G[who], s=serveSign(); a.toss=false; a.swing={kind:'serve',t:CONTACT,z:2.8,hit:true}; G.isServe=true;
-  if(who==='p'){
+function hitServe(a){
+  const who=a.team, k=brain(a), s=serveSign(); a.toss=false; a.swing={kind:'serve',t:CONTACT,z:2.8,hit:true}; G.isServe=true;
+  if(a.me){
     const err=Math.abs(G.t-TOSS_PEAK), m=aim();
     const q=err<.07?0:err<.16?1:2, long=Math.max(0,err-.2)*14;
     launch('p', -s*2.05+m.x*1.55+(q===2?rnd(-.5,.5):0), -(5.2+long), [.78,.95,1.2][q]*power(), .15);
     tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(12); sound(q?'hit':'good');
   }else{
-    const fault=!G.second&&Math.random()<.12;
-    launch('o', -s*rnd(.7,3.4), fault?rnd(6.9,7.8):rnd(4.4,5.9), L().serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
+    const fault=!G.second&&Math.random()<.1;
+    launch(who, -s*rnd(.6,3.6), a.f*(fault?rnd(6.6,7.6):rnd(4.4,6)), k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
@@ -145,13 +160,13 @@ const styleAt = (z,slice) => {
 // slice: 깎아 치기. kind가 'auto'면 공이 오는 쪽으로 고른다 (터치 버튼)
 function pressSwing(kind,slice=false){
   if(G.paused) return;
-  if(G.cine){ if(G.cine.t>.4) G.cine.t=9; return; }
-  if(G.phase==='review'){ if(G.t>.5) G.t=9; return; }
+  if(G.cine){ if(G.cine.t>.2) G.cine.t=9; return; }
+  if(G.phase==='review'){ if(G.t>.3) G.t=9; return; }
   if(G.phase==='point'){ if(G.t>1) G.t=9; return; }
   if(kind==='auto') kind=incoming().x>=G.p.x?'fore':'back';
   if(G.phase==='intro'){ if(G.t>.5) setupServe(); return; }
-  if(G.phase==='serve'&&G.server==='p'&&G.t>.25){ toss('p'); return; }
-  if(G.phase==='toss'&&G.server==='p'){ if(G.t>.3) hitServe('p'); return; }
+  if(G.phase==='serve'&&server()===G.p){ if(G.t>.25) toss(G.p); return; }
+  if(G.phase==='toss'&&server()===G.p){ if(G.t>.3) hitServe(G.p); return; }
   if(G.phase!=='rally'&&!(G.server==='o'&&(G.phase==='serve'||G.phase==='toss'))) return;
   if(G.p.swing&&G.p.swing.t<.34) return;
   const at=incoming(), live=G.phase==='rally'&&G.last==='o'&&at.t<.6;
@@ -160,73 +175,96 @@ function pressSwing(kind,slice=false){
 function trySwing(){
   const s=G.p.swing, b=G.ball, p=G.p;
   if(!s||s.hit||s.t<.03||s.t>.31||G.phase!=='rally'||G.last!=='o'||b.vy<=0||b.y<=0) return;
-  if(G.isServe&&G.bounces===0) return;
+  if(G.isServe&&(G.bounces===0||G.recv!==p)) return;
   const dy=b.y-contactY();
   if(dy<-.12||dy>1.7) return;
   const dx=b.x-p.x, on=s.kind==='fore'?dx:-dx, style=styleAt(b.z,s.slice), over=style==='smash';
   if(on<(over?-1.1:-.35)){ s.why=s.kind==='fore'?'공이 왼쪽이에요. Shift로 백핸드':'공이 오른쪽이에요. Space로 포핸드'; return; }
   if(on>1.72+.11*total('rng')||b.z>(over?3.2:2.7)){ s.why='공이 너무 멀어요'; return; }
   // err > 0: 일찍 휘두름, err < 0: 늦게 휘두름
-  const err=s.t-CONTACT-dy/b.vy, e=Math.abs(err), k=(.76+.08*total('tec'))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim();
+  const err=s.t-CONTACT-dy/b.vy, e=Math.abs(err), k=L().win*(.76+.08*total('tec'))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim();
   s.hit=true; s.style=style; G.isServe=false;
-  const pull=err*7/k*(s.kind==='fore'?-1:1);                     // 빠르면 당겨지고 늦으면 밀린다
+  const pull=err*10/k*(s.kind==='fore'?-1:1);                     // 빠르면 당겨지고 늦으면 밀린다
   const sp=G.gauge>=100&&q<2, ult=CHARS[PICK.char]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',...pos()});
-  if(sp){ G.gauge=0; G.slow=.35; G.shake=.35; G.cine={t:0}; } else { charge([26,12,3][q]); if(!q) G.slow=.07; }
-  const pw=power(), wild=q===2?e*6:0; let spin=style, tx=m.x*3.2+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
+  if(sp){ G.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0}; } else { charge([20,9,2][q]); if(!q) G.slow=.07; }
+  G.weak=q===2; const pw=power(), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }
   if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]*pw; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
   if(over){ depth=8.8; T=[.5,.58,.85][q]*pw; margin=.08; }
-  if(sp){ spin=ult.fx==='quake'?'smash':'top'; depth=9.2; T=.66; tx=clamp(tx,-3.3,3.3); if(ult.fx==='curve') ax=(m.x||Math.sign(-G.o.x)||1)*26; }
+  if(sp){ spin=ult.fx==='quake'?'smash':'top'; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-G.o.x)||1)*26; }
   launch('p',tx,-(depth+wild),T,margin,spin,ax);
   if(sp&&ult.fx==='hop') b.hop=(G.o.x>tx?-1:1)*5.5;
+  // 타이밍이 아주 나쁘면 네트에 걸린다 (쉬움에서는 봐준다)
+  if(!sp&&G.level&&e>.15*k&&b.y>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
   sound(sp?'charge':q&&!over?'hit':'good');
   const nm=SPIN[spin].name;
   tag(sp?ult.ult+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):style==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q);
 }
-// 상대가 공을 만날 지점을 미리 계산한다
-function planOpponent(){
-  const b={...G.ball}; let n=0,t=0;
-  while(t<5){
-    t+=STEP; b.vz-=b.g*STEP; b.vx+=b.ax*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP;
+// 공이 날아가는 동안 누가 어디서 받을지 미리 정한다 (t: 받는 팀)
+const brain = a => a.team==='o'?L():MATE;
+function makePlan(t){
+  if(t==='p'&&!G.duo){ G.plan=null; return; }
+  const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0;
+  while(T<5){
+    T+=STEP; b.vz-=b.g*STEP; b.vx+=b.ax*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP;
+    // 네트 앞에 있는 선수는 바운드 전에 끊는다
+    if(!n&&!vol&&!G.isServe&&!G.special) for(const a of ai) if(Math.abs(a.y)<NET_ZONE&&!a.skip&&b.y*sg>Math.abs(a.y)-.45){ a.skip=1; const far=Math.abs(b.x-a.x)-SIDE, k=brain(a); if(b.z>.35&&b.z<2.75&&far<(T-k.react)*k.speed*.8&&Math.random()<.6+k.smart*.35) vol={who:a,x:b.x,y:b.y,t:T,z:b.z}; }
     if(b.z<0){ if(n++) break; b.z=0; b.vz*=-SPIN[b.spin].up; b.vx*=SPIN[b.spin].go; b.vy*=SPIN[b.spin].go; b.ax=0; }
-    if(n&&(b.y<-13||(b.vz<0&&b.z<1.15))) break;
+    if(n&&(b.y*sg>13||(b.vz<0&&b.z<1.15))) break;
   }
-  const back=Math.random()<.5?1:-1;                            // 몸 옆 어느 쪽에 공을 둘지
-  G.plan={x:b.x,y:b.y,t,go:G.time+L().react+({fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0),at:G.time+t,slice:Math.random()<.22,side:b.x>1?-1:b.x<-1?1:back,
-          out:Math.abs(G.land.x)>HALF_W+.35||G.land.y<-HALF_L-.35};
+  for(const a of ai) a.skip=0;
+  const out=Math.abs(G.land.x)>halfW()+.35||G.land.y*sg>HALF_L+.35; let c=vol&&!out?vol:{x:b.x,y:b.y,t:T};
+  if(!c.who){
+    if(G.isServe) c.who=G.recv;
+    else{ const cost=a=>Math.abs(c.x-a.x)+Math.max(0,Math.abs(c.y-a.y)/Math.max(.3,T)-3.5)*(a.me?.4:1.2); c.who=team(t).reduce((m,a)=>cost(a)<cost(m)?a:m); }
+  }
+  const a=c.who, gap=c.x-a.x;
+  G.plan={...c,team:t,vol:c===vol,go:G.time+brain(a).react+(t==='o'?slowed:0),at:G.time+c.t,slice:c!==vol&&Math.random()<.22,side:Math.abs(gap)>.4?Math.sign(gap):Math.random()<.5?1:-1,out};
+  if(t==='p'&&a===G.q&&!out) G.tag={text:'맡겨!',q:1,x:a.x,y:a.y,z:1.4,t:performance.now()};
 }
-function moveOpponent(dt){
-  const o=G.o, pl=G.plan; let tx=0, ty=-12.6;
-  if(G.phase==='rally'&&G.last==='p'&&pl){
-    if(G.time<pl.go||pl.out){ tx=o.x; ty=o.y; } else { tx=pl.x-pl.side*SIDE; ty=pl.y-.4; }
-  }else if(G.phase!=='rally'){ tx=o.x; ty=o.y; }
-  const dx=tx-o.x, dy=ty-o.y, d=Math.hypot(dx,dy), v=d>.05?Math.min(L().speed*(G.special?.75:1)*(pl&&G.last==='p'&&pl.y>-9?L().dash:1),d/dt):0;
-  o.vx=d?dx/d*v:0; o.vy=d?dy/d*v:0; o.x+=o.vx*dt; o.y=Math.min(-1,o.y+o.vy*dt);
-  if(G.phase!=='rally'||G.last!=='p'||!pl||pl.out) return;
-  const left=pl.at-G.time, gap=(pl.x-o.x), reach=Math.hypot(gap,pl.y-o.y);
-  if(left<CONTACT&&!o.swing&&reach<2.6) o.swing={kind:gap*o.r>=0?'fore':'back',style:pl.slice?'slice':'top',t:0,z:clamp(G.ball.z,.5,1.9),hit:false};
-  if(left<=0&&o.swing&&!o.swing.hit){
-    o.swing.hit=true;
-    if(Math.hypot(G.ball.x-o.x,G.ball.y-o.y)>2){ return; }
-    G.isServe=false;
-    const stretch=clamp((Math.abs(G.ball.x-o.x)-1)/1,0,1), miss=Math.random()<L().err+stretch*.22+(G.ball.spin==='slice'?.04:0), lob=G.p.y<6.5&&Math.random()<.4;
-    const w=L().wide; let x=Math.random()<.6?-Math.sign(G.p.x||1)*rnd(.4,w):rnd(-w,w), y=rnd(7,10.2);
-    if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*rnd(4.5,5.4); else y=rnd(12.3,13.4); }
-    if(lob&&!miss) y=10.6;
-    G.special=false; G.fx.push({k:'hit',...pos()});
-    launch('o',x,y,lob?1.95:L().T*(1+stretch*.25)*(pl.slice?1.15:1),.3,pl.slice&&!lob?'slice':'top'); sound('hit');
+function moveAI(a,dt){
+  const pl=G.plan, k=brain(a), rally=G.phase==='rally', mine=rally&&pl&&pl.team===a.team&&G.last!==a.team&&pl.who===a, sg=-a.f; let tx=a.x, ty=a.y, sp=k.speed;
+  if(mine){
+    if(G.time>=pl.go&&!pl.out){ tx=pl.x-pl.side*SIDE; ty=pl.y+sg*.4; if(Math.abs(pl.y)<9||a===G.q) sp*=k.dash; }
+  }else if(rally){
+    if(!G.duo){ tx=0; ty=sg*12.6; }
+    else{                                                      // 짝과 반대쪽 절반을 지킨다
+      const m=team(a.team).find(q=>q!==a); if(m.x*a.home>1.2) a.home=-a.home;
+      tx=a.home*2.6+clamp(G.ball.x*.15,-.6,.6); ty=sg*(a.net&&Math.abs(m.y)>NET_ZONE?4.2:12.3);
+    }
   }
+  if(G.special&&a.team==='o') sp*=.75;
+  const dx=tx-a.x, dy=ty-a.y, d=Math.hypot(dx,dy), v=d>.05?Math.min(sp,d/dt):0, e=1-Math.exp(-16*dt);
+  a.vx=lerp(a.vx,d?dx/d*v:0,v*dt>=d?1:e); a.vy=lerp(a.vy,d?dy/d*v:0,v*dt>=d?1:e); a.x+=a.vx*dt; a.y=sg*Math.max(1,(a.y+a.vy*dt)*sg);
+  if(!mine||pl.out) return;
+  const left=pl.at-G.time, gap=pl.x-a.x;
+  if(left<CONTACT&&!a.swing&&Math.hypot(gap,pl.y-a.y)<2.6) a.swing={kind:gap*a.r>=0?'fore':'back',style:pl.vol?(pl.z>1.85?'smash':'volley'):pl.slice?'slice':'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
+  if(left<=0&&a.swing&&!a.swing.hit){ a.swing.hit=true; if(Math.hypot(G.ball.x-a.x,G.ball.y-a.y)<=2) hitAI(a,k); }
+}
+function hitAI(a,k){
+  G.isServe=false;
+  let st=a.swing.style;
+  const foes=team(other(a.team)), HW=halfW(), stretch=clamp(Math.abs(G.ball.x-a.x)-1,0,1), miss=Math.random()<k.err+stretch*.18+(G.ball.spin==='slice'?.03:0);
+  const wide=k.wide+(G.duo?1.1:0), net=foes.some(f=>Math.abs(f.y)<6.5), lob=st==='top'&&net&&Math.random()<(G.duo?.18:.35);
+  // 여러 후보 중 상대 선수들에게서 가장 먼 곳을 고른다
+  const xs=Array.from({length:Math.random()<k.smart?6:1},()=>rnd(-wide,wide)), room=x=>Math.min(...foes.map(f=>Math.abs(x-f.x-f.vx*.25)+(Math.abs(f.y)<NET_ZONE?0:.6)));
+  let x=xs.reduce((m,v)=>room(v)>room(m)?v:m), y=rnd(k.short,10.8);
+  if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*(HW+rnd(.15,1.1)); else y=rnd(12.05,13.2); } else if(lob) y=10.7;
+  else if((st==='top'||st==='slice')&&foes.every(f=>Math.abs(f.y)>11)&&Math.random()<k.drop){ st='drop'; y=rnd(2.6,3.8); }
+  const weak=a.team==='o'&&G.weak?.87:1, T=lob?1.95:st==='drop'?1.15:st==='smash'?.6:st==='volley'?k.T*.72:k.T*(1+stretch*.22)*(st==='slice'?1.15:1)*weak;
+  G.special=false; G.fx.push({k:st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE;
+  launch(a.team,x,-Math.sign(a.y)*y,T,st==='smash'||st==='volley'?.12:.3,lob?'top':st); sound('hit');
 }
 function movePlayer(dt){
-  const p=G.p, m=aim(), serving=G.server==='p'&&(G.phase==='serve'||G.phase==='toss');
-  let v=(G.phase==='toss'&&serving)||G.phase==='point'||G.phase==='final'?0:5.7+.4*total('spd'); if(p.swing) v*=.55;
+  const p=G.p, m=aim(), serving=server()===p&&(G.phase==='serve'||G.phase==='toss');
+  let v=(G.phase==='toss'&&serving)||G.phase==='point'||G.phase==='final'?0:4.3+.35*total('spd'); if(p.swing) v*=.55;
   const n=Math.max(1,Math.hypot(m.x,m.y));
   const k=1-Math.exp(-14*dt);
   p.vx=lerp(p.vx,m.x/n*v,k); p.vy=lerp(p.vy,serving?0:m.y/n*v,k);
   p.x+=p.vx*dt; p.y+=p.vy*dt;
   if(serving){ const s=serveSign(); p.x=s>0?clamp(p.x,.3,3.9):clamp(p.x,-3.9,-.3); }
-  p.x=clamp(p.x,-7,7); p.y=clamp(p.y,1.2,15.3);
+  p.x=clamp(p.x,-7.6,7.6); p.y=clamp(p.y,1.2,15.3);
   // 스윙 중에는 공 쪽으로 살짝 발을 뻗어 준다
   const s=p.swing, b=G.ball;
   if(s&&!s.hit&&G.phase==='rally'&&G.last==='o'&&b.vy>0){
@@ -237,11 +275,11 @@ function movePlayer(dt){
 function endPoint(winner,why){
   if(G.phase==='point') return;
   G.phase='point'; G.t=0; G.isServe=false; G.winner=winner; G.special=false; G.second=false;
-  G.p.mood=winner==='p'?'cheer':'sad'; G.o.mood=winner==='o'?'cheer':'sad'; G.hype=1.8;
+  for(const a of crew()) a.mood=a.team===winner?'cheer':'sad'; G.hype=1.8;
   const w=G.pts; w[winner]++;
   let big=winner==='p'?'득점':'실점', small=why;
   if(w[winner]>=4&&w[winner]-w[other(winner)]>=2){
-    G.games[winner]++; G.pts={p:0,o:0}; G.server=other(G.server);
+    G.games[winner]++; G.pts={p:0,o:0}; G.sv=(G.sv+1)%crew().length;
     big=winner==='p'?'게임 획득':'게임 내줌';
     if(G.games[winner]>=WIN_GAMES) G.phase='final';
   }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
@@ -256,14 +294,14 @@ function fault(why){
 function overLine(serve,far){
   const b=G.ball, y=b.y*far;
   if(y<0) return [9,false];
-  const ax=Math.abs(b.x)-HALF_W-.095, ys=y-(serve?BOX+.095:HALF_L+.11), xs=serve?Math.max(ax,b.x*serveSign()-.095):ax;
+  const ax=Math.abs(b.x)-(serve?HALF_W:halfW())-.095, ys=y-(serve?BOX+.095:HALF_L+.11), xs=serve?Math.max(ax,b.x*serveSign()-.095):ax;
   return [Math.max(xs,ys),xs>ys];                              // [거리, 옆줄 기준인지]
 }
 function after(){ const b={...G.ball}, r=[]; for(let i=0;i<16;i++){ b.vz-=b.g*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP; r.push([b.x,b.y,Math.max(0,b.z)]); } return r; }
 // 아슬아슬한 공은 느린 화면으로 판독한다
-const REVIEW={show:2.5, end:4.1};
+const REVIEW={show:1.4, end:2.4};
 function review(r,then){
-  G.phase='review'; G.t=0; G.review={...r,then,said:false}; G.isServe=false; G.fx.length=0; G.p.swing=G.o.swing=null; call('비디오 판독','선에 닿았을까요?',9); sound('drum');
+  G.phase='review'; G.t=0; G.review={...r,then,said:false}; G.isServe=false; G.fx.length=0; for(const a of crew()) a.swing=null; call('비디오 판독','선에 닿았을까요?',9); sound('drum');
 }
 function stepReview(dt){
   const r=G.review, b=G.ball, k=clamp(G.t/REVIEW.show,0,1), n=r.path.length-1;
@@ -272,7 +310,7 @@ function stepReview(dt){
   b.x=lerp(p[0],q[0],f); b.y=lerp(p[1],q[1],f); b.z=lerp(p[2],q[2],f); r.landed=k>=.72; G.hype=Math.max(G.hype,.25);
   if(!r.said&&G.t>=REVIEW.show){
     r.said=true; const cm=Math.max(1,Math.round(Math.abs(r.m)*100));
-    call(r.out?'아웃!':'인!',r.out?`${cm}cm 차이로 나갔어요`:'선에 닿았어요',1.6); sound(r.out?'aww':'full');
+    call(r.out?'아웃!':'인!',r.out?`${cm}cm 차이로 나갔어요`:'선에 닿았어요',1); sound(r.out?'aww':'full');
   }
   if(G.t>=REVIEW.end){ const go=r.then; G.review=G.close=null; b.trail=[]; G.phase='rally'; $('call').classList.remove('show'); go(); return; }
   if(callTimer>0&&(callTimer-=dt)<=0) $('call').classList.remove('show');
@@ -288,12 +326,12 @@ function bounce(){
   if(G.netHit) return serve?fault('네트'):endPoint(other(h),h==='p'?'네트에 걸렸어요':'상대 네트');
   if(G.bounces===1){
     const [m,side]=overLine(serve,far), out=m>0, mk=()=>({x:b.x,y:b.y,m,side,out,path:[...G.hist.slice(-60),[b.x,b.y,0],...after()],base:Math.max(0,Math.min(60,G.hist.length))});
-    if(b.hop&&!out){ b.vx+=b.hop; b.hop=0; planOpponent(); G.plan.go=G.time+.16; G.fx.push({k:'star',...pos()}); }
+    if(b.hop&&!out){ b.vx+=b.hop; b.hop=0; makePlan('o'); G.plan.go=G.time+.16; G.fx.push({k:'star',...pos()}); }
     if(G.special==='quake'&&!out){ G.shake=.4; G.fx.push({k:'quake',x:b.x,y:b.y,z:.05}); }
-    G.close=!out&&m>-.18?mk():null;
+    G.close=!out&&m>-.1?mk():null;
     if(out){
       const end=()=>serve?fault('서비스 박스 밖'):endPoint(other(h),h==='p'?'아웃':'상대 아웃');
-      m<.5?review(mk(),end):end();
+      m<.3?review(mk(),end):end();
     }
   }else{
     wonBy(h, h==='p'?(serve?'서브 에이스':'상대가 못 받았어요'):(G.missWhy||'공을 놓쳤어요'));
@@ -302,15 +340,15 @@ function bounce(){
 function step(dt){
   G.time+=dt; G.t+=dt; const b=G.ball;
   if(G.phase==='review'){ stepReview(dt); return; }
-  movePlayer(dt); moveOpponent(dt);
-  for(const a of [G.p,G.o]){
+  movePlayer(dt); for(const a of crew()) if(!a.me) moveAI(a,dt);
+  for(const a of crew()){
     a.run+=Math.hypot(a.vx,a.vy)*dt*2.6;
     if(a.swing&&(a.swing.t+=dt)>SWING){ if(a.me&&!a.swing.hit) G.missWhy=a.swing.why||G.missWhy; a.swing=null; }
   }
   trySwing();
   if(b.live){
     const y0=b.y; b.vz-=b.g*dt; b.vx+=b.ax*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
-    if(y0*b.y<0&&b.z<NET&&Math.abs(b.x)<5.3){ b.y=y0; b.vy*=-.12; b.vx*=.3; b.vz*=.3; G.netHit=true; sound('net'); }
+    if(y0*b.y<0&&b.z<NET&&Math.abs(b.x)<5.95){ b.y=y0; b.vy*=-.12; b.vx*=.3; b.vz*=.3; G.netHit=true; sound('net'); }
     if(b.z<=0&&b.vz<0) G.phase==='toss'?0:bounce();
     if(G.phase==='rally'){ G.hist.push([b.x,b.y,Math.max(0,b.z)]); if(G.hist.length>66) G.hist.shift(); }
     if((G.phase==='rally')&&Math.abs(b.y)>17.5&&G.bounces===1) wonBy(G.last,G.last==='p'?'상대가 못 받았어요':(G.missWhy||'공을 놓쳤어요'));
@@ -319,10 +357,10 @@ function step(dt){
   if(G.phase==='rally'&&G.last==='p') G.missWhy='';
   G.hype=Math.max(0,G.hype-dt);
   if(G.phase==='intro'){ if(G.t>3.4) setupServe(); }
-  else if(G.phase==='serve'&&G.server==='o'&&G.t>1.3) toss('o');
+  else if(G.phase==='serve'&&server()!==G.p&&G.t>1.3) toss(server());
   else if(G.phase==='toss'){
-    if(G.server==='o'&&G.t>=TOSS_PEAK) hitServe('o');
-    else if(b.z<1.2&&b.vz<0){ G.phase='serve'; G.t=0; b.live=false; G[G.server].toss=false; call('다시 띄우세요','가장 높을 때 Space',1.2); }
+    if(server()!==G.p&&G.t>=TOSS_PEAK) hitServe(server());
+    else if(b.z<1.2&&b.vz<0){ G.phase='serve'; G.t=0; b.live=false; server().toss=false; call('다시 띄우세요','가장 높을 때 Space',1.2); }
   }
   else if(G.phase==='fault'&&G.t>1.2) setupServe();
   else if(G.phase==='point'&&G.t>(G.winner==='p'?3:1.9)) setupServe();
@@ -331,8 +369,9 @@ function step(dt){
 }
 function finish(){
   G.phase='over'; G.ball.live=false; const win=G.games.p>G.games.o;
-  G.p.mood=win?'cheer':'sad'; G.o.mood=win?'sad':'cheer'; G.hype=6; G.fx.push({k:'confetti'}); if(win) sound('cheer');
+  for(const a of crew()) a.mood=(a.team==='p')===win?'cheer':'sad'; G.hype=6;
+  if(G.duo){ const [a,m]=team(win?'p':'o'); m.x=a.x-1.45; m.y=a.y; } G.fx.push({k:'confetti'}); if(win) sound('cheer');
   $('endT').textContent=win?'승리!':'아쉬운 패배';
-  $('endS').textContent=`${L().name} 난이도, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
+  $('endS').textContent=`${G.duo?'복식':'단식'}, ${L().name} 난이도, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
   $('end').hidden=false; $('hud').hidden=true; $('call').classList.remove('show');
 }

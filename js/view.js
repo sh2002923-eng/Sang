@@ -240,7 +240,7 @@ const ICON=['#ff5a8a','#ffd23c','#36b3ff'].map((c,k)=>paint(96,96,g=>{ g.transla
   g.closePath(); g.stroke(); g.fill(); }));
 const icons=Array.from({length:14},(_,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON[i%3],transparent:true,depthWrite:false})); s.userData.t=9; s.visible=false; dyn.add(s); return s; }); let iconT=0;
 function updateIcons(dt){
-  const a=['point','final','over'].includes(G.phase)&&[G.p,G.o].find(q=>q.mood==='cheer');
+  const a=['point','final','over'].includes(G.phase)&&crew().filter(q=>q.mood==='cheer').sort(()=>Math.random()-.5)[0];
   if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.position.set(a.x+rnd(-.75,.75),rnd(1,1.6),a.y+rnd(-.2,.3)); }
   for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
 }
@@ -270,28 +270,28 @@ function resize(){
 const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
 let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
-function placePeople(){ for(const q of people) q.g.removeFromParent(); for(const a of [G.p,G.o]){ const q=people[a.look]; q.setRacket(a.racket); dyn.add(q.g); } }
+function placePeople(){ for(const q of people) q.g.removeFromParent(); for(const a of crew()){ const q=people[a.look]; q.setRacket(a.racket); dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
   const b=G.ball, over=G.phase==='over', rev=G.review, party=G.winner==='p'&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
-  for(const a of [G.p,G.o]){
+  for(const a of crew()){ const near=a.team==='p';
     const q=people[a.look]; if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
-    const face=(over&&G.games.p>G.games.o)||party; q.g.visible=!rev; q.g.rotation.y=(a.me?0:Math.PI)+(face&&a.me?Math.PI:0)+(G.phase==='intro'&&a.me?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
-    const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(a.me||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
+    const face=(over&&G.games.p>G.games.o)||party; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
+    const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
   }
   ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
   twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
   trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:.1)*(i+3)/20); m.material.color.set(G.special?ULTC[G.special][i%2]:TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:.45); } });
-  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); }
+  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); ringM.color.set(G.plan&&G.plan.who!==G.p?'#ffffff':'#fff04a'); }
   // 카메라
   if(G.phase==='intro'&&!calm){
-    const k=G.t; if(k<1.7){ camTo.set(G.p.x+1.6-k*.5,1.5,G.p.y+4.2); lookTo.set(G.p.x+.35,.95,G.p.y); } else { camTo.set(G.o.x-1.6+(k-1.7)*.5,1.5,G.o.y+4.2); lookTo.set(G.o.x-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
+    const k=G.t, w=G.duo?.68:0, z=G.duo?4.9:4.2; if(k<1.7){ camTo.set(G.p.x-w+1.6-k*.5,1.5,G.p.y+z); lookTo.set(G.p.x-w+.35,.95,G.p.y); } else { camTo.set(G.o.x+w-1.6+(k-1.7)*.5,1.5,G.o.y+z); lookTo.set(G.o.x+w-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
   }else if(rev){                                                  // 판독: 선 높이에서 공 자국을 본다
     const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
     if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
   }else if(party){ const s=W<760?0:1.3; camTo.set(G.p.x-s,1.5,G.p.y+5.2); lookTo.set(G.p.x-s,W<760?1.6:1.35,G.p.y);
-  }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=W<760?0:1.15; camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+5.2); lookTo.set(a.x+s,W<760?.2:1.1,a.y); }
+  }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=(W<760?0:1.15)-(G.duo?.5:0); camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+(G.duo?6:5.2)); lookTo.set(a.x+s,W<760?.2:1.1,a.y); }
   else { camTo.set(G.p.x*.22,8.6,25.2+(G.p.y-12.6)*1.1); lookTo.set(G.p.x*.12,0,1.6+(G.p.y-12.6)*.75); }
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
@@ -299,7 +299,7 @@ function drawMatch(dt,t,snap){
   renderer.render(sceneNow,cam);
 }
 // ───────── 필살샷 컷신 ─────────
-const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#ffb84d',hop:'#6cc93f'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=2;
+const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#ffb84d',hop:'#6cc93f'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15;
 cineScene.add(new THREE.HemisphereLight('#ffffff','#ffd0a0',2)); { const l=new THREE.DirectionalLight('#ffffff',2.6); l.position.set(-3,4,5); cineScene.add(l); }
 const rays=mesh(new THREE.CircleGeometry(16,64),new THREE.MeshBasicMaterial({color:'#fff'}),0,1,-7,false); cineScene.add(rays);
 const props=new THREE.Group(); cineScene.add(props); let cineFor=-1;
