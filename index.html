@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>클레이코트 테니스</title>
+<meta name="claude:search" content="A browser tennis game seen from behind the player on a sunlit clay court. Move with WASD, press Space for a forehand and Shift for a backhand, and play full games with serves, deuce and three difficulty levels against a computer opponent. An arcade sports game in Korean, similar to Virtua Tennis.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--green:#123f35;--clay:#c9542c;--ball:#dcf23c;--cream:#fff6e6;--title:"Black Han Sans","Noto Sans KR",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--clay);color:var(--cream);font:500 16px/1.5 "Noto Sans KR",sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--ball);outline-offset:3px}
+[hidden]{display:none!important}
+
+#board{position:fixed;top:16px;left:16px;background:var(--green);border-radius:6px;overflow:hidden;box-shadow:0 4px 0 #0005}
+#board div{display:grid;grid-template-columns:18px 64px 34px 44px;align-items:center;height:34px;padding-left:8px;font-weight:700}
+#board div+div{border-top:1px solid #fff3}
+#board i{width:9px;height:9px;border-radius:50%;background:var(--ball);visibility:hidden}
+#board .on i{visibility:visible}
+#board b{text-align:center;font-variant-numeric:tabular-nums}
+#board b+b{background:var(--cream);color:var(--green);height:100%;line-height:34px}
+#tools{position:fixed;top:16px;right:16px;display:flex;gap:8px}
+#tools button{background:var(--green);border-radius:6px;padding:0 14px;font-weight:700}
+
+#call{position:fixed;top:16px;left:50%;translate:-50% 0;width:max-content;max-width:calc(100% - 32px);text-align:center;font:clamp(28px,4.5vw,42px)/1.05 var(--title);background:#123f35f0;border-radius:8px;padding:10px 20px;pointer-events:none;opacity:0;transition:opacity .15s}
+#call.show{opacity:1}
+#call small{display:block;font:700 17px/1.4 "Noto Sans KR",sans-serif;margin-top:4px}
+@media(max-width:760px){#call{top:100px}}
+
+.keys{position:fixed;bottom:16px;display:flex;gap:10px;align-items:end;pointer-events:none}
+#left{left:16px}#right{right:16px}
+.key{background:#123f35e6;border-radius:8px;padding:8px 14px;font-weight:700;text-align:center;line-height:1.3;min-height:52px}
+.key small{display:block;font-weight:500;font-size:13px}
+.key.lit{background:var(--ball);color:#17301d}
+#pad{display:none}
+@media(pointer:coarse){
+  .key{pointer-events:auto;touch-action:none;min-height:84px;min-width:84px;border-radius:50%;padding:18px 6px}
+  #right{flex-direction:row}#move,.key kbd{display:none}
+  #pad{display:block;width:124px;height:124px;border-radius:50%;background:#123f3599;border:2px solid #fff6;pointer-events:auto;touch-action:none;position:relative}
+  #pad i{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:var(--cream)}
+}
+kbd{font:inherit}
+
+.panel{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:#0d2c2580}
+.panel>div{background:var(--green);border-radius:14px;padding:clamp(20px,4vw,36px);width:min(560px,100%);box-shadow:0 10px 0 #0004}
+h1,h2{font:400 clamp(34px,7vw,50px)/1.05 var(--title);margin:0 0 14px}
+.panel p{margin:0 0 16px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0 0 20px}
+dt{font-weight:700;background:var(--cream);color:var(--green);border-radius:5px;padding:1px 10px;text-align:center;align-self:start}
+dd{margin:0}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.levels button{background:#ffffff1f;border-radius:8px;font-weight:700}
+.levels [aria-pressed=true]{background:var(--cream);color:var(--green)}
+.go{width:100%;background:var(--ball);color:#17301d;border-radius:8px;font:400 24px/1 var(--title);min-height:56px}
+@media(prefers-reduced-motion:reduce){#call{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="테니스 코트"></canvas>
+<div id="board" aria-label="점수판">
+  <div id="rowP"><i></i><span>나</span><b id="gP">0</b><b id="sP">0</b></div>
+  <div id="rowO"><i></i><span>상대</span><b id="gO">0</b><b id="sO">0</b></div>
+</div>
+<div id="tools"><button id="mute">소리 켬</button><button id="pause">멈춤</button></div>
+<div id="call" role="status"></div>
+<div class="keys" id="left">
+  <div id="pad"><i></i></div>
+  <div class="key" id="move"><kbd>W A S D</kbd><small>이동, 방향 조준</small></div>
+</div>
+<div class="keys" id="right">
+  <div class="key" id="kB"><kbd>Shift</kbd><small>백핸드</small></div>
+  <div class="key" id="kF"><kbd>Space</kbd><small>포핸드</small></div>
+</div>
+
+<section class="panel" id="menu"><div>
+  <h1>클레이코트 테니스</h1>
+  <dl>
+    <dt>W A S D</dt><dd>이동. 칠 때 누르고 있으면 A, D는 좌우, W는 깊게, S는 짧게</dd>
+    <dt>Space</dt><dd>포핸드. 공이 내 오른쪽에 올 때</dd>
+    <dt>Shift</dt><dd>백핸드. 공이 내 왼쪽에 올 때</dd>
+    <dt>서브</dt><dd>Space로 띄우고, 공이 가장 높을 때 Space</dd>
+  </dl>
+  <div class="levels" id="levels">
+    <button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button>
+  </div>
+  <button class="go" id="start">경기 시작</button>
+  <p style="margin:12px 0 0">3게임을 먼저 따면 승리</p>
+</div></section>
+<section class="panel" id="stop" hidden><div>
+  <h2>잠시 멈춤</h2><p>P 또는 Esc로 이어서 할 수 있어요.</p>
+  <button class="go" id="resume">이어서 하기</button>
+  <button id="quit" style="background:none;width:100%;margin-top:8px;font-weight:700">처음으로</button>
+</div></section>
+<section class="panel" id="end" hidden><div>
+  <h2 id="endT"></h2><p id="endS"></p>
+  <button class="go" id="again">다시 하기</button>
+</div></section>
+
+<script>
+// ───────── 상수. 단위는 m, s. x: 좌우, y: 앞뒤(네트 0, 내 쪽 +), z: 높이 ─────────
+const HALF_W = 4.115, HALF_L = 11.885, BOX = 6.4, NET = .95, GRAV = 11, STEP = 1/120;
+const WIN_GAMES = 3;
+const CONTACT = .13;      // 키를 누른 뒤 라켓이 공을 맞히는 이상적인 시점
+const SWING = .5;         // 스윙 동작 길이
+const TOSS_V = 6.4, TOSS_PEAK = TOSS_V/GRAV;
+const LEVELS = [          // 공 비행시간, 상대 속도, 반응, 실수율, 코너 공략, 서브 비행시간
+  {name:'쉬움',   T:1.6,  speed:2.5, react:.35, err:.12, wide:1.9, serve:1.15},
+  {name:'보통',   T:1.35, speed:2.9, react:.28, err:.10, wide:2.7, serve:.95},
+  {name:'어려움', T:1.12, speed:3.4, react:.2, err:.07, wide:3.3, serve:.8}];
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t;
+const rnd = (a,b) => a+Math.random()*(b-a);
+
+// ───────── 상태 ─────────
+const person = me => ({me, x:0, y:me?12.6:-12.6, r:me?1:-1, f:me?-1:1, vx:0, vy:0, run:0, swing:null, toss:false});
+const G = {phase:'menu', paused:false, level:1, t:0, time:0,
+  p:person(true), o:person(false),
+  ball:{x:0,y:0,z:-9,vx:0,vy:0,vz:0,live:false,trail:[]},
+  pts:{p:0,o:0}, games:{p:0,o:0}, server:'p', second:false,
+  last:null, bounces:0, isServe:false, netHit:false, rally:0, best:0, land:null, plan:null, dust:[]};
+const keys = new Set(), stick = {x:0,y:0};
+const L = () => LEVELS[G.level];
+const other = w => w==='p'?'o':'p';
+const side = () => (G.pts.p+G.pts.o)%2===0 ? 1 : -1;           // 듀스 코트 1, 애드 코트 -1
+const serveSign = () => side()*(G.server==='p'?1:-1);           // 서버가 서는 x 부호
+
+// ───────── 소리 ─────────
+let AC=null, muted=false;
+function sound(kind){
+  if(muted||!AC) return;
+  const t=AC.currentTime, len={hit:.09,good:.12,bounce:.06,net:.15,cheer:1.4}[kind];
+  const buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){const k=i/d.length; d[i]=(Math.random()*2-1)*(kind==='cheer'?Math.sin(k*Math.PI):(1-k)**3);}
+  const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+  s.buffer=buf; f.type='bandpass';
+  f.frequency.value={hit:900,good:1300,bounce:420,net:240,cheer:1000}[kind]; f.Q.value=kind==='cheer'?.5:1.6;
+  g.gain.value={hit:1.3,good:1.9,bounce:.8,net:.9,cheer:.22}[kind];
+  s.connect(f).connect(g).connect(AC.destination); s.start(t);
+}
+
+// ───────── 화면 글자 ─────────
+let callTimer=0;
+function call(big,small='',sec=1.1){
+  const e=$('call'); e.textContent=big;
+  if(small){const s=document.createElement('small'); s.textContent=small; e.append(s);}
+  e.classList.add('show'); callTimer=sec;
+}
+function drawBoard(){
+  const {p,o}=G.pts, name=(a,b)=>a>=3&&b>=3?(a>b?'AD':'40'):['0','15','30','40'][Math.min(a,3)];
+  $('sP').textContent=name(p,o); $('sO').textContent=name(o,p);
+  $('gP').textContent=G.games.p; $('gO').textContent=G.games.o;
+  $('rowP').classList.toggle('on',G.server==='p'); $('rowO').classList.toggle('on',G.server==='o');
+}
+
+// ───────── 경기 진행 ─────────
+function newMatch(){
+  G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
+}
+function setupServe(){
+  G.phase='serve'; G.t=0; G.last=null; G.bounces=0; G.netHit=false; G.rally=0; G.land=null; G.plan=null;
+  G.ball.live=false; G.ball.trail=[];
+  const s=serveSign(), mine=G.server==='p';
+  Object.assign(G.p,{x:mine?s*1.1:-s*2.9, y:mine?12.15:12.9, swing:null, toss:false, vx:0, vy:0});
+  Object.assign(G.o,{x:mine?-s*2.9:s*1.1, y:mine?-12.9:-12.15, swing:null, toss:false, vx:0, vy:0});
+  if(mine) call(G.second?'세컨드 서브':'내 서브','Space로 공을 띄우고 가장 높을 때 Space',2.2);
+  else call(G.second?'상대 세컨드 서브':'상대 서브','',1);
+  drawBoard();
+}
+function toss(who){
+  const a=G[who]; G.phase='toss'; G.t=0; a.toss=true;
+  Object.assign(G.ball,{x:a.x+a.r*.25,y:a.y+a.f*.35,z:1.35,vx:0,vy:0,vz:TOSS_V,live:true,trail:[]});
+}
+// 목표 지점과 비행시간으로 발사 속도를 정하고, 네트를 넘을 때까지 더 높게 띄운다
+function launch(who,tx,ty,T,margin=.3){
+  const b=G.ball, frac=b.y/(b.y-ty);
+  for(let i=0;i<80;i++,T+=.03){
+    b.vz=(GRAV*T*T/2-b.z)/T;
+    const tn=frac*T;
+    if(frac<=0||b.z+b.vz*tn-GRAV*tn*tn/2>NET+margin) break;
+  }
+  b.vx=(tx-b.x)/T; b.vy=(ty-b.y)/T; b.trail=[];
+  G.last=who; G.bounces=0; G.netHit=false; G.land={x:tx,y:ty}; G.rally++; G.phase='rally';
+  G.best=Math.max(G.best,G.rally);
+  if(who==='p') planOpponent();
+}
+function aim(){
+  const k=c=>keys.has(c)?1:0;
+  return {x:clamp(k('KeyD')-k('KeyA')+stick.x,-1,1), y:clamp(k('KeyS')-k('KeyW')+stick.y,-1,1)};
+}
+function hitServe(who){
+  const a=G[who], s=serveSign(); a.toss=false; a.swing={kind:'serve',t:CONTACT,z:2.8,hit:true}; G.isServe=true;
+  if(who==='p'){
+    const err=Math.abs(G.t-TOSS_PEAK), m=aim();
+    const q=err<.07?0:err<.16?1:2, long=Math.max(0,err-.2)*14;
+    launch('p', -s*2.05+m.x*1.55+(q===2?rnd(-.5,.5):0), -(5.2+long), [.78,.95,1.2][q], .15);
+    call(['완벽한 서브','좋은 서브','느린 서브'][q],'',.7); sound(q?'hit':'good');
+  }else{
+    const fault=!G.second&&Math.random()<.12;
+    launch('o', -s*rnd(.7,3.4), fault?rnd(6.9,7.8):rnd(4.4,5.9), L().serve*(G.second?1.25:1), .15); sound('hit');
+  }
+}
+const contactY = () => G.p.y-.45;
+function pressSwing(kind){
+  if(G.paused) return;
+  if(G.phase==='serve'&&G.server==='p'&&G.t>.25){ toss('p'); return; }
+  if(G.phase==='toss'&&G.server==='p'){ if(G.t>.3) hitServe('p'); return; }
+  if(G.phase!=='rally'&&!(G.server==='o'&&(G.phase==='serve'||G.phase==='toss'))) return;
+  if(G.p.swing&&G.p.swing.t<.34) return;
+  G.p.swing={kind,t:0,z:clamp(G.ball.z,.5,1.9),hit:false,why:''};
+}
+function trySwing(){
+  const s=G.p.swing, b=G.ball, p=G.p;
+  if(!s||s.hit||s.t<.03||s.t>.31||G.phase!=='rally'||G.last!=='o'||b.vy<=0||b.y<=0) return;
+  if(G.isServe&&G.bounces===0) return;
+  const dy=b.y-contactY();
+  if(dy<-.12||dy>1.7) return;
+  const dx=b.x-p.x, on=s.kind==='fore'?dx:-dx;
+  if(on<-.35){ s.why=s.kind==='fore'?'공이 왼쪽이에요. Shift로 백핸드':'공이 오른쪽이에요. Space로 포핸드'; return; }
+  if(on>2.05||b.z>2.7){ s.why='공이 너무 멀어요'; return; }
+  // err > 0: 일찍 휘두름, err < 0: 늦게 휘두름
+  const err=s.t-CONTACT-dy/b.vy, e=Math.abs(err), q=e<.045?0:e<.095?1:2, m=aim();
+  s.hit=true; G.isServe=false;
+  const pull=err*7*(s.kind==='fore'?-1:1);                     // 빠르면 당겨지고 늦으면 밀린다
+  const depth=m.y<-.3?10.6:m.y>.3?4.2:8.8;
+  launch('p', m.x*3.2+pull, -(depth+(q===2?e*6:0)), m.y>.3?1.15:[.92,1.1,1.5][q]);
+  sound(q?'hit':'good');
+  call(['완벽해요','좋아요',err>0?'조금 빨랐어요':'조금 늦었어요'][q],'',.6);
+}
+// 상대가 공을 만날 지점을 미리 계산한다
+function planOpponent(){
+  const b={...G.ball}; let n=0,t=0;
+  while(t<5){
+    t+=STEP; b.vz-=GRAV*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP;
+    if(b.z<0){ if(n++) break; b.z=0; b.vz*=-.76; b.vx*=.8; b.vy*=.8; }
+    if(n&&(b.y<-13||(b.vz<0&&b.z<1.15))) break;
+  }
+  const back=Math.random()<.5?1:-1;                            // 몸 옆 어느 쪽에 공을 둘지
+  G.plan={x:b.x,y:b.y,t,go:G.time+L().react,at:G.time+t,side:b.x>1?-1:b.x<-1?1:back,
+          out:Math.abs(G.land.x)>HALF_W+.35||G.land.y<-HALF_L-.35};
+}
+function moveOpponent(dt){
+  const o=G.o, pl=G.plan; let tx=0, ty=-12.6;
+  if(G.phase==='rally'&&G.last==='p'&&pl){
+    if(G.time<pl.go||pl.out){ tx=o.x; ty=o.y; } else { tx=pl.x-pl.side*.95; ty=pl.y-.4; }
+  }else if(G.phase!=='rally'){ tx=o.x; ty=o.y; }
+  const dx=tx-o.x, dy=ty-o.y, d=Math.hypot(dx,dy), v=d>.05?Math.min(L().speed,d/dt):0;
+  o.vx=d?dx/d*v:0; o.vy=d?dy/d*v:0; o.x+=o.vx*dt; o.y=Math.min(-1,o.y+o.vy*dt);
+  if(G.phase!=='rally'||G.last!=='p'||!pl||pl.out) return;
+  const left=pl.at-G.time, gap=(pl.x-o.x), reach=Math.hypot(gap,pl.y-o.y);
+  if(left<CONTACT&&!o.swing&&reach<2.6) o.swing={kind:gap*o.r>=0?'fore':'back',t:0,z:clamp(G.ball.z,.5,1.9),hit:false};
+  if(left<=0&&o.swing&&!o.swing.hit){
+    o.swing.hit=true;
+    if(Math.hypot(G.ball.x-o.x,G.ball.y-o.y)>2){ return; }
+    G.isServe=false;
+    const stretch=clamp((Math.abs(G.ball.x-o.x)-1)/1,0,1), miss=Math.random()<L().err+stretch*.22;
+    const w=L().wide; let x=Math.random()<.6?-Math.sign(G.p.x||1)*rnd(.4,w):rnd(-w,w), y=rnd(7,10.2);
+    if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*rnd(4.5,5.4); else y=rnd(12.3,13.4); }
+    launch('o',x,y,L().T*(1+stretch*.25)); sound('hit');
+  }
+}
+function movePlayer(dt){
+  const p=G.p, m=aim(), serving=G.server==='p'&&(G.phase==='serve'||G.phase==='toss');
+  let v=G.phase==='toss'&&serving?0:6.9; if(p.swing) v*=.55;
+  const n=Math.max(1,Math.hypot(m.x,m.y));
+  const k=1-Math.exp(-14*dt);
+  p.vx=lerp(p.vx,m.x/n*v,k); p.vy=lerp(p.vy,serving?0:m.y/n*v,k);
+  p.x+=p.vx*dt; p.y+=p.vy*dt;
+  if(serving){ const s=serveSign(); p.x=s>0?clamp(p.x,.3,3.9):clamp(p.x,-3.9,-.3); }
+  p.x=clamp(p.x,-7,7); p.y=clamp(p.y,1.2,15.3);
+  // 스윙 중에는 공 쪽으로 살짝 발을 뻗어 준다
+  const s=p.swing, b=G.ball;
+  if(s&&!s.hit&&G.phase==='rally'&&G.last==='o'&&b.vy>0){
+    const tt=(contactY()-b.y)/b.vy, want=b.x+b.vx*tt-(s.kind==='fore'?1:-1)*1.05, d=want-p.x;
+    if(tt>0&&tt<.3&&Math.abs(d)<1.4) p.x+=clamp(d,-2.6*dt,2.6*dt);
+  }
+}
+function endPoint(winner,why){
+  if(G.phase==='point') return;
+  G.phase='point'; G.t=0; G.isServe=false; G.second=false;
+  const w=G.pts; w[winner]++;
+  let big=winner==='p'?'득점':'실점', small=why;
+  if(w[winner]>=4&&w[winner]-w[other(winner)]>=2){
+    G.games[winner]++; G.pts={p:0,o:0}; G.server=other(G.server);
+    big=winner==='p'?'게임 획득':'게임 내줌';
+    if(G.games[winner]>=WIN_GAMES) G.phase='final';
+  }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
+  call(big,small,1.7); if(winner==='p') sound('cheer'); drawBoard();
+}
+function fault(why){
+  if(G.second){ endPoint(other(G.server),'더블 폴트'); return; }
+  G.second=true; G.phase='fault'; G.t=0; G.isServe=false; call('폴트',why,1.1);
+}
+function bounce(){
+  const b=G.ball; b.z=0; b.vz*=-.76; b.vx*=.8; b.vy*=.8; sound('bounce');
+  for(let i=0;i<7;i++) G.dust.push({x:b.x,y:b.y,z:.05,vx:rnd(-1,1),vz:rnd(.4,1.6),t:0});
+  if(G.phase!=='rally') return;
+  const h=G.last, far=h==='p'?-1:1, serve=G.isServe;
+  G.bounces++;
+  if(G.netHit) return serve?fault('네트'):endPoint(other(h),h==='p'?'네트에 걸렸어요':'상대 네트');
+  if(G.bounces===1){
+    const r=.07, inside=serve
+      ? b.y*far>0&&Math.abs(b.y)<=BOX+r&&b.x*serveSign()<=r&&Math.abs(b.x)<=HALF_W+r
+      : b.y*far>0&&Math.abs(b.y)<=HALF_L+r&&Math.abs(b.x)<=HALF_W+r;
+    if(!inside) serve?fault('서비스 박스 밖'):endPoint(other(h),h==='p'?'아웃':'상대 아웃');
+  }else{
+    endPoint(h, h==='p'?(serve?'서브 에이스':'상대가 못 받았어요'):(G.missWhy||'공을 놓쳤어요'));
+  }
+}
+function step(dt){
+  G.time+=dt; G.t+=dt; const b=G.ball;
+  movePlayer(dt); moveOpponent(dt);
+  for(const a of [G.p,G.o]){
+    a.run+=Math.hypot(a.vx,a.vy)*dt*2.6;
+    if(a.swing&&(a.swing.t+=dt)>SWING){ if(a.me&&!a.swing.hit) G.missWhy=a.swing.why||G.missWhy; a.swing=null; }
+  }
+  trySwing();
+  if(b.live){
+    const y0=b.y; b.vz-=GRAV*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
+    if(y0*b.y<0&&b.z<NET&&Math.abs(b.x)<5.3){ b.y=y0; b.vy*=-.12; b.vx*=.3; b.vz*=.3; G.netHit=true; sound('net'); }
+    if(b.z<=0&&b.vz<0) G.phase==='toss'?0:bounce();
+    if((G.phase==='rally')&&Math.abs(b.y)>17.5&&G.bounces===1) endPoint(G.last,G.last==='p'?'상대가 못 받았어요':(G.missWhy||'공을 놓쳤어요'));
+    if(Math.abs(b.y)>17.6&&b.z<3){ b.vy=0; b.vx*=.5; b.y=Math.sign(b.y)*17.5; }
+  }
+  if(G.phase==='rally'&&G.last==='p') G.missWhy='';
+  for(const d of G.dust){ d.t+=dt; d.x+=d.vx*dt; d.z=Math.max(0,d.z+(d.vz-=5*dt)*dt); }
+  G.dust=G.dust.filter(d=>d.t<.5);
+  if(G.phase==='serve'&&G.server==='o'&&G.t>1.3) toss('o');
+  else if(G.phase==='toss'){
+    if(G.server==='o'&&G.t>=TOSS_PEAK) hitServe('o');
+    else if(b.z<1.2&&b.vz<0){ G.phase='serve'; G.t=0; b.live=false; G[G.server].toss=false; call('다시 띄우세요','가장 높을 때 Space',1.2); }
+  }
+  else if(G.phase==='fault'&&G.t>1.2) setupServe();
+  else if(G.phase==='point'&&G.t>1.9) setupServe();
+  else if(G.phase==='final'&&G.t>1.6) finish();
+  if(callTimer>0&&(callTimer-=dt)<=0) $('call').classList.remove('show');
+}
+function finish(){
+  G.phase='over'; const win=G.games.p>G.games.o;
+  $('endT').textContent=win?'경기 승리':'경기 패배';
+  $('endS').textContent=`${L().name} 난이도, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
+  $('end').hidden=false; $('again').focus();
+}
+
+// ───────── 투영과 그리기 ─────────
+const cv=$('c'), cx=cv.getContext('2d'), bg=document.createElement('canvas');
+const CAM={y:28,z:10,c:Math.cos(.36),s:Math.sin(.36)};
+let W=0,H=0,F=1,CY=0,DPR=1;
+function P(x,y,z){
+  const dy=y-CAM.y, dz=z-CAM.z, d=-dy*CAM.c-dz*CAM.s, u=-dy*CAM.s+dz*CAM.c;
+  return [W/2+x/d*F, CY-u/d*F, F/d];
+}
+function quad(g,pts,fill){ g.beginPath(); pts.forEach((p,i)=>{const q=P(...p); g[i?'lineTo':'moveTo'](q[0],q[1]);}); g.closePath(); g.fillStyle=fill; g.fill(); }
+function resize(){
+  DPR=Math.min(2,devicePixelRatio||1); W=innerWidth; H=innerHeight;
+  F=Math.min(1.55*H,1.5*W); CY=F<1.54*H?H*.5:H*.445;
+  for(const c of [cv,bg]){ c.width=W*DPR; c.height=H*DPR; }
+  cx.setTransform(DPR,0,0,DPR,0,0); paintScene();
+}
+function paintScene(){
+  const g=bg.getContext('2d'); g.setTransform(DPR,0,0,DPR,0,0);
+  let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const wallTop=P(0,-18,2.6)[1], base=P(0,-18,0)[1], u=P(0,-18,0)[2];
+  const sky=g.createLinearGradient(0,0,0,wallTop); sky.addColorStop(0,'#5fb4d6'); sky.addColorStop(1,'#ffe2b0');
+  g.fillStyle=sky; g.fillRect(0,0,W,H);
+  g.fillStyle='#fff3cf'; g.beginPath(); g.arc(W*.76,wallTop-u*7.2,u*1.5,0,7); g.fill();
+  // 먼 숲, 가까운 숲
+  for(const [col,h,w] of [['#7fae8d',6.6,2.6],['#3f7d5c',5,2]]){
+    g.fillStyle=col;
+    for(let x=-w*u;x<W+w*u;x+=u*w*.75){ const r=u*w*(.7+R()*.5); g.beginPath(); g.ellipse(x,wallTop-u*(h-2.6)+R()*u,r,r*1.15,0,0,7); g.fill(); }
+    g.fillRect(0,wallTop-u*(h-3.2),W,u*h);
+  }
+  // 관중석
+  const rows=4, top=wallTop-u*2.9;
+  g.fillStyle='#e9dcc0'; g.fillRect(0,top,W,u*3);
+  const shirts=['#f4f0e6','#d8452e','#2f6ea5','#f2b632','#274f45','#ea8f7a','#7a4a34'];
+  for(let r=0;r<rows;r++){
+    const y=top+u*(.55+r*.72);
+    g.fillStyle=r%2?'#d9c9a6':'#e2d3b3'; g.fillRect(0,y,W,u*.72);
+    for(let x=-R()*u;x<W+u;x+=u*.62){
+      if(R()<.18) continue; const px=x+R()*u*.1, k=u*(.9+R()*.15);
+      g.fillStyle=shirts[R()*shirts.length|0]; g.beginPath(); g.roundRect(px-.21*k,y+.06*k,.42*k,.62*k,.16*k); g.fill();
+      g.fillStyle=['#f0c39c','#c98d62','#8a5a3c'][R()*3|0]; g.beginPath(); g.arc(px,y-.06*k,.15*k,0,7); g.fill();
+      g.fillStyle=R()<.3?'#fff8ea':'#33231c'; g.beginPath(); g.arc(px,y-.09*k,.155*k,Math.PI,0); g.fill();
+    }
+  }
+  // 바닥
+  const clay=g.createLinearGradient(0,base,0,H); clay.addColorStop(0,'#b94d29'); clay.addColorStop(1,'#cf6233');
+  g.fillStyle=clay; g.fillRect(0,base,W,H-base);
+  g.fillStyle='#123f35'; g.fillRect(0,wallTop,W,base-wallTop); g.fillStyle='#1d5748'; g.fillRect(0,wallTop,W,u*.16);
+  g.fillStyle='#fff6e6'; g.font=`${u*1.15}px "Black Han Sans",sans-serif`; g.textAlign='center'; g.textBaseline='middle';
+  for(let i=-3;i<=3;i++) g.fillText('클레이 오픈',W/2+i*u*13,(wallTop+base)/2+u*.1);
+  quad(g,[[-60,-18,0],[60,-18,0],[60,-16.6,0],[-60,-16.6,0]],'#8f3a1f88');
+  quad(g,[[-5.485,-HALF_L,0],[5.485,-HALF_L,0],[5.485,HALF_L,0],[-5.485,HALF_L,0]],'#d96c3b');
+  // 흙 결
+  for(let i=0;i<420;i++){ const y=-16+R()*32, x=(R()-.5)*30, l=.4+R()*1.8; quad(g,[[x,y,0],[x+l,y,0],[x+l,y+.05,0],[x,y+.05,0]],R()<.5?'#ffd2a01c':'#6b260f1f'); }
+  const line=(x1,y1,x2,y2)=>{const w=.045; quad(g,x1===x2?[[x1-w,y1,0],[x1+w,y1,0],[x1+w,y2,0],[x1-w,y2,0]]:[[x1,y1-w*1.4,0],[x2,y1-w*1.4,0],[x2,y1+w*1.4,0],[x1,y1+w*1.4,0]],'#fff6e6');};
+  for(const x of [-5.485,-HALF_W,HALF_W,5.485]) line(x,-HALF_L,x,HALF_L);
+  for(const y of [-HALF_L,HALF_L]) line(-5.485,y,5.485,y);
+  for(const y of [-BOX,BOX]) line(-HALF_W,y,HALF_W,y);
+  line(0,-BOX,0,BOX); line(0,HALF_L-.25,0,HALF_L); line(0,-HALF_L,0,-HALF_L+.25);
+  // 심판대
+  for(const s of [-.35,.35]) quad(g,[[-7.2+s-.05,0,0],[-7.2+s+.05,0,0],[-7.2+s*.7+.05,0,1.7],[-7.2+s*.7-.05,0,1.7]],'#123f35');
+  quad(g,[[-7.6,0,1.6],[-6.8,0,1.6],[-6.8,0,1.75],[-7.6,0,1.75]],'#1d5748');
+  quad(g,[[-7.42,0,1.75],[-6.98,0,1.75],[-7.02,0,2.45],[-7.38,0,2.45]],'#2f6ea5');
+  const h=P(-7.2,0,2.65); g.fillStyle='#f0c39c'; g.beginPath(); g.arc(h[0],h[1],h[2]*.16,0,7); g.fill();
+  g.fillStyle='#fff6e6'; g.beginPath(); g.arc(h[0],h[1]-h[2]*.03,h[2]*.17,Math.PI,0); g.fill();
+}
+function drawNet(){
+  const X=5.9;
+  quad(cx,[[-X,0,0],[X,0,0],[X+.5,.7,0],[-X+.5,.7,0]],'#5b1f0d40');
+  cx.lineWidth=1; cx.strokeStyle='#16211d80'; cx.beginPath();
+  for(let x=-X;x<=X;x+=.22){ const a=P(x,0,0),b=P(x,0,NET); cx.moveTo(a[0],a[1]); cx.lineTo(b[0],b[1]); }
+  for(let z=.1;z<NET;z+=.14){ const a=P(-X,0,z),b=P(X,0,z); cx.moveTo(a[0],a[1]); cx.lineTo(b[0],b[1]); }
+  cx.stroke();
+  quad(cx,[[-X,0,NET-.09],[X,0,NET-.09],[X,0,NET],[-X,0,NET]],'#fff6e6');
+  quad(cx,[[-.04,0,0],[.04,0,0],[.04,0,NET],[-.04,0,NET]],'#fff6e6');
+  for(const x of [-X,X]) quad(cx,[[x-.06,0,0],[x+.06,0,0],[x+.06,0,NET+.08],[x-.06,0,NET+.08]],'#123f35');
+}
+function shadow(x,y,r){ const p=P(x+r*.35,y,0); cx.fillStyle='#4a180a55'; cx.beginPath(); cx.ellipse(p[0],p[1],r*p[2],r*p[2]*.36,0,0,7); cx.fill(); }
+const mix=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t)), ease=t=>t*t*(3-2*t);
+// 스윙 자세: 라켓 손 위치와 라켓 방향 [옆, 앞, 높이]
+function pose(a){
+  const s=a.swing;
+  if(a.toss) return {hand:[.38,-.25,1.35],dir:[.1,-.45,.75],off:[-.15,.35,1.95],turn:-.5};
+  if(!s){ const b=Math.sin(a.run*2)*.03; return {hand:[.12,.42,1.02+b],dir:[-.45,.35,.75],off:[-.08,.42,1.1+b],turn:0}; }
+  if(s.kind==='serve'){ const k=ease(clamp((s.t-CONTACT)/.3,0,1)); return {hand:mix([.25,.15,1.95],[-.25,.5,.9],k),dir:mix([.05,.2,1],[-.4,.5,-.7],k),off:[-.3,.2,1.1],turn:.4*k}; }
+  // 준비 0 → 임팩트 CONTACT → 팔로스루
+  const u=s.t<CONTACT?ease(s.t/CONTACT)*.45:.45+.55*ease(clamp((s.t-CONTACT)/.22,0,1));
+  const ang=s.kind==='fore'?lerp(-1.5,2.5,u):lerp(4.5,.35,u);
+  const z=u<.45?lerp(.95,s.z,u/.45):lerp(s.z,1.6,(u-.45)/.55), rad=.62;
+  const c=Math.cos(ang), n=Math.sin(ang), hand=[c*rad,n*rad+.1,clamp(z,.65,1.65)];
+  const dir=[c,n,clamp(z-1,-.5,.5)];
+  return {hand,dir,off:s.kind==='back'?[hand[0]+dir[0]*.12,hand[1]+dir[1]*.12,hand[2]]:[-.4,.3,1.25],turn:s.kind==='fore'?(u-.45)*.9:(.45-u)*.9};
+}
+function drawPerson(a){
+  const C=a.me?{shirt:'#fff6e6',dark:'#dccdb0',short:'#1f4f86',skin:'#e9b48a',cap:'#1f4f86',rkt:'#d8f03a'}:{shirt:'#f2b632',dark:'#cf8f1c',short:'#fff6e6',skin:'#d49b6c',cap:'#fff6e6',rkt:'#e23f2f'};
+  const T=([s,q,h])=>P(a.x+a.r*s,a.y+a.f*q,h), po=pose(a), k=T([0,0,1])[2];
+  const speed=Math.hypot(a.vx,a.vy), amp=clamp(speed/6,0,1), bob=Math.abs(Math.sin(a.run))*amp*.06, tilt=clamp(a.vx*a.r/40,-.15,.15);
+  const limb=(pts,w,col)=>{ cx.strokeStyle=col; cx.lineWidth=w*k; cx.lineCap=cx.lineJoin='round'; cx.beginPath(); pts.forEach((p,i)=>{const q=T(p); cx[i?'lineTo':'moveTo'](q[0],q[1]);}); cx.stroke(); };
+  shadow(a.x,a.y,.5);
+  const sideMove=speed>.3?a.vx*a.r/speed:0, fwd=speed>.3?a.vy*a.f/speed:0;
+  const legs=[-1,1].map(s=>{
+    const w=Math.sin(a.run+(s>0?Math.PI:0))*amp, lift=Math.max(0,Math.cos(a.run+(s>0?Math.PI:0)))*amp*.22, sp=a.swing?.32:.2;
+    const foot=[s*sp+w*sideMove*.4,w*fwd*.45,.06+lift], hip=[s*.11+tilt*.3,0,.92+bob];
+    return [hip,[(hip[0]+foot[0])/2+s*.03,.14,.5+lift*.6+bob/2],foot];
+  });
+  for(const l of legs){ limb(l,.13,C.skin); limb([mix(l[2],l[1],.32),l[2]],.13,'#fff'); limb([l[2],[l[2][0],l[2][1]+.13,l[2][2]-.02]],.13,'#d8452e'); limb([l[0],mix(l[0],l[1],.75)],.2,C.short); }
+  const ct=Math.cos(po.turn), st=Math.sin(po.turn), sh=s=>[s*.22*ct+tilt,s*.22*st,1.42+bob];
+  const arm=(s,hand,w)=>{ const a0=sh(s), mid=mix(a0,hand,.5); mid[2]-=.12; mid[0]+=s*.06; limb([a0,mid,hand],w,C.skin); limb([a0,mix(a0,mid,.7)],w*1.5,C.shirt); };
+  const racket=()=>{
+    const n=Math.hypot(...po.dir), d=po.dir.map(v=>v/n), at=l=>po.hand.map((v,i)=>v+d[i]*l);
+    limb([po.hand,at(.3)],.045,'#2b2320');
+    const e=T(at(.5)), f0=T(at(.28)), f1=T(at(.74)), ang=Math.atan2(f1[1]-f0[1],f1[0]-f0[0]), len=Math.max(.13*k,Math.hypot(f1[0]-f0[0],f1[1]-f0[1])/2);
+    cx.save(); cx.translate(e[0],e[1]); cx.rotate(ang); cx.beginPath(); cx.ellipse(0,0,len,.135*k,0,0,7);
+    cx.fillStyle='#fff6e655'; cx.fill(); cx.save(); cx.clip(); cx.strokeStyle='#fffc'; cx.lineWidth=Math.max(.5,.008*k); cx.beginPath();
+    for(let i=-5;i<=5;i++){ cx.moveTo(i*.05*k,-.2*k); cx.lineTo(i*.05*k,.2*k); cx.moveTo(-.3*k,i*.05*k); cx.lineTo(.3*k,i*.05*k); } cx.stroke(); cx.restore();
+    cx.strokeStyle=C.rkt; cx.lineWidth=.035*k; cx.stroke(new Path2D(`M${-len} 0A${len} ${.135*k} 0 1 1 ${len} 0A${len} ${.135*k} 0 1 1 ${-len} 0`)); cx.restore();
+  };
+  // 카메라에서 먼 팔과 라켓을 몸보다 먼저 그린다
+  const front=a.me?po.hand[1]>.05:po.hand[1]<.05;
+  const arms=()=>{ arm(-1,po.off,.095); arm(1,po.hand,.095); racket(); };
+  if(front) arms();
+  const [l,r,hl,hr]=[sh(-1),sh(1),[-.15+tilt*.4,0,.92+bob],[.15+tilt*.4,0,.92+bob]].map(T);
+  const body=()=>{ cx.beginPath(); cx.moveTo(l[0],l[1]); cx.lineTo(r[0],r[1]); cx.lineTo(hr[0],hr[1]); cx.lineTo(hl[0],hl[1]); cx.closePath(); };
+  body(); cx.fillStyle=cx.strokeStyle=C.shirt; cx.lineWidth=.13*k; cx.lineJoin='round'; cx.stroke(); cx.fill();
+  const lo=a.r>0?[l,hl]:[r,hr], mx=(l[0]+r[0])/2-.05*k;
+  cx.beginPath(); cx.moveTo(lo[0][0]-.06*k,lo[0][1]); cx.quadraticCurveTo(mx,(l[1]+hl[1])/2,lo[1][0]+.06*k,lo[1][1]+.05*k); cx.lineTo(lo[1][0]-.06*k,lo[1][1]); cx.closePath(); cx.fillStyle=C.dark; cx.fill();
+  const nk=[tilt,0,1.5+bob]; limb([nk,[tilt,0,1.58+bob]],.1,C.skin);
+  const hd=T([tilt*1.3,.02,1.7+bob]), hr0=.135*k;
+  cx.fillStyle=a.me?'#3a2419':C.skin; cx.beginPath(); cx.arc(hd[0],hd[1],hr0,0,7); cx.fill();
+  if(a.me){ cx.fillStyle=C.skin; cx.beginPath(); cx.ellipse(hd[0],hd[1]+hr0*.75,hr0*.6,hr0*.4,0,0,7); cx.fill(); }
+  else { cx.fillStyle='#2a1a12'; for(const s of [-1,1]){ cx.beginPath(); cx.arc(hd[0]+s*hr0*.36,hd[1]+hr0*.18,hr0*.12,0,7); cx.fill(); } }
+  cx.fillStyle=C.cap; cx.beginPath(); cx.arc(hd[0],hd[1]-hr0*.12,hr0*1.08,Math.PI,0); cx.fill();
+  if(!a.me){ cx.beginPath(); cx.ellipse(hd[0],hd[1]-hr0*.1,hr0*1.15,hr0*.22,0,0,7); cx.fill(); }
+  if(!front) arms();
+}
+function drawBall(){
+  const b=G.ball; if(!b.live) return;
+  b.trail.forEach((t,i)=>{ const p=P(...t); cx.fillStyle=`rgba(238,255,120,${i/b.trail.length*.35})`; cx.beginPath(); cx.arc(p[0],p[1],.09*p[2]*i/b.trail.length,0,7); cx.fill(); });
+  const p=P(b.x,b.y,b.z), r=Math.max(3.2,.085*p[2]);
+  cx.fillStyle='#8da51c'; cx.beginPath(); cx.arc(p[0],p[1],r,0,7); cx.fill();
+  cx.fillStyle='#e2f743'; cx.beginPath(); cx.arc(p[0]+r*.12,p[1]-r*.14,r*.86,0,7); cx.fill();
+}
+function draw(){
+  cx.drawImage(bg,0,0,W,H);
+  const b=G.ball;
+  if(G.phase==='rally'&&G.last==='o'&&G.bounces===0&&G.land){
+    const p=P(G.land.x,G.land.y,0), r=(.32+.06*Math.sin(G.time*14))*p[2];
+    cx.strokeStyle='#dcf23c'; cx.lineWidth=2.5; cx.beginPath(); cx.ellipse(p[0],p[1],r,r*.45,0,0,7); cx.stroke();
+  }
+  if(b.live) shadow(b.x,b.y,.1);
+  const items=[[G.o.y,()=>drawPerson(G.o)],[0,drawNet],[b.y,drawBall],[G.p.y,()=>drawPerson(G.p)]].sort((m,n)=>m[0]-n[0]);
+  for(const i of items) i[1]();
+  for(const d of G.dust){ const p=P(d.x,d.y,d.z); cx.fillStyle=`rgba(255,205,160,${.7-d.t*1.4})`; cx.beginPath(); cx.arc(p[0],p[1],(.04+d.t*.12)*p[2],0,7); cx.fill(); }
+  // 다가오는 공이 어느 쪽인지 키를 밝혀 알려 준다 (쉬움, 보통)
+  let lit='';
+  if(G.phase==='rally'&&G.last==='o'&&b.vy>0&&b.y<G.p.y+.5&&G.level<2){
+    const f=(contactY()-b.y)/b.vy, x=b.x+b.vx*f; lit=x>=G.p.x?'F':'B';
+  }
+  $('kF').classList.toggle('lit',lit==='F'||(G.server==='p'&&(G.phase==='serve'||G.phase==='toss')));
+  $('kB').classList.toggle('lit',lit==='B');
+}
+
+// ───────── 루프와 입력 ─────────
+let prev=0, acc=0;
+function frame(now){
+  const dt=Math.min(.05,(now-prev)/1000); prev=now;
+  if(!G.paused&&!['menu','over'].includes(G.phase)){
+    acc+=dt; while(acc>=STEP){ step(STEP); acc-=STEP; }
+    if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>14) G.ball.trail.shift(); }
+  }
+  draw(); requestAnimationFrame(frame);
+}
+function setPause(on){
+  if(['menu','over'].includes(G.phase)) return;
+  G.paused=on; keys.clear(); $('stop').hidden=!on; if(on) $('resume').focus(); else document.activeElement.blur();
+}
+function begin(){
+  try{ AC??=new (window.AudioContext||window.webkitAudioContext)(); AC.resume(); }catch{}
+  $('menu').hidden=$('end').hidden=true; document.activeElement.blur(); newMatch();
+}
+function pickLevel(d){
+  G.level=d; document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
+  try{ localStorage.setItem('tennis-level',d); }catch{}
+}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const c=e.code, playing=!G.paused&&!['menu','over'].includes(G.phase);
+  if((c==='Escape'||c==='KeyP')&&!e.repeat){ setPause(!G.paused); return; }
+  if(!playing) return;                                         // 메뉴에서는 버튼의 기본 동작을 살린다
+  if(/^Key[WASD]$/.test(c)){ keys.add(c); e.preventDefault(); }
+  if(c==='Space'){ e.preventDefault(); if(!e.repeat) pressSwing('fore'); }
+  if(c.startsWith('Shift')&&!e.repeat) pressSwing('back');
+});
+addEventListener('keyup',e=>{ keys.delete(e.code); if(e.code==='Space'&&!G.paused&&!['menu','over'].includes(G.phase)) e.preventDefault(); });
+addEventListener('blur',()=>setPause(true));
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPause(true); });
+addEventListener('resize',resize);
+$('start').onclick=begin; $('again').onclick=begin;
+$('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
+$('quit').onclick=()=>{ G.paused=false; G.phase='menu'; G.ball.live=false; $('stop').hidden=true; $('call').classList.remove('show'); $('menu').hidden=false; };
+$('mute').onclick=e=>{ muted=!muted; e.target.textContent=muted?'소리 끔':'소리 켬'; e.target.blur(); };
+$('levels').onclick=e=>{ if(e.target.dataset.d) pickLevel(+e.target.dataset.d); };
+$('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back');
+const pad=$('pad'), nub=pad.firstElementChild;
+const drag=e=>{ const r=pad.getBoundingClientRect(); let x=(e.clientX-r.left-r.width/2)/45, y=(e.clientY-r.top-r.height/2)/45; const n=Math.max(1,Math.hypot(x,y)); stick.x=x/n; stick.y=y/n; nub.style.transform=`translate(${stick.x*36}px,${stick.y*36}px)`; };
+pad.onpointerdown=e=>{ pad.setPointerCapture(e.pointerId); drag(e); };
+pad.onpointermove=e=>{ if(pad.hasPointerCapture(e.pointerId)) drag(e); };
+pad.onpointerup=pad.onpointercancel=()=>{ stick.x=stick.y=0; nub.style.transform=''; };
+
+let saved=1; try{ saved=+(localStorage.getItem('tennis-level')??1); }catch{}
+pickLevel(LEVELS[saved]?saved:1); resize(); requestAnimationFrame(frame);
+document.fonts?.load('20px "Black Han Sans"','클레이 오픈').then(paintScene).catch(()=>{});
+// 페이지가 새 버전으로 바뀌어도 점수를 이어 간다
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>['menu','over','final'].includes(G.phase)?{}:{pts:G.pts,games:G.games,server:G.server,level:G.level,best:G.best});
+hot?.ready?.(d=>{ if(d?.pts){ pickLevel(d.level); begin(); Object.assign(G,{pts:d.pts,games:d.games,server:d.server,best:d.best}); setupServe(); setPause(true); } });
+</script>
+</body>
+</html>
