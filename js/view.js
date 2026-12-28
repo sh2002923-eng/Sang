@@ -227,7 +227,7 @@ function spawn(f){
   if(f.k==='dust') burst(9,[THREE_DUST[PICK.court]],1.4,.09);
   if(f.k==='hit'){ wave('#ffffff',.6); burst(5,['#ffffff'],2.4,.06); }
   if(f.k==='star'){ wave('#fff04a',1.1); burst(18,['#fff04a','#ffffff','#ffb300'],4.4,.1); }
-  if(f.k==='special'){ wave('#ff4b3e',2.4); wave('#fff04a',1.5); burst(50,[RACKETS[PICK.racket].a,'#fff04a','#ffffff'],7,.14); }
+  if(f.k==='special'){ wave('#ff4b3e',2.4); wave('#fff04a',1.5); burst(50,[f.c,'#fff04a','#ffffff'],7,.14); }
   if(f.k==='quake'){ wave(THREE_DUST[PICK.court],4); burst(40,[THREE_DUST[PICK.court],'#8a5a34'],6,.2); }
   if(f.k==='confetti') put(200,()=>({p:[rnd(-9,9),rnd(7,13),rnd(-8,14)],v:[rnd(-1,1),rnd(-1.5,0),rnd(-1,1)],s:rnd(.1,.17),c:POP[Math.random()*6|0],t:rnd(3,5),g:.5,flat:1}));
 }
@@ -244,6 +244,7 @@ function updateIcons(dt){
   if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.position.set(a.x+rnd(-.75,.75),rnd(1,1.6),a.y+rnd(-.2,.3)); }
   for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
 }
+const badges=['#ff4b3e','#2f8bff'].map((c,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:paint(128,96,g=>{ g.fillStyle=c; g.strokeStyle='#fff'; g.lineWidth=8; g.lineJoin='round'; g.beginPath(); g.roundRect(10,8,108,56,24); g.moveTo(50,64); g.lineTo(64,86); g.lineTo(78,64); g.stroke(); g.fill(); g.fillStyle='#fff'; g.font='46px Jua,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(i+1+'P',64,39); }),transparent:true,depthTest:false})); s.renderOrder=5; dyn.add(s); return s; });
 const mark=mesh(new THREE.CircleGeometry(.05,28),new THREE.MeshBasicMaterial({color:'#2a1408',transparent:true,opacity:.8,depthWrite:false}),0,.032,0,false); mark.rotation.x=-Math.PI/2; dyn.add(mark);
 const twins=[-1,1].map(s=>{ const m=blob(new THREE.MeshBasicMaterial({color:'#fff6a0',transparent:true,opacity:.75}),0,-9,0,.12); m.castShadow=false; dyn.add(m); return m; });
 function updateFx(dt,t){
@@ -268,14 +269,22 @@ function resize(){
   const tall=W<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
 }
 const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
+// 선수 뒤를 따라가는 카메라 자리
+function chase(a,c,l){
+  let x=a.x*a.r, y=Math.abs(a.y);
+  if(G.two&&G.duo){ x=(G.p.x+G.q.x)/2; y=Math.max(G.p.y,G.q.y); }   // 한 팀: 두 사람이 다 보이게
+  c.set(x*.22,8.6,25.2+(y-12.6)*1.1); l.set(x*.12,0,1.6+(y-12.6)*.75);
+}
+function aspect(c,r){ if(Math.abs(c.aspect-r)<.001) return; c.aspect=r; c.fov=2*Math.atan(Math.max(.325,.36/r))*180/Math.PI; c.updateProjectionMatrix(); }
+const eyes=[{cam,look},{cam:new THREE.PerspectiveCamera(36,1.01,.3,300),look:new V3(),on:false,was:false}];
 let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
 function placePeople(){ for(const q of people) q.g.removeFromParent(); for(const a of crew()){ const q=people[a.look]; q.setRacket(a.racket); dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
-  const b=G.ball, over=G.phase==='over', rev=G.review, party=G.winner==='p'&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
+  const b=G.ball, over=G.phase==='over', rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
   for(const a of crew()){ const near=a.team==='p';
     const q=people[a.look]; if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
-    const face=(over&&G.games.p>G.games.o)||party; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
+    const face=(over&&G.games.p>G.games.o)||(party&&hero===G.p); q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
   }
@@ -290,13 +299,22 @@ function drawMatch(dt,t,snap){
   }else if(rev){                                                  // 판독: 선 높이에서 공 자국을 본다
     const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
     if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
-  }else if(party){ const s=W<760?0:1.3; camTo.set(G.p.x-s,1.5,G.p.y+5.2); lookTo.set(G.p.x-s,W<760?1.6:1.35,G.p.y);
+  }else if(party){ const s=W<760?0:1.3; camTo.set(hero.x-s,1.5,hero.y+5.2); lookTo.set(hero.x-s,W<760?1.6:1.35,hero.y);
   }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=(W<760?0:1.15)-(G.duo?.5:0); camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+(G.duo?6:5.2)); lookTo.set(a.x+s,W<760?.2:1.1,a.y); }
-  else { camTo.set(G.p.x*.22,8.6,25.2+(G.p.y-12.6)*1.1); lookTo.set(G.p.x*.12,0,1.6+(G.p.y-12.6)*.75); }
+  else { chase(G.p,camTo,lookTo); }
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
-  renderer.render(sceneNow,cam);
+  const split=G.versus&&!rev&&!party&&!over&&G.phase!=='intro'; $('split').hidden=!split;
+  badges.forEach((s,i)=>{ const a=i?(G.versus?G.o:G.q):G.p; s.visible=G.two&&!rev; s.position.set(a.x,2.75+(a.team==='o'?.5:0),a.y); s.scale.set(.8,.6,1); });
+  aspect(cam,split?W/2/H:W/H); eyes[1].on=split;
+  if(!split){ renderer.render(sceneNow,cam); return; }
+  // 대결: 같은 경기장에서 선수들만 반 바퀴 돌려 2P 시점을 만든다
+  chase(G.o,camTo,lookTo); const e=eyes[1], k2=e.was?k:1; e.was=true; e.cam.position.lerp(camTo,k2); e.look.lerp(lookTo,k2); e.cam.lookAt(e.look); aspect(e.cam,W/2/H);
+  renderer.setScissorTest(true); renderer.setViewport(0,0,W/2,H); renderer.setScissor(0,0,W/2,H); renderer.render(sceneNow,cam);
+  dyn.rotation.y=Math.PI; for(const a of crew()) people[a.look].g.scale.setScalar(a.team==='o'?1:1.3);
+  renderer.setViewport(W/2,0,W/2,H); renderer.setScissor(W/2,0,W/2,H); renderer.render(sceneNow,e.cam);
+  dyn.rotation.y=0; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
 }
 // ───────── 필살샷 컷신 ─────────
 const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#ffb84d',hop:'#6cc93f'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15;
@@ -314,21 +332,22 @@ function cineProp(fx){
   return g;
 }
 function dressCine(){
-  const c=CHARS[PICK.char]; if(cineFor!==PICK.char){ cineFor=PICK.char; props.clear(); for(let i=0;i<9;i++) props.add(cineProp(c.fx));
+  const id=G.cine.who.look, c=CHARS[id]; if(cineFor!==id){ cineFor=id; props.clear(); for(let i=0;i<9;i++) props.add(cineProp(c.fx));
     rays.material.map=paint(1024,1024,g=>{ g.translate(512,512); g.fillStyle=CINEBG[c.fx]; g.fillRect(-512,-512,1024,1024); const R=seedRand(5); for(let i=0;i<34;i++){ const q=i/34*6.283, w=.03+R()*.07; g.fillStyle=i%3?'#ffffff44':ULTC[c.fx][1]; g.beginPath(); g.moveTo(Math.cos(q)*70,Math.sin(q)*70); g.lineTo(Math.cos(q-w)*760,Math.sin(q-w)*760); g.lineTo(Math.cos(q+w)*760,Math.sin(q+w)*760); g.fill(); } }); rays.material.needsUpdate=true; }
-  const q=people[PICK.char]; cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
+  const q=people[id]; cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
 }
 function drawCine(t){
-  const k=clamp(G.cine.t/CINE,0,1), q=people[PICK.char]; if(q.g.parent!==cineScene) dressCine();
+  const k=clamp(G.cine.t/CINE,0,1), q=people[G.cine.who.look]; if(q.g.parent!==cineScene) dressCine();
   q.g.rotation.y=Math.PI-.15+(k<.5?0:.25*ease(clamp((k-.5)/.2,0,1))); q.pose({...demo,mood:'ult',k},t); if(!calm) rays.rotation.z=t*.5;
   const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=W<760?1.55:1;
   cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,1.08,out),0); cineCam.updateProjectionMatrix();
   props.children.forEach((o,i)=>{ const a=i/9*6.283+t*(1.6+burst*3), r=.75+out*.35+burst*1.1; o.position.set(Math.cos(a)*r,1.05+Math.sin(a*2+i)*.35+burst*Math.sin(a)*.5,Math.sin(a)*r*.7-.1-burst*2.4); o.scale.setScalar(ease(clamp((k-.12-i*.02)/.15,0,1))*(1+burst*.35)); o.rotation.set(0,Math.sin(t*3+i)*.5,Math.sin(t*4+i)*.3); });
   renderer.render(cineScene,cineCam);
 }
+let demoP=1;                                                     // 메뉴에서 보여 줄 선수 (1P, 2P)
 function showDemo(swing){
-  const q=people[PICK.char]; if(shown!==q){ people.forEach(o=>o.g.removeFromParent()); menuScene.add(q.g); shown=q; q.g.position.set(0,0,0); q.g.scale.setScalar(1); }
-  q.setRacket(PICK.racket); if(swing) demo.swing={kind:swing,t:-.12,z:1};
+  const q=people[demoP===2?PICK.char2:PICK.char]; if(shown!==q){ people.forEach(o=>o.g.removeFromParent()); menuScene.add(q.g); shown=q; q.g.position.set(0,0,0); q.g.scale.setScalar(1); }
+  q.setRacket(demoP===2?PICK.racket2:PICK.racket); if(swing) demo.swing={kind:swing,t:-.12,z:1};
 }
 function drawMenu(dt,t){
   if(shown?.g.parent!==menuScene){ shown=null; showDemo(); }
@@ -344,5 +363,7 @@ function makePictures(){
   const pc=new THREE.PerspectiveCamera(24,1,.1,30), out={};
   out.chars=people.map((q,i)=>{ q.holder.visible=false; q.pose({...demo,mood:'pose'},0); q.g.position.set(0,0,0); q.g.rotation.y=Math.PI-.2; s.add(q.g); const r=CHARS[i].style==='rabbit'; pc.position.set(0,r?1.6:1.5,r?3.3:2.5); pc.lookAt(0,r?1.5:1.38,0); const u=shoot(s,pc,200,200); s.remove(q.g); q.holder.visible=true; return u; });
   out.rackets=RACKETS.map(r=>{ const g=buildRacket(r); g.rotation.set(0,.5,-.6); s.add(g); pc.position.set(.2,.27,2); pc.lookAt(.2,.27,0); const u=shoot(s,pc,200,200); s.remove(g); return u; });
+  // 모드 그림
+  out.modes=[[[0,-.35,0]],[[0,-.55,.45],[4,-.1,-.5]],[[0,-.25,.5,'cheer'],[1,.25,-.5,'cheer']],[[0,-1.05,.62],[2,1.05,-.62]]].map(list=>{ for(const [i,ry,x,mood] of list){ const q=people[i]; q.pose({...demo,look:i,mood:mood||'pose'},.45); q.g.position.set(-x,0,0); q.g.rotation.y=Math.PI+ry; s.add(q.g); } pc.aspect=1.6; pc.updateProjectionMatrix(); pc.position.set(0,1.35,6.2); pc.lookAt(0,1.22,0); const u=shoot(s,pc,320,200); for(const [i] of list){ s.remove(people[i].g); people[i].g.position.set(0,0,0); } return u; });
   const cc=new THREE.PerspectiveCamera(40,1.6,.3,300); cc.position.set(0,9.5,27); cc.lookAt(0,1.6,-3); out.courts=COURTS.map((_,i)=>shoot(buildCourt(i),cc,320,200)); return out;
 }
