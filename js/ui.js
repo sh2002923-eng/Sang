@@ -23,7 +23,7 @@ function drawBars(s){
 function showInfo(){
   const s=now(), it=s.list[PICK[s.key]];
   $('iN').textContent=it.name; $('iT').textContent=s.list===CHARS?`${it.type}, 필살샷 「${it.ult}」`:it.note;
-  $('bars').hidden=!s.who; $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('solo').hidden=s.key!=='mode'||PICK.mode!==5; document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===(PICK.solo||0))); if(s.who) drawBars(s);
+  $('bars').hidden=!s.who; $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('solo').hidden=s.key!=='mode'||PICK.mode!==5; $('far').hidden=s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===(PICK.solo||0))); if(s.who) drawBars(s);
   $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair();
   document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===PICK[s.key]));
   $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&STEPS[k].who===1?'1P ':''}${STEPS[k].tab}</li>`).join('');
@@ -34,7 +34,7 @@ function openStep(n){
   if(PICK.char2===PICK.char) PICK.char2=(PICK.char+1)%CHARS.length;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
   $('cards').innerHTML=s.list.map((it,i)=>`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i]}" ${taken(s,i)?'disabled':''}><img alt="" src="${pics[s.pic][i]||''}"><span>${it.name}${taken(s,i)?' (1P)':''}</span></button>`).join('');
-  $('back').hidden=n===0; $('nav').style.gridTemplateColumns=n===0?'1fr':''; $('next').textContent=n===flow().length-1?online()?'상대 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
+  $('back').hidden=n===0; $('nav').style.gridTemplateColumns=n===0?'1fr':''; $('next').textContent=n===flow().length-1?online()?buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
 function choose(i,dir=1){
   const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n;
@@ -76,7 +76,7 @@ function hud(){
   const p2=G.versus?G.o:G.q, all=G.two?[G.p,p2]:[G.p];
   all.forEach((a,i)=>{
     let lit='';
-    if(coming(a)&&(G.versus||netOn()||G.level<2)&&(!G.plan||G.plan.who===a)&&!(G.isServe&&G.recv!==a)){ const at=incoming(a), m=G.versus?null:all.find(o=>o!==a); if(!m||Math.abs(at.dx)<=Math.abs(incoming(m).dx)) lit=at.dx>=0?'F':'B'; }
+    if(coming(a)&&(rival()||G.level<2)&&(!G.plan||G.plan.who===a)&&!(G.isServe&&G.recv!==a)){ const at=incoming(a), m=G.versus?null:coop()?G.q:all.find(o=>o!==a); if(!m||Math.abs(at.dx)<=Math.abs(incoming(m).dx)) lit=at.dx>=0?'F':'B'; }
     const n=i?'2':''; $('kF'+n).classList.toggle('lit',lit==='F'||(server()===a&&(G.phase==='serve'||G.phase==='toss'))); $('kB'+n).classList.toggle('lit',lit==='B');
     const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
   });
@@ -150,6 +150,7 @@ $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').oncli
 $('levels').onclick=e=>{ if(e.target.dataset.d){ pickLevel(+e.target.dataset.d); sound('move'); e.target.blur(); } };
 $('again').onclick=()=>online()?enterLobby():begin();
 $('solo').onclick=e=>{ if(e.target.dataset.s){ PICK.solo=+e.target.dataset.s; sound('move'); showInfo(); try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} e.target.blur(); } };
+$('far').onclick=e=>{ if(e.target.dataset.f){ PICK.far=+e.target.dataset.f; sound('move'); showInfo(); try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} e.target.blur(); } };
 function cancelLobby(){ leaveNet(); sound('back'); if(G.phase==='over') openMenu(0); }
 $('lobX').onclick=cancelLobby; $('change').onclick=$('quit').onclick=()=>openMenu(0);
 $('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
@@ -166,7 +167,7 @@ pad.onpointerup=pad.onpointercancel=()=>{ stick.x=stick.y=0; nub.style.transform
 
 // ───────── 시작 ─────────
 let level=1;
-try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list} of Object.values(STEPS)) if(list[s[key]]) PICK[key]=s[key]; PICK.solo=s.solo===1?1:0; }catch{}
+try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list} of Object.values(STEPS)) if(list[s[key]]) PICK[key]=s[key]; PICK.solo=s.solo===1?1:0; PICK.far=s.far===1?1:0; }catch{}
 pickLevel(LEVELS[level]?level:1); openMenu(0); resize(); 
 const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
 font.then(()=>{                                                  // 광고판 글씨 때문에 글꼴을 기다렸다가 그림을 찍는다

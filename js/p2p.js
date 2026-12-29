@@ -46,7 +46,7 @@ function tryRoom(code,host){
 
 // ───────── 방 만들기, 들어가기 화면 ─────────
 function askCode(){
-  lobbyText('온라인 대전','한 명은 방을 만들고, 상대는 그 번호를 입력하세요.'); $('codeBox').hidden=false; $('codeN').value=''; $('codeMake').focus();
+  lobbyText('노트북 두 대 연결','한 명은 방을 만들고, 다른 노트북에서 그 번호를 입력하세요.'); $('codeBox').hidden=false; $('codeN').value=''; $('codeMake').focus();
 }
 async function joinCode(code){
   const turn=LINK.nonce; $('codeBox').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요');
@@ -59,4 +59,4 @@ async function joinCode(code){
   }
 }
 $('codeMake').onclick=()=>joinCode();
-$('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('온라인 대전','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };
+$('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('노트북 두 대 연결','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };

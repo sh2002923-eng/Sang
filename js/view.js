@@ -297,7 +297,7 @@ function drawMatch(dt,t,snap){
   twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
   trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:.1)*(i+3)/20); m.material.color.set(G.special?ULTC[G.special][i%2]:TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:.45); } });
-  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); ringM.color.set(G.plan&&G.plan.who!==G.p?'#ffffff':'#fff04a'); }
+  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); ringM.color.set((coop()?Math.abs(incoming(G.q).dx)<Math.abs(incoming(G.p).dx):G.plan&&G.plan.who!==G.p)?'#ffffff':'#fff04a'); }
   // 카메라
   if(G.phase==='intro'&&!calm){
     const k=G.t, w=G.duo?.68:0, z=G.duo?4.9:4.2; if(k<1.7){ camTo.set(G.p.x-w+1.6-k*.5,1.5,G.p.y+z); lookTo.set(G.p.x-w+.35,.95,G.p.y); } else { camTo.set(G.o.x+w-1.6+(k-1.7)*.5,1.5,G.o.y+z); lookTo.set(G.o.x+w-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
