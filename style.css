@@ -36,7 +36,7 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 #solo button,#far button,#levels button{background:#eaf1ff;border-radius:14px}
 #solo [aria-pressed=true],#far [aria-pressed=true],#levels [aria-pressed=true]{background:var(--ink);color:#fff}
 #nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
-#nav #back{background:#fff;border-radius:18px;padding:0 24px;box-shadow:0 5px 0 var(--shade)}
+#nav #back,#nav #join{background:#fff;border-radius:18px;padding:0 24px;box-shadow:0 5px 0 var(--shade)}
 .go{background:var(--red);color:#fff;border-radius:18px;font-size:25px;min-height:58px;width:100%;box-shadow:0 5px 0 #c42c22;text-shadow:0 1px 2px #8f1a12}
 .go:active{transform:translateY(4px);box-shadow:0 1px 0 #c42c22}
 #help{text-align:center;font-size:15px}
@@ -142,4 +142,6 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 #codeForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #codeN{font:inherit;font-size:24px;min-height:56px;text-align:center;letter-spacing:.2em;color:var(--ink);background:#eaf1ff;border:0;border-radius:18px;padding:0 12px}
 #codeGo{background:var(--ink);color:#fff;border-radius:18px;padding:0 22px;font-size:20px}
-#lobX{background:#eaf1ff;color:var(--ink);box-shadow:none}
+#lobX{background:#eaf1ff;color:var(--ink);box-shadow:none;text-shadow:none}
+#roomI{background:var(--ink);color:#fff;border-radius:16px;padding:8px 18px;text-align:center}
+#roomI:not([hidden])~#help{display:none}

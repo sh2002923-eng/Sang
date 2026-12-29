@@ -45,18 +45,30 @@ function tryRoom(code,host){
 }
 
 // ───────── 방 만들기, 들어가기 화면 ─────────
-function askCode(){
-  lobbyText('노트북 두 대 연결','한 명은 방을 만들고, 다른 노트북에서 그 번호를 입력하세요.'); $('codeBox').hidden=false; $('codeN').value=''; $('codeMake').focus();
+// 방을 만드는 쪽은 모드부터 코트까지 고른 뒤에 번호를 받고, 들어가는 쪽은 번호부터 넣고 캐릭터와 라켓만 고른다
+function codeBox(join){ $('codeBox').hidden=false; $('codeMake').hidden=join; $('codeForm').hidden=!join; (join?$('codeN'):$('codeMake')).focus(); }
+function askCode(title='방 번호로 들어가기',text='친구 화면에 나온 번호 네 자리를 입력하세요.'){
+  if(LINK.state==='off') LINK.nonce++; LINK.state='join'; $('note').hidden=true; $('lobby').hidden=false; $('codeN').value=''; lobbyText(title,text); codeBox(true);
 }
 async function joinCode(code){
-  const turn=LINK.nonce; $('codeBox').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요');
+  const turn=LINK.nonce, st=LINK.state, gone=()=>LINK.state!==st||turn!==LINK.nonce;
+  $('codeBox').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요'); $('lobX').focus();
   try{
-    const room=await openRoom(code); if(LINK.state!=='wait'||turn!==LINK.nonce){ room.close(); return; }
-    LINK.room=room; listenRoom(); netTick();
+    const room=await openRoom(code); if(gone()){ room.close(); return; }
+    LINK.guest=!!code; LINK.room=room; listenRoom(); netTick();
   }catch(e){
-    if(LINK.state!=='wait'||turn!==LINK.nonce) return; askCode();
-    lobbyText('연결하지 못했어요',e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호를 다시 확인해 주세요.`:e.message==='direct'?'이 와이파이가 직접 연결을 막는 것 같아요. 둘 다 휴대폰 핫스팟으로 해보세요.':'인터넷 연결을 확인하고 다시 해주세요.');
+    if(gone()) return; const bad='연결하지 못했어요', net='인터넷 연결을 확인하고 다시 해주세요.';
+    if(!code){ lobbyText(bad,net); codeBox(false); return; }
+    askCode(bad,e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호를 다시 확인해 주세요.`:e.message==='direct'?'이 와이파이가 직접 연결을 막는 것 같아요. 둘 다 휴대폰 핫스팟으로 해보세요.':net);
   }
 }
+// 들어간 방의 모드를 받으면 캐릭터 고르기로 넘어간다
+function follow(all){
+  const g=all.find(p=>!p.sameTab)?.presence.g; if(!g||![2,4,5].includes(g.m)) return;
+  PICK.mode=g.m; if(g.m===2) PICK.far=1; LINK.info=[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
+  pickAgain();
+}
+function pickAgain(){ LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
-$('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('노트북 두 대 연결','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };
+$('join').onclick=()=>{ audioOn(); sound('ok'); askCode(); };
+$('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('방 번호로 들어가기','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };

@@ -2,7 +2,7 @@
 // 자기 팀의 이동과 타격은 자기 노트북이 정하고, 상대에게 온 공의 결과(아웃, 못 받음)는 받는 쪽이 정한다.
 // 대전은 두 노트북 모두 자기 팀이 앞쪽(p)이라서, 상대가 보낸 좌표는 반 바퀴 돌려 쓴다.
 // 둘이 한 팀은 좌표가 같다. 방장이 컴퓨터 팀과 판정을 맡고, 자기 스윙은 각자 자기 노트북이 판정한다.
-const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:0, host:false, foe:null, mate:null, out:[], eid:0, seen:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0};
+const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:0, host:false, foe:null, mate:null, out:[], eid:0, seen:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0, guest:false};   // guest: 방 번호로 들어온 쪽. 모드, 코트, 난이도는 방을 따른다
 const online = () => PICK.mode>=4||apart();
 const netOn = () => LINK.state==='play';
 const coop = () => netOn()&&PICK.mode===2;
@@ -26,7 +26,7 @@ async function enterLobby(){
   Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();
   $('codeBox').hidden=true; lobbyText('연결하는 중','잠시만 기다려 주세요');
   if(!LINK.room){
-    if(useCode()){ askCode(); return; }
+    if(useCode()){ if(LINK.guest) roomGone(); else joinCode(); return; }
     const late=setTimeout(()=>{ if(LINK.state==='wait'&&!LINK.room) noRoom(); },12000);
     try{ LINK.room=await window.claude?.use?.('room')||null; }catch{ LINK.room=null; }
     clearTimeout(late);
@@ -35,9 +35,10 @@ async function enterLobby(){
   }
   netTick();
 }
-const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd(buddy()+'와 연결이 끊어졌어요'); else if(LINK.state==='wait'){ if(useCode()){ askCode(); lobbyText(why==='full'?'방이 꽉 찼어요':buddy()+'가 나갔어요','다시 방을 만들거나 다른 번호를 입력하세요.'); } else noRoom(); } });
+const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd(buddy()+'와 연결이 끊어졌어요'); else if(!netOn()&&LINK.guest) roomGone(why); else if(LINK.state==='wait'&&!useCode()) noRoom(); });
+const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼어요. 번호를 다시 확인해 주세요':'방이 닫혔어요');
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
-function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
+function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 const team2 = () => [[PICK.char,PICK.racket],LINK.mate];
 function matchUp(all){
@@ -49,8 +50,14 @@ function matchUp(all){
   const line=[me,...others.filter(p=>p.presence.g.m===PICK.mode)].sort((a,b)=>a.peer<b.peer?-1:1), i=line.indexOf(me), foe=line[i^1];
   if(!foe){
     LINK.peer=''; LINK.key='';
-    const code=LINK.room.code, eul=modeName, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
-    lobbyText(code&&LINK.room.host?`방 번호 ${code}`:buddy()+'를 기다리는 중',code&&!wrong?(LINK.room.host?`${buddy()}가 ${eul(PICK.mode)} 고르고 이 번호를 입력하면 바로 시작해요.${PICK.mode===2?' 난이도와 코트는 방을 만든 사람이 고른 대로예요.':''}`:'곧 시작해요.'):wrong?`상대가 ${eul(wrong.presence.g.m)} 골랐어요. 같은 모드를 골라야 이어져요.`:others.length?'한 명 더 필요해요.':`다른 노트북에서 같은 링크를 열고 ${eul(PICK.mode)} 고르면 자동으로 이어져요.`);
+    const code=LINK.room.code; if(code){
+      if(LINK.guest) lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.');
+      else if(all.some(p=>!p.sameTab&&p.presence.g?.st==='pick')) lobbyText('친구가 들어왔어요','캐릭터와 라켓을 고르고 있어요. 다 고르면 바로 시작해요.');
+      else lobbyText(`방 번호 ${code}`,'다른 노트북에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.');
+      return;
+    }
+    const eul=modeName, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
+    lobbyText(buddy()+'를 기다리는 중',wrong?`상대가 ${eul(wrong.presence.g.m)} 골랐어요. 같은 모드를 골라야 이어져요.`:others.length?'한 명 더 필요해요.':`다른 노트북에서 같은 링크를 열고 ${eul(PICK.mode)} 고르면 자동으로 이어져요.`);
     return;
   }
   LINK.peer=foe.peer; LINK.host=LINK.room.code?LINK.room.host:me.peer<foe.peer; const g=foe.presence.g; LINK.cand=g;
@@ -79,7 +86,7 @@ function packet(now){
 }
 function netTick(){
   if(LINK.state==='off'||!LINK.room) return; const now=netNow(), all=LINK.room.peers();
-  if(LINK.state==='wait') matchUp(all); else hear(all,now);
+  if(LINK.state==='wait') matchUp(all); else if(netOn()) hear(all,now); else if(LINK.state==='join') follow(all);
   if(LINK.state==='off'||!LINK.room||now-LINK.sent<(netOn()?36:400)) return;
   LINK.sent=now; let g=packet(now); while(g.E?.length>2&&JSON.stringify(g).length>3700) g={...g,E:LINK.out=LINK.out.slice(1)};   // 한 번에 보낼 수 있는 크기는 4KB
   LINK.room.presence({g}).catch(()=>{});
