@@ -52,7 +52,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t;
 const rnd = (a,b) => a+Math.random()*(b-a);
 
 // ───────── 상태 ─────────
-const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0, gauge:0});
+const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0, gauge:0, stam:1, dash:false, tap:''});
 const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   duo:false, sv:0, recv:null, weak:false,
   p:person('p',true), o:person('o'), q:person('p'), u:person('o'),   // 나, 상대, 파트너, 상대 2
@@ -62,6 +62,12 @@ const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   two:false, versus:false, special:false, slow:0, shake:0, hype:0,
   cine:null, review:null, close:null, hist:[], winner:''};
 const isMe = a => a.me;
+// 같은 방향을 빠르게 두 번 누르면 대시. 누르고 있는 동안, 힘이 남은 만큼 달린다
+const DASH={gap:280, speed:1.65, use:1.1, rest:2.2, min:.3};
+function tapMove(a,code,now=performance.now()){
+  const twice=a.tap===code&&now-a.tapT<DASH.gap; a.tap=twice?'':code; a.tapT=now;
+  if(twice&&a.stam>=DASH.min&&!a.dash&&!G.paused&&!G.cine&&G.phase==='rally'){ a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); }
+}
 // 화면에 쓰는 이름
 const nameOf = a => G.two&&a.me?(a===G.p?'1P':'2P'):a===G.p?'나':a===G.q?'파트너':'상대';
 const keys = new Set(), stick = {x:0,y:0};
@@ -111,7 +117,7 @@ function setupServe(){
   G.recv=foes[G.duo&&side()<0?1:0];                            // 복식: 듀스 코트는 첫째, 애드 코트는 둘째가 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
-    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:''});
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${nameOf(G.recv)}가 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${sv===G.p?'Space':'PgUp'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
@@ -140,8 +146,10 @@ function launch(who,tx,ty,T,margin=.3,spin='top',ax=0){
 // 누른 방향. x는 자기 오른쪽, y는 자기 뒤쪽이 +
 function aim(a=G.p){
   const k=c=>keys.has(c)?1:0;
-  if(a!==G.p) return {x:k('ArrowRight')-k('ArrowLeft'), y:k('ArrowDown')-k('ArrowUp')};
-  return {x:clamp(k('KeyD')-k('KeyA')+stick.x,-1,1), y:clamp(k('KeyS')-k('KeyW')+stick.y,-1,1)};
+  const ar={x:k('ArrowRight')-k('ArrowLeft'), y:k('ArrowDown')-k('ArrowUp')};
+  if(a!==G.p) return ar;
+  if(G.two) ar.x=ar.y=0;                                       // 혼자 할 때는 화살표로도 움직인다
+  return {x:clamp(k('KeyD')-k('KeyA')+ar.x+stick.x,-1,1), y:clamp(k('KeyS')-k('KeyW')+ar.y+stick.y,-1,1)};
 }
 function hitServe(a){
   const who=a.team, k=brain(a), s=serveSign(); a.toss=false; a.swing={kind:'serve',t:CONTACT,z:2.8,hit:true}; G.isServe=true;
@@ -203,7 +211,7 @@ function trySwing(a){
   const pull=err*10/k*(s.kind==='fore'?-1:1);                    // 빠르면 당겨지고 늦으면 밀린다
   const sp=a.gauge>=100&&q<2, ult=CHARS[a.look], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:RACKETS[a.racket].a,...pos()});
-  if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); if(!q) G.slow=.07; }
+  if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); }
   G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }
   if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]*pw; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
@@ -275,6 +283,8 @@ function hitAI(a,k){
 function movePlayer(a,dt){
   const m=aim(a), sg=-a.f, serving=server()===a&&(G.phase==='serve'||G.phase==='toss');
   let v=(G.phase==='toss'&&serving)||G.phase==='point'||G.phase==='final'?0:4.3+.35*total('spd',a); if(a.swing) v*=.55;
+  if(a.dash&&((!m.x&&!m.y)||a.stam<=0||G.phase!=='rally')) a.dash=false;
+  if(a.dash){ v*=DASH.speed; a.stam=Math.max(0,a.stam-dt/DASH.use); if((a.puff=(a.puff||0)-dt)<0){ a.puff=.13; G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); } } else a.stam=Math.min(1,a.stam+dt/DASH.rest);
   const n=Math.max(1,Math.hypot(m.x,m.y)), k=1-Math.exp(-14*dt);
   a.vx=lerp(a.vx,m.x*a.r/n*v,k); a.vy=lerp(a.vy,serving?0:m.y*sg/n*v,k);
   a.x+=a.vx*dt; a.y+=a.vy*dt;

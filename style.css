@@ -129,3 +129,7 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 .two .gauge{width:200px}
 @media(max-width:959px){.two #move,.two .wide{display:none}.two #right{left:16px}.two .keys{gap:6px}}
 @media(max-width:640px){#keysInfo{font-size:14px}#hud2 .keys{bottom:84px}}
+
+/* 대시 힘 */
+.gauge .stam{height:6px;margin-top:5px}
+.gauge .stam i,.gauge.full .stam i{width:100%;background:#36b3ff;transform-origin:left;transition:none;animation:none}

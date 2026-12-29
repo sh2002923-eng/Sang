@@ -67,7 +67,7 @@ function setPause(on){
 }
 
 // ───────── 매 프레임 ─────────
-let prev=0, acc=0, clock=0, slowN=0; const pv=new V3();
+let prev=0, acc=0, clock=0; const pv=new V3();
 function hud(){
   const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
   $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild, c=CHARS[a.look]; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=c.name+(G.duo?' & '+CHARS[m.look].name:''); w.children[1].textContent=G.duo?(!mine?'상대 팀':G.two?'1P와 2P':'나와 파트너'):`${nameOf(a)}, ${c.type}, ${RACKETS[a.racket].name} 라켓`; }
@@ -77,14 +77,23 @@ function hud(){
     let lit='';
     if(coming(a)&&(G.versus||G.level<2)&&(!G.plan||G.plan.who===a)&&!(G.isServe&&G.recv!==a)){ const at=incoming(a), m=G.versus?null:all.find(o=>o!==a); if(!m||Math.abs(at.dx)<=Math.abs(incoming(m).dx)) lit=at.dx>=0?'F':'B'; }
     const n=i?'2':''; $('kF'+n).classList.toggle('lit',lit==='F'||(server()===a&&(G.phase==='serve'||G.phase==='toss'))); $('kB'+n).classList.toggle('lit',lit==='B');
-    const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지');
+    const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
   });
   const T=G.tag, e=$('tag'), age=T?(performance.now()-T.t)/900:2;
   if(age<1&&!intro&&!idle()&&!G.cine){ const right=eyes[1].on&&T.who===G.o, sx=eyes[1].on?W/2:W, x0=right?W/2:0; right?pv.set(-T.x,T.z+1,-T.y).project(eyes[1].cam):pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp(x0+(pv.x+1)/2*sx,x0+half,x0+sx-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
 }
+// 물리는 1/120초 단위라 화면 주기와 어긋난다. 직전과 지금 위치의 중간을 그려서 떨림을 없앤다
+let was=null, avg=.0167, tuned=0;
+const spots=()=>[G.ball,...crew()].map(o=>[o,o.x,o.y,o.z]);
+function between(f,draw){
+  const now=was?spots():[];
+  now.forEach(([o,x,y,z],i)=>{ const p=was[i]; if(!p||p[0]!==o||Math.hypot(x-p[1],y-p[2])>.6) return; o.x=lerp(p[1],x,f); o.y=lerp(p[2],y,f); if(z!==undefined) o.z=lerp(p[3],z,f); });
+  draw(); for(const [o,x,y,z] of now){ o.x=x; o.y=y; if(z!==undefined) o.z=z; }
+}
 function frame(now){
   const dt=Math.min(.05,(now-prev)/1000); prev=now; if(!G.paused) clock+=dt;
-  slowN=dt>.026?slowN+1:Math.max(0,slowN-1); if(slowN>50&&maxDPR>.75){ maxDPR=maxDPR>1?1:.75; slowN=0; resize(); }   // 느린 기기에서는 해상도를 낮춘다
+  // 최근 프레임 시간을 평균 내서 느리면 해상도를 한 단계씩 낮춘다
+  avg+=(dt-avg)*.04; if(avg>.0195&&now-tuned>1500&&maxDPR>.75&&!document.hidden){ maxDPR=Math.max(.75,Math.min(maxDPR,devicePixelRatio||1)-.25); tuned=now; avg=.0167; resize(); }
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
   else if(G.cine){
@@ -95,10 +104,10 @@ function frame(now){
   }else{
     if(!G.paused&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
-      acc+=dt*k; while(acc>=STEP){ step(STEP); acc-=STEP; }
+      acc+=dt*k; while(acc>=STEP){ was=spots(); step(STEP); acc-=STEP; }
       if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>18) G.ball.trail.shift(); }
     }
-    hud(); drawMatch(G.paused?0:dt,clock);
+    hud(); between(acc/STEP,()=>drawMatch(G.paused?0:dt,clock));
   }
   requestAnimationFrame(frame);
 }
@@ -116,12 +125,14 @@ addEventListener('keydown',e=>{
   }
   if((c==='Escape'||c==='KeyP')&&!e.repeat){ setPause(!G.paused); return; }
   if(G.paused||idle()) return;                                   // 멈춤, 결과 창에서는 버튼의 기본 동작을 살린다
-  if(/^Key[WASD]$/.test(c)){ keys.add(c); e.preventDefault(); }
+  if(/^Key[WASD]$|^Arrow/.test(c)){
+    keys.add(c); e.preventDefault(); if(!e.repeat) tapMove(G.two&&c.startsWith('Arrow')?(G.versus?G.o:G.q):G.p,c);
+  }
   if(c==='Space'){ e.preventDefault(); if(!e.repeat) pressSwing('fore'); }
   if((c==='ShiftLeft'||(c==='ShiftRight'&&!G.two))&&!e.repeat) pressSwing('back');
   if(G.two){                                                     // 2P. 노트북처럼 PgUp, PgDn이 화살표와 겹치면 , . / 를 쓴다
     const p2=G.versus?G.o:G.q, hit={PageUp:['fore'],Period:['fore'],Numpad9:['fore'],PageDown:['back'],Comma:['back'],Numpad3:['back'],Home:['fore',true],End:['back',true],Slash:['auto',true]}[c];
-    if(c.startsWith('Arrow')) keys.add(c); if(hit&&!e.repeat) pressSwing(...hit.length>1?hit:[hit[0],false],p2); if(hit||c.startsWith('Arrow')) e.preventDefault();
+    if(hit&&!e.repeat) pressSwing(...hit.length>1?hit:[hit[0],false],p2); if(hit) e.preventDefault();
   }
   if(c==='KeyQ'&&!e.repeat) pressSwing('back',true);
   if(c==='KeyE'&&!e.repeat) pressSwing('fore',true);
@@ -135,12 +146,14 @@ $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').oncli
 $('levels').onclick=e=>{ if(e.target.dataset.d){ pickLevel(+e.target.dataset.d); sound('move'); e.target.blur(); } };
 $('again').onclick=begin; $('change').onclick=$('quit').onclick=()=>openMenu(0);
 $('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
-$('mute').onclick=e=>{ audioOn(); setMuted(!muted); e.target.textContent=muted?'소리 끔':'소리 켬'; e.target.blur(); };
+$('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textContent=['소리 켬','노래만 끔','소리 끔'][audioMode]; e.target.blur(); };
+// 브라우저는 첫 입력 전에는 소리를 막는다. 어떤 키나 클릭이든 바로 노래를 켠다
+for(const k of ['keydown','pointerup']) addEventListener(k,audioOn,true);
 $('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
 $('c').onpointerdown=()=>{ if(G.phase==='intro') pressSwing('fore'); };
 const pad=$('pad'), nub=pad.firstElementChild;
 const drag=e=>{ const r=pad.getBoundingClientRect(), x=(e.clientX-r.left-r.width/2)/45, y=(e.clientY-r.top-r.height/2)/45, n=Math.max(1,Math.hypot(x,y)); stick.x=x/n; stick.y=y/n; nub.style.transform=`translate(${stick.x*36}px,${stick.y*36}px)`; };
-pad.onpointerdown=e=>{ pad.setPointerCapture(e.pointerId); drag(e); };
+pad.onpointerdown=e=>{ pad.setPointerCapture(e.pointerId); drag(e); tapMove(G.p,'pad'); };
 pad.onpointermove=e=>{ if(pad.hasPointerCapture(e.pointerId)) drag(e); };
 pad.onpointerup=pad.onpointercancel=()=>{ stick.x=stick.y=0; nub.style.transform=''; };
 

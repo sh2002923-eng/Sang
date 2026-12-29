@@ -1,11 +1,11 @@
 // 3D 화면. 게임 좌표 (x, y, z)는 화면에서 (x, z, y)가 된다
 const V3=THREE.Vector3;
 const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.6,...o});
 const mesh=(geo,mat,x=0,y=0,z=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; return m; };
-const BALL=new THREE.SphereGeometry(1,28,20), TUBE=new THREE.CylinderGeometry(1,1,1,14), BOX1=new THREE.BoxGeometry(1,1,1);
+const BALL=new THREE.SphereGeometry(1,28,20), BALL2=new THREE.SphereGeometry(1,16,12), TUBE=new THREE.CylinderGeometry(1,1,1,14), BOX1=new THREE.BoxGeometry(1,1,1);
 const blob=(mat,x,y,z,a,b=a,c=a)=>{ const m=mesh(BALL,mat,x,y,z); m.scale.set(a,b,c); return m; };
 function paint(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h; fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; }
 const lerpA=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t)), ease=t=>t*t*(3-2*t);
@@ -78,7 +78,7 @@ function buildPerson(c){
   if(c.style==='rabbit') body.add(blob(M('#fff'),0,.03,.22,.09)); if(c.style==='bear') body.add(blob(skin,0,.03,.25,.07));
   body.add(blob(skin,0,.5,0,.085,.1,.085));
   const head=buildHead(c); body.add(head); head.position.y=HEAD-HIP;
-  const limb=(r,m)=>{ const o=new THREE.Group(), t=mesh(TUBE,m), k=mesh(BALL,m); o.add(t,k); g.add(o); return (p,q)=>{ tmpA.set(p[0],p[2],-p[1]); tmpB.set(q[0],q[2],-q[1]); k.position.copy(tmpB); k.scale.setScalar(r); t.position.copy(tmpA).add(tmpB).multiplyScalar(.5); tmpB.sub(tmpA); const l=tmpB.length()||.001; t.scale.set(r,l,r); t.quaternion.setFromUnitVectors(UP,tmpB.divideScalar(l)); }; };
+  const limb=(r,m)=>{ const o=new THREE.Group(), t=mesh(TUBE,m), k=mesh(BALL2,m,0,0,0,false); o.add(t,k); g.add(o); return (p,q)=>{ tmpA.set(p[0],p[2],-p[1]); tmpB.set(q[0],q[2],-q[1]); k.position.copy(tmpB); k.scale.setScalar(r); t.position.copy(tmpA).add(tmpB).multiplyScalar(.5); tmpB.sub(tmpA); const l=tmpB.length()||.001; t.scale.set(r,l,r); t.quaternion.setFromUnitVectors(UP,tmpB.divideScalar(l)); }; };
   const s=.9+.1*b, arms=[0,1].map(()=>({slv:limb(.088*s,shirt),up:limb(.062*s,skin),lo:limb(.058*s,skin),hand:g.add(blob(skin,0,0,0,.082*s))&&g.children.at(-1)}));
   const legs=[0,1].map(()=>({th:limb(.105*s,c.skirt?skin:short),sh:limb(.07*s,skin),so:limb(.078*s,sock),foot:g.add(blob(shoe,0,0,0,.095,.075,.155))&&g.children.at(-1)}));
   let racket=null, rid=-1; const holder=new THREE.Group(); g.add(holder);
@@ -99,7 +99,10 @@ function buildPerson(c){
       const y=tmpA.set(po.dir[0],po.dir[2],-po.dir[1]).normalize().clone(), z=new V3(0,0,-1); z.addScaledVector(y,-z.dot(y)); if(z.length()<.35){ z.set(0,1,0); z.addScaledVector(y,-z.dot(y)); } z.normalize();
       holder.quaternion.setFromRotationMatrix(tmpM.makeBasis(new V3().crossVectors(y,z),y,z)); holder.position.set(po.hand[0],po.hand[2],-po.hand[1]);
     }};
-  api.setRacket(0); return api;
+  api.setRacket(0);
+  // 눈, 머리띠처럼 작은 조각은 그림자를 만들지 않아도 티가 안 난다
+  g.updateMatrixWorld(true); const at=new V3(); g.traverse(o=>{ if(o.isMesh&&o.castShadow){ o.geometry.boundingSphere||o.geometry.computeBoundingSphere(); const v=o.getWorldScale(at); if(o.geometry.boundingSphere.radius*Math.max(v.x,v.y,v.z)<.12) o.castShadow=false; } });
+  return api;
 }
 // 자세: 라켓 손, 라켓 방향, 반대 손 [옆, 앞, 높이]
 function poseOf(a,t){
@@ -151,7 +154,7 @@ function buildCourt(i){
   if(scenes[i]) return scenes[i];
   const T=THEMES[i], sc=new THREE.Scene(), R=seedRand(11+i*97), add=o=>(sc.add(o),o);
   sc.background=paint(8,256,(g,w,h)=>{ const k=g.createLinearGradient(0,0,0,h*.62); T.sky.forEach((c,j)=>k.addColorStop(j/2,c)); g.fillStyle=k; g.fillRect(0,0,w,h); });
-  add(new THREE.HemisphereLight(...T.hemi)); const sun=add(new THREE.DirectionalLight(T.sun,T.sunI)); sun.position.set(-12,24,12); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-17,right:17,top:20,bottom:-20,far:70}); sun.shadow.bias=-.0004; sun.shadow.normalBias=.03;
+  add(new THREE.HemisphereLight(...T.hemi)); const sun=add(new THREE.DirectionalLight(T.sun,T.sunI)); sun.position.set(-12,24,12); sun.castShadow=true; sun.shadow.mapSize.set(1536,1536); Object.assign(sun.shadow.camera,{left:-17,right:17,top:20,bottom:-20,far:70}); sun.shadow.bias=-.0004; sun.shadow.normalBias=.03;
   const flat=(w,d,c,x,z,y,o={})=>{ const m=add(mesh(new THREE.PlaneGeometry(w,d),M(c,{roughness:.9,...o}),x,y,z,false)); m.rotation.x=-Math.PI/2; m.receiveShadow=true; return m; };
   const box=(w,h,d,c,x,y,z,o)=>{ const m=add(mesh(BOX1,typeof c==='string'?M(c,o):c,x,y,z)); m.scale.set(w,h,d); m.receiveShadow=true; return m; };
   flat(260,200,T.far,0,-20,-.06); flat(28,46,T.edge,0,3,0);
@@ -181,7 +184,7 @@ function buildCourt(i){
     if(back) for(let x=-17-r;x<17+r;x+=.92) if(R()<.86) spots.push([x+R()*.2,y+.55,-19.1-r*1.1,0]);
     for(const s of [-1,1]){ box(1.15,.75,28,c,s*(15.1+r*1.1),y-.1,-4.5); for(let z=-17;z<9;z+=.92) if(R()<.86) spots.push([s*(15.1+r*1.1),y+.55,z,-s*Math.PI/2]); }
   }
-  const N=spots.length, bodies=new THREE.InstancedMesh(new THREE.CapsuleGeometry(.25,.3,4,10),M('#ffffff'),N), heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.23,14,10),M('#ffffff'),N), hats=new THREE.InstancedMesh(new THREE.SphereGeometry(.25,14,8,0,Math.PI*2,0,Math.PI*.5),M('#ffffff'),N);
+  const N=spots.length, bodies=new THREE.InstancedMesh(new THREE.CapsuleGeometry(.25,.3,2,7),M('#ffffff'),N), heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.23,9,6),M('#ffffff'),N), hats=new THREE.InstancedMesh(new THREE.SphereGeometry(.25,9,4,0,Math.PI*2,0,Math.PI*.5),M('#ffffff'),N);
   const col=new THREE.Color(), pick=a=>col.set(a[R()*a.length|0]);
   spots.forEach((s,k)=>{ s.push(R()*6.3,R()); bodies.setColorAt(k,pick(['#ff5a4d','#ffd23c','#36b3ff','#ffffff','#3ccf8e','#ff8fc0','#8c6bf0'])); heads.setColorAt(k,pick(['#ffd6b3','#f0b98c','#b8794e','#8a5638'])); hats.setColorAt(k,pick(['#3a2a22','#1f1d28','#8c5a34','#ffffff','#ff5a4d','#ffd23c'])); });
   add(bodies); add(heads); add(hats); [bodies,heads,hats].forEach(m=>m.frustumCulled=false);
@@ -262,7 +265,7 @@ const menuScene=new THREE.Scene(); { menuScene.add(new THREE.HemisphereLight('#f
   const d=mesh(new THREE.CylinderGeometry(.82,.9,.16,56),M('#ffffff'),0,-.08,0); d.receiveShadow=true; const e=mesh(new THREE.CylinderGeometry(.95,1,.1,56),M('#ff4b3e'),0,-.18,0); menuScene.add(d,e); }
 const menuCam=new THREE.PerspectiveCamera(28,1,.1,50);
 const demo={me:true,look:0,r:1,f:-1,x:0,y:0,vx:0,vy:0,run:0,swing:null,toss:false,mood:'pose'}; let shown=null;
-let W=0,H=0,maxDPR=2;
+let W=0,H=0,maxDPR=1.5;
 function resize(){
   W=innerWidth; H=innerHeight; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
