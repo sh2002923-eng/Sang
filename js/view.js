@@ -215,6 +215,8 @@ function buildCourt(i){
 
 // ───────── 움직이는 것들 ─────────
 const people=CHARS.map(buildPerson), dyn=new THREE.Group();
+// 선수의 3D 모형. 온라인에서 상대와 캐릭터가 겹치면 옷 색을 바꾼 모형을 그때 만든다
+function model(a){ if(!a.alt) return people[a.look]; const c=CHARS[a.look], i=a.look+CHARS.length; return people[i]||(people[i]=buildPerson({...c,shirt:c.trim,trim:c.shirt})); }
 const ball=blob(M('#e4ff3a',{emissive:'#b7e000',emissiveIntensity:.55}),0,-9,0,.115); dyn.add(ball);
 const spot=mesh(new THREE.CircleGeometry(.16,20),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.35,depthWrite:false}),0,.035,0,false); spot.rotation.x=-Math.PI/2; dyn.add(spot);
 const ringM=new THREE.MeshBasicMaterial({color:'#fff04a',transparent:true,depthWrite:false}), ring=new THREE.Group(); ring.add(mesh(new THREE.RingGeometry(.4,.52,36),ringM,0,0,0,false),mesh(new THREE.CircleGeometry(.12,20),ringM,0,0,0,false)); ring.rotation.x=-Math.PI/2; ring.position.y=.04; dyn.add(ring);
@@ -282,11 +284,11 @@ function aspect(c,r){ if(Math.abs(c.aspect-r)<.001) return; c.aspect=r; c.fov=2*
 const eyes=[{cam,look},{cam:new THREE.PerspectiveCamera(36,1.01,.3,300),look:new V3(),on:false,was:false}];
 let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
-function placePeople(){ for(const q of people) q.g.removeFromParent(); for(const a of crew()){ const q=people[a.look]; q.setRacket(a.racket); dyn.add(q.g); } }
+function placePeople(){ people.forEach(q=>q.g.removeFromParent()); for(const a of crew()){ const q=model(a); q.setRacket(a.racket); dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
   const b=G.ball, over=G.phase==='over', rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
   for(const a of crew()){ const near=a.team==='p';
-    const q=people[a.look]; if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
+    const q=model(a); if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
     const face=(over&&G.games.p>G.games.o)||(party&&hero===G.p); q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
@@ -315,7 +317,7 @@ function drawMatch(dt,t,snap){
   // 대결: 같은 경기장에서 선수들만 반 바퀴 돌려 2P 시점을 만든다
   chase(G.o,camTo,lookTo); const e=eyes[1], k2=e.was?k:1; e.was=true; e.cam.position.lerp(camTo,k2); e.look.lerp(lookTo,k2); e.cam.lookAt(e.look); aspect(e.cam,W/2/H);
   renderer.setScissorTest(true); renderer.setViewport(0,0,W/2,H); renderer.setScissor(0,0,W/2,H); renderer.render(sceneNow,cam);
-  dyn.rotation.y=Math.PI; for(const a of crew()) people[a.look].g.scale.setScalar(a.team==='o'?1:1.3);
+  dyn.rotation.y=Math.PI; for(const a of crew()) model(a).g.scale.setScalar(a.team==='o'?1:1.3);
   renderer.setViewport(W/2,0,W/2,H); renderer.setScissor(W/2,0,W/2,H); renderer.render(sceneNow,e.cam);
   dyn.rotation.y=0; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
 }
@@ -337,10 +339,10 @@ function cineProp(fx){
 function dressCine(){
   const id=G.cine.who.look, c=CHARS[id]; if(cineFor!==id){ cineFor=id; props.clear(); for(let i=0;i<9;i++) props.add(cineProp(c.fx));
     rays.material.map=paint(1024,1024,g=>{ g.translate(512,512); g.fillStyle=CINEBG[c.fx]; g.fillRect(-512,-512,1024,1024); const R=seedRand(5); for(let i=0;i<34;i++){ const q=i/34*6.283, w=.03+R()*.07; g.fillStyle=i%3?'#ffffff44':ULTC[c.fx][1]; g.beginPath(); g.moveTo(Math.cos(q)*70,Math.sin(q)*70); g.lineTo(Math.cos(q-w)*760,Math.sin(q-w)*760); g.lineTo(Math.cos(q+w)*760,Math.sin(q+w)*760); g.fill(); } }); rays.material.needsUpdate=true; }
-  const q=people[id]; cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
+  const q=model(G.cine.who); cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
 }
 function drawCine(t){
-  const k=clamp(G.cine.t/CINE,0,1), q=people[G.cine.who.look]; if(q.g.parent!==cineScene) dressCine();
+  const k=clamp(G.cine.t/CINE,0,1), q=model(G.cine.who); if(q.g.parent!==cineScene) dressCine();
   q.g.rotation.y=Math.PI-.15+(k<.5?0:.25*ease(clamp((k-.5)/.2,0,1))); q.pose({...demo,mood:'ult',k},t); if(!calm) rays.rotation.z=t*.5;
   const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=W<760?1.55:1;
   cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,1.08,out),0); cineCam.updateProjectionMatrix();
@@ -367,6 +369,6 @@ function makePictures(){
   out.chars=people.map((q,i)=>{ q.holder.visible=false; q.pose({...demo,mood:'pose'},0); q.g.position.set(0,0,0); q.g.rotation.y=Math.PI-.2; s.add(q.g); const r=CHARS[i].style==='rabbit'; pc.position.set(0,r?1.6:1.5,r?3.3:2.5); pc.lookAt(0,r?1.5:1.38,0); const u=shoot(s,pc,200,200); s.remove(q.g); q.holder.visible=true; return u; });
   out.rackets=RACKETS.map(r=>{ const g=buildRacket(r); g.rotation.set(0,.5,-.6); s.add(g); pc.position.set(.2,.27,2); pc.lookAt(.2,.27,0); const u=shoot(s,pc,200,200); s.remove(g); return u; });
   // 모드 그림
-  out.modes=[[[0,-.35,0]],[[0,-.55,.45],[4,-.1,-.5]],[[0,-.25,.5,'cheer'],[1,.25,-.5,'cheer']],[[0,-1.05,.62],[2,1.05,-.62]]].map(list=>{ for(const [i,ry,x,mood] of list){ const q=people[i]; q.pose({...demo,look:i,mood:mood||'pose'},.45); q.g.position.set(-x,0,0); q.g.rotation.y=Math.PI+ry; s.add(q.g); } pc.aspect=1.6; pc.updateProjectionMatrix(); pc.position.set(0,1.35,6.2); pc.lookAt(0,1.22,0); const u=shoot(s,pc,320,200); for(const [i] of list){ s.remove(people[i].g); people[i].g.position.set(0,0,0); } return u; });
+  out.modes=[[[0,-.35,0]],[[0,-.55,.45],[4,-.1,-.5]],[[0,-.25,.5,'cheer'],[1,.25,-.5,'cheer']],[[0,-1.05,.62],[2,1.05,-.62]],[[0,-.9,.7],[3,.9,-.7]],[[0,-.8,1.15],[1,-.8,.45],[3,.8,-.45],[5,.8,-1.15]]].map(list=>{ for(const [i,ry,x,mood] of list){ const q=people[i]; q.pose({...demo,look:i,mood:mood||'pose'},.45); q.g.position.set(-x,0,0); q.g.rotation.y=Math.PI+ry; s.add(q.g); } pc.aspect=1.6; pc.updateProjectionMatrix(); pc.position.set(0,1.35,6.2); pc.lookAt(0,1.22,0); const u=shoot(s,pc,320,200); for(const [i] of list){ s.remove(people[i].g); people[i].g.position.set(0,0,0); } return u; });
   const cc=new THREE.PerspectiveCamera(40,1.6,.3,300); cc.position.set(0,9.5,27); cc.lookAt(0,1.6,-3); out.courts=COURTS.map((_,i)=>shoot(buildCourt(i),cc,320,200)); return out;
 }

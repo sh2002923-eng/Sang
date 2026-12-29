@@ -32,8 +32,9 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 .bar i{height:13px;border-radius:4px;background:#e6eaf5}
 .bar .f{background:var(--sky)}.bar .up{background:#22c17a}.bar .down{background:#ffb8b1}
 #levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-#levels button{background:#eaf1ff;border-radius:14px}
-#levels [aria-pressed=true]{background:var(--ink);color:#fff}
+#solo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+#solo button,#levels button{background:#eaf1ff;border-radius:14px}
+#solo [aria-pressed=true],#levels [aria-pressed=true]{background:var(--ink);color:#fff}
 #nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
 #nav #back{background:#fff;border-radius:18px;padding:0 24px;box-shadow:0 5px 0 var(--shade)}
 .go{background:var(--red);color:#fff;border-radius:18px;font-size:25px;min-height:58px;width:100%;box-shadow:0 5px 0 #c42c22;text-shadow:0 1px 2px #8f1a12}
@@ -133,3 +134,7 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 /* 대시 힘 */
 .gauge .stam{height:6px;margin-top:5px}
 .gauge .stam i,.gauge.full .stam i{width:100%;background:#36b3ff;transform-origin:left;transition:none;animation:none}
+
+/* 온라인 */
+#ping{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);font-size:14px;color:#fff;background:#25305a99;border-radius:99px;padding:2px 12px;pointer-events:none}
+#note{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:4;background:var(--ink);color:#fff;border-radius:99px;padding:10px 24px}
