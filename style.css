@@ -157,3 +157,14 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 #lobby #tip4{text-align:center;margin:12px 0}
 #row4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}#row4 .go{grid-column:1/-1}#go4:disabled{opacity:.45;cursor:default}
 #mix,#re4{background:#eaf1ff;border-radius:16px}#mix[hidden]+#re4{grid-column:1/-1}
+/* 조작키 바꾸기 */
+#keysP{z-index:5}#keysP>div{width:min(720px,100%)}#keysP h2{font-size:clamp(30px,5vw,42px)}
+#keyTabs,#keyRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#keyTabs button,#keyRow button{background:#eaf1ff;border-radius:14px}#keyTabs [aria-pressed=true],#keyRow [aria-pressed=true]{background:var(--ink);color:#fff}
+#keyCards{display:grid;gap:14px;margin-top:14px}#keyCards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kc{background:#ffe3df;border-radius:20px;padding:12px}.kc.k1{background:#dcebff}.kc h3{margin:0 0 6px;font-weight:400;font-size:20px;color:#c22a1f}.kc.k1 h3{color:#1c5fc4}
+.kg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-template-areas:'. up .' 'left down right' 'back fore slice'}
+.kg button{background:#fff;border-radius:14px;min-height:58px;padding:4px;line-height:1.15;box-shadow:0 3px 0 var(--shade)}.kg b{display:block;font-weight:400;font-size:22px}.kg small{font-size:14px;color:#5a648c}
+.kg .on{background:var(--sun)}.k-up{grid-area:up}.k-left{grid-area:left}.k-down{grid-area:down}.k-right{grid-area:right}.k-back{grid-area:back;margin-top:8px}.k-fore{grid-area:fore;margin-top:8px}.k-slice{grid-area:slice;margin-top:8px}
+#keysP #keyMsg{text-align:center;margin:12px 0}#keyRow{margin-bottom:10px}
+@media(max-width:560px){#keyCards.two{grid-template-columns:1fr}}

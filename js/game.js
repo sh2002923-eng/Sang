@@ -131,7 +131,7 @@ function setupServe(){
     Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${nameOf(G.recv)}가 받아요`:'';
-  if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${sv===G.p?'Space':'PgUp'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
+  if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${keyLabel(sv===G.p?0:1,'fore')} 키로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
   else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got.replace('나가','내가'):'',1.2);
   drawBoard();
 }

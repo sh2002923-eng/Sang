@@ -1,0 +1,66 @@
+// 조작키. 혼자 쓸 때와 한 컴퓨터를 둘이 쓸 때를 따로 두고, 화면에서 바꿀 수 있다.
+// 이동은 게임 안에서 늘 1P는 W A S D, 2P는 화살표라는 이름으로 쓰고, 실제로 누른 키를 여기서 그 이름으로 바꾼다.
+const ACTS=[['up','위'],['left','왼쪽'],['down','아래'],['right','오른쪽'],['back','백핸드'],['fore','포핸드, 서브'],['slice','슬라이스']];
+const WASD={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD'}, ARROWS={up:'ArrowUp',left:'ArrowLeft',down:'ArrowDown',right:'ArrowRight'}, CANON=[WASD,ARROWS];
+const BASIC={one:[{...WASD,back:'ShiftLeft',fore:'Space',slice:'KeyQ'}], two:[{...WASD,back:'KeyF',fore:'KeyG',slice:'KeyV'},{...ARROWS,back:'KeyK',fore:'KeyL',slice:'Semicolon'}]};
+// 예전부터 쓰던 키. 다른 곳에 정해 두지 않았으면 그대로 통한다
+const SPARE1={Space:[0,'fore'],ShiftLeft:[0,'back'],KeyQ:[0,'back',true],KeyE:[0,'fore',true]};
+const SPARE={one:{...SPARE1,ShiftRight:[0,'back']}, two:{...SPARE1,PageUp:[1,'fore'],Numpad9:[1,'fore'],Period:[1,'fore'],PageDown:[1,'back'],Numpad3:[1,'back'],Comma:[1,'back'],Home:[1,'fore',true],End:[1,'back',true],Slash:[1,'auto',true]}};
+const BIND=structuredClone(BASIC); let easyHit=false;
+try{
+  const s=JSON.parse(localStorage.getItem('tennis-keys')||'{}'); easyHit=s.easy===true;
+  for(const m of ['one','two']){
+    const all=BIND[m].map((b,i)=>ACTS.map(([a])=>s[m]?.[i]?.[a])), flat=all.flat();
+    if(flat.every(c=>typeof c==='string'&&/^\w{2,20}$/.test(c))&&new Set(flat).size===flat.length) BIND[m].forEach((b,i)=>ACTS.forEach(([a],j)=>b[a]=all[i][j]));
+  }
+}catch{}
+const saveKeys=()=>{ try{ localStorage.setItem('tennis-keys',JSON.stringify({...BIND,easy:easyHit})); }catch{} };
+const NAMES={Space:'Space',ShiftLeft:'Shift',ShiftRight:'오른쪽 Shift',ArrowUp:'↑',ArrowLeft:'←',ArrowDown:'↓',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',Enter:'Enter',Backspace:'지우기',Tab:'Tab',CapsLock:'Caps',PageUp:'PgUp',PageDown:'PgDn',Home:'Home',End:'End',Insert:'Ins',Delete:'Del'};
+const codeName=c=>NAMES[c]||c.replace(/^Key|^Digit/,'').replace('Numpad','숫자판 ');
+const keyLabel=(who,act,m=G.two?'two':'one')=>codeName(BIND[m][who][act]);
+const moveLabel=(who,m)=>{ const b=BIND[m][who]; return ARROWS.up===b.up&&ARROWS.left===b.left&&ARROWS.down===b.down&&ARROWS.right===b.right?'화살표':['up','left','down','right'].map(a=>codeName(b[a])).join(' '); };
+// 누른 키가 누구의 무슨 동작인지: {who, act} 또는 예전 키 {who, hit}
+function readKey(c){
+  const m=G.two?'two':'one', B=BIND[m];
+  for(let who=0;who<B.length;who++) for(const [act] of ACTS) if(B[who][act]===c) return {who,act};
+  if(m==='one'&&/^Arrow/.test(c)) return {who:0,move:c};         // 혼자 할 때는 화살표로도 움직인다
+  const s=SPARE[m][c]; return s?{who:s[0],hit:[s[1],!!s[2]]}:null;
+}
+const held=new Map();                                            // 누르고 있는 키가 뜻하는 이동
+function gameKey(e){
+  const k=readKey(e.code); if(!k) return; e.preventDefault(); const a=k.who?(G.versus?G.o:G.q):G.p, move=k.move||CANON[k.who][k.act];
+  if(move){ held.set(e.code,move); keys.add(move); if(!e.repeat) tapMove(a,move); return; }
+  if(e.repeat) return; const [kind,slice]=k.hit||(k.act==='slice'?['auto',true]:[k.act,false]); pressSwing(easyHit?'auto':kind,slice,a);
+}
+function freeKey(c){ const m=held.get(c); held.delete(c); if(m&&![...held.values()].includes(m)) keys.delete(m); }
+
+// ───────── 조작키 바꾸기 화면 ─────────
+let keyTab='one', waiting=null;
+function drawKeys(msg=''){
+  document.querySelectorAll('#keyTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===keyTab)); $('easy').setAttribute('aria-pressed',easyHit); $('easy').textContent=`한 키로 치기: ${easyHit?'켬':'끔'}`;
+  $('keyCards').className=keyTab; $('keyCards').innerHTML=BIND[keyTab].map((b,i)=>`<div class="kc k${i}"><h3>${keyTab==='two'?i+1+'P':'내 키'}</h3><div class="kg">${ACTS.map(([a,n])=>{ const on=waiting?.[0]===i&&waiting[1]===a; return `<button class="k-${a}${on?' on':''}" data-w="${i}" data-a="${a}" aria-label="${n}, 지금 ${codeName(b[a])}"><b>${on?'?':codeName(b[a])}</b><small>${n}</small></button>`; }).join('')}</div></div>`).join('');
+  $('keyMsg').textContent=msg||(waiting?'쓰고 싶은 키를 누르세요. Esc는 취소예요.':easyHit?'포핸드 키나 백핸드 키 중 아무거나 눌러도 공이 오는 쪽으로 쳐요.':'바꾸고 싶은 칸을 누르고 새 키를 누르세요.');
+}
+function openKeys(){ keyTab=(G.phase==='menu'?pair():G.two)?'two':'one'; waiting=null; $('keysP').hidden=false; drawKeys(); $('keyOk').focus(); }
+function closeKeys(){ waiting=null; $('keysP').hidden=true; labelKeys(); if(G.paused) $('resume').focus(); else document.activeElement.blur(); }
+function setKey(e){
+  const c=e.code; if(!waiting){ if(c==='Escape') closeKeys(); return; }
+  e.preventDefault(); if(e.repeat) return; if(c==='Escape'){ waiting=null; drawKeys(); return; }
+  if(!c||c==='KeyP'||/^(F\d+|Control|Alt|Meta|OS|Context|Lang|Kana|Convert|NonConvert|Print|NumLock|ScrollLock)/.test(c)){ drawKeys('이 키는 쓸 수 없어요. 다른 키를 눌러 주세요.'); return; }
+  const [i,a]=waiting, B=BIND[keyTab], old=B[i][a]; let msg='';
+  B.forEach((b,j)=>ACTS.forEach(([x,n])=>{ if(b[x]===c&&!(i===j&&a===x)){ b[x]=old; msg=`${keyTab==='two'?j+1+'P ':''}${n}에 쓰던 키라서 서로 바꿨어요.`; } }));
+  B[i][a]=c; waiting=null; saveKeys(); sound('ok'); drawKeys(msg); document.querySelector(`#keyCards [data-w="${i}"][data-a="${a}"]`).focus();
+}
+// 메뉴 설명, 멈춤 창, 경기 화면의 키 이름을 지금 설정에 맞춘다
+function labelKeys(){
+  const two=G.phase==='menu'?pair():G.two, m=two?'two':'one', say=i=>`${moveLabel(i,m)} 이동(두 번 톡톡 대시), ${keyLabel(i,'fore',m)} 포핸드, ${keyLabel(i,'back',m)} 백핸드, ${keyLabel(i,'slice',m)} 슬라이스`;
+  $('k1').textContent=two?'1P':'키'; $('k1t').textContent=say(0); if(two) $('k2t').textContent=say(1);
+  const put=(id,who,a)=>$(id).firstElementChild.textContent=keyLabel(who,a,m); put('kF',0,'fore'); put('kB',0,'back'); put('kS',0,'slice'); $('move').firstElementChild.textContent=moveLabel(0,m); if(two){ put('kF2',1,'fore'); put('kB2',1,'back'); put('kS2',1,'slice'); $('mv2').textContent=moveLabel(1,m); }
+  $('stop1').textContent=two?'1P':'키'; $('stop1t').textContent=say(0); $('stop2').hidden=$('stop2t').hidden=!two; if(two) $('stop2t').textContent=say(1);
+}
+$('keyB').onclick=$('keyB2').onclick=()=>{ audioOn(); sound('ok'); openKeys(); };
+$('keyTabs').onclick=e=>{ const k=e.target.dataset.k; if(k){ keyTab=k; waiting=null; sound('move'); drawKeys(); } };
+$('keyCards').onclick=e=>{ const b=e.target.closest('button'); if(b){ waiting=[+b.dataset.w,b.dataset.a]; sound('move'); drawKeys(); } };
+$('easy').onclick=()=>{ easyHit=!easyHit; waiting=null; saveKeys(); sound('move'); drawKeys(); };
+$('keyReset').onclick=()=>{ BIND[keyTab]=structuredClone(BASIC[keyTab]); waiting=null; saveKeys(); sound('back'); drawKeys('처음 키로 되돌렸어요.'); };
+$('keyOk').onclick=()=>{ sound('ok'); closeKeys(); };

@@ -6,7 +6,7 @@ const hubOn = () => netOn()&&hub();
 const TEAMS=['빨강 팀','파랑 팀'];
 Object.assign(LINK,{links:{}, seats:[], crew:[], S:1, lg:[], plan:null, teams:{}, wants:{}, want:[-1,0], drew:''});
 const teamNo = t => (t==='p')===(LINK.S>0)?0:1, teamOf = i => (i===0)===(LINK.S>0)?'p':'o';
-const linkOf = id => LINK.links[id]||={seen:0,rtt:.12,echo:[0,0],got:netNow(),last:null,lost:0,stop:false};
+const linkOf = id => LINK.links[id]||={seen:0,rtt:.12,echo:[0,0],got:netNow(),last:null,lost:0,stop:false,ack:0};
 const okPick = e => [Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1))];
 
 // ───────── 대기실 ─────────
@@ -52,8 +52,8 @@ function startHub(){
 }
 function beginHub(){
   Object.assign(LINK,{state:'play',out:[],eid:0,late:0,hold:0,err:null,hit:null,stop:false,plan:null,lg:[]}); LINK.sw.clear();
-  for(const l of Object.values(LINK.links)) Object.assign(l,{seen:0,lost:0,got:netNow(),stop:false});
-  LINK.court=LINK.host?PICK.court:LINK.court; $('lobby').hidden=true; $('ping').hidden=LINK.host; begin(); LINK.sent=0; netTick();
+  for(const l of Object.values(LINK.links)) Object.assign(l,{seen:0,ack:0,lost:0,got:netNow(),stop:false});
+  LINK.court=LINK.host?PICK.court:LINK.court; $('lobby').hidden=true; $('ping').hidden=LINK.host&&!Object.keys(LINK.links).length; begin(); LINK.sent=0; netTick();
 }
 // 자리표를 보고 이 노트북의 선수(p), 파트너(q), 상대(o, u)를 정한다
 function castHub(){
@@ -66,10 +66,12 @@ function castHub(){
 // ───────── 주고받기 ─────────
 function hubPacket(now){
   const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
-  if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } Object.assign(g,{ct:PICK.court,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
+  if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
   else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want});
   if(!netOn()) return g;
-  g.E=LINK.out; if(LINK.host) g.lg=LINK.crew.map(a=>r2(lagOf(a)));
+  // 모두 받았다고 한 사건은 다시 보내지 않는다
+  const L=LINK.host?[...new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))].map(linkOf):[linkOf(LINK.hostId)], ack=L.length?Math.min(...L.map(l=>l.ack)):1e9; LINK.out=LINK.out.filter(e=>e[0]>ack);
+  g.a=LINK.host?Object.fromEntries(Object.entries(LINK.links).map(([id,l])=>[id,l.seen])):linkOf(LINK.hostId).seen; g.E=LINK.out; if(LINK.host) g.lg=LINK.crew.map(a=>r2(lagOf(a)));
   g.P=LINK.crew.map(a=>{ if(!LINK.host&&!a.me) return 0; const s=a.swing, S=LINK.S; if(s&&s!==LINK.sw.get(a)){ LINK.sw.set(a,s); a.swId=++LINK.sid; } return [r2(S*a.x),r2(S*a.y),r2(S*a.vx),r2(S*a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
   return g;
 }
@@ -102,7 +104,8 @@ function hubTick(all,now){
 }
 function holdOn(stop){ if(stop===LINK.stop) return; LINK.stop=stop; if(stop) call('친구가 멈췄어요','다시 시작하면 이어져요',99); else $('call').classList.remove('show'); }
 function hubHear(id,l,g){
-  if(LINK.host) l.stop=!!g.z; else{ holdOn(!!g.z&&!G.paused); if(Array.isArray(g.lg)) LINK.lg=g.lg.map(v=>num(v,0,.6)); $('ping').textContent=`지연 ${Math.round(LINK.rtt*500)}ms`; }
+  l.ack=num(LINK.host?g.a:g.a?.[LINK.id],0,1e9);
+  if(LINK.host){ l.stop=!!g.z; $('ping').textContent=pingText(Math.max(...Object.values(LINK.links).map(q=>q.rtt))); } else{ holdOn(!!g.z&&!G.paused); if(Array.isArray(g.lg)) LINK.lg=g.lg.map(v=>num(v,0,.6)); $('ping').textContent=pingText(LINK.rtt); }
   for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>l.seen){ l.seen=num(e[0],0,1e9); LINK.apply=true; try{ HUB[e[1]]?.(e[2]||{},id,l); }finally{ LINK.apply=false; } }
   const S=LINK.S; LINK.crew.forEach((a,i)=>{
     const q=g.P?.[i]; if(!Array.isArray(q)||!a.remote||(LINK.host&&a.id!==id)) return;

@@ -19,13 +19,13 @@
   <div id="gauge" class="gauge"><span id="gaugeT">필살 게이지</span><div><i id="gaugeI"></i></div><div class="stam"><i id="stam"></i></div></div>
   <div id="hud2" hidden>
     <div id="gauge2" class="gauge"><span id="gaugeT2"></span><div><i id="gaugeI2"></i></div><div class="stam"><i id="stam2"></i></div></div>
-    <div class="keys" id="keys2"><div class="key wide"><kbd>화살표</kbd><small>이동, 조준</small></div><div class="key"><kbd>Home, End</kbd><small>슬라이스</small></div><div class="key" id="kB2"><kbd>PgDn</kbd><small>백핸드</small></div><div class="key" id="kF2"><kbd>PgUp</kbd><small>포핸드</small></div></div>
+    <div class="keys" id="keys2"><div class="key wide"><kbd id="mv2">화살표</kbd><small>이동, 조준</small></div><div class="key" id="kS2"><kbd>;</kbd><small>슬라이스</small></div><div class="key" id="kB2"><kbd>PgDn</kbd><small>백핸드</small></div><div class="key" id="kF2"><kbd>PgUp</kbd><small>포핸드</small></div></div>
   </div>
   <div class="keys" id="left"><div id="pad"><i></i></div><div class="key" id="move"><kbd>W A S D</kbd><small>이동, 방향 조준</small></div></div>
   <div class="keys" id="right"><div class="key" id="kS"><kbd>Q, E</kbd><small>슬라이스</small></div><div class="key" id="kB"><kbd>Shift</kbd><small>백핸드</small></div><div class="key" id="kF"><kbd>Space</kbd><small>포핸드</small></div></div>
 </div>
 <div id="split" hidden></div>
-<div id="tools"><button id="mute">소리 켬</button><button id="pause" hidden>멈춤</button></div>
+<div id="tools"><button id="keyB">조작키</button><button id="mute">소리 켬</button><button id="pause" hidden>멈춤</button></div>
 <div id="call" role="status"></div>
 <div id="tag" aria-hidden="true"></div>
 <div id="rev" hidden></div>
@@ -37,7 +37,7 @@
   <header><h1 id="mT">스매시 테니스</h1><ol id="steps"></ol></header>
   <div id="side">
     <p id="roomI" hidden></p><div id="cards"></div>
-    <div id="info"><h2 id="iN"></h2><p id="iT"></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> W A S D 이동(두 번 톡톡 누르면 대시), Space 포핸드, Shift 백핸드, Q E 슬라이스</p><p id="k2"><b>2P</b> 화살표 이동(톡톡 대시), PgUp 포핸드, PgDn 백핸드, Home End 슬라이스. 노트북은 마침표(.) 포핸드, 쉼표(,) 백핸드, 빗금(/) 슬라이스</p></div><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div></div>
+    <div id="info"><h2 id="iN"></h2><p id="iT"></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> <span id="k1t"></span></p><p id="k2"><b>2P</b> <span id="k2t"></span></p></div><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div></div>
     <div id="nav"><button id="back">뒤로</button><button id="join" hidden>방 번호로 들어가기</button><button id="next" class="go">결정</button></div>
     <p id="help">WASD나 화살표로 고르고 Space로 결정, Esc로 뒤로</p>
   </div>
@@ -46,22 +46,27 @@
 <section class="panel" id="stop" hidden><div>
   <h2>잠시 멈춤</h2>
   <dl>
-    <dt>W A S D</dt><dd>이동. 칠 때 누르고 있으면 A, D는 좌우, W는 깊게, S는 짧게</dd>
-    <dt>Space</dt><dd>포핸드. 공이 내 오른쪽에 올 때</dd>
-    <dt>Shift</dt><dd>백핸드. 공이 내 왼쪽에 올 때</dd>
-    <dt>Q, E</dt><dd>슬라이스. Q는 왼쪽, E는 오른쪽 공. S를 누른 채 치면 드롭샷</dd>
-    <dt>2P</dt><dd>화살표 이동, PgUp 포핸드(서브), PgDn 백핸드, Home과 End 슬라이스. 노트북은 마침표(.) 포핸드, 쉼표(,) 백핸드, 빗금(/) 슬라이스</dd>
+    <dt id="stop1">1P</dt><dd id="stop1t"></dd>
+    <dt id="stop2">2P</dt><dd id="stop2t"></dd>
+    <dt>조준</dt><dd>칠 때 이동 키를 누르고 있으면 좌우, 위는 깊게, 아래는 짧게</dd>
+    <dt>치는 쪽</dt><dd>공이 내 오른쪽에 오면 포핸드, 왼쪽에 오면 백핸드. 아래를 누른 채 슬라이스는 드롭샷</dd>
     <dt>네트 앞</dt><dd>바운드 전에 치면 발리, 높이 뜬 공은 스매시</dd>
-    <dt>서브</dt><dd>Space로 띄우고, 공이 가장 높을 때 Space</dd>
+    <dt>서브</dt><dd>포핸드 키로 띄우고, 공이 가장 높을 때 한 번 더</dd>
     <dt>대시</dt><dd>같은 방향을 빠르게 두 번 누르고 있기. 파란 막대가 남은 힘</dd>
     <dt>복식</dt><dd>노란 표시는 내 공, 흰 표시는 파트너가 맡는 공</dd>
     <dt>필살샷</dt><dd>게이지가 가득 찬 뒤 타이밍 맞게 치면 저절로 나가요</dd>
   </dl>
-  <button class="go" id="resume">이어서 하기</button><button class="plain" id="quit">캐릭터 선택으로</button>
+  <button class="go" id="resume">이어서 하기</button><button class="plain" id="keyB2">조작키 바꾸기</button><button class="plain" id="quit">캐릭터 선택으로</button>
 </div></section>
 <section class="panel" id="lobby" hidden><div>
   <h2 id="lobT" role="status"></h2><p id="lobS"></p>
   <div id="codeBox" hidden><button class="go" id="codeMake">다시 해보기</button><form id="codeForm"><input id="codeN" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="방 번호" aria-label="방 번호 네 자리"><button id="codeGo">들어가기</button></form></div><div id="room4" hidden><div id="teams"></div><p id="tip4"></p><div id="row4"><button class="go" id="go4">경기 시작!</button><button id="mix">팀 섞기</button><button id="re4">캐릭터 바꾸기</button></div></div><button class="go" id="lobX">취소</button>
+</div></section>
+<section class="panel" id="keysP" hidden><div>
+  <h2>조작키 바꾸기</h2>
+  <div id="keyTabs"><button data-k="one">혼자 쓸 때</button><button data-k="two">한 컴퓨터에 둘이</button></div>
+  <div id="keyCards"></div><p id="keyMsg" role="status"></p>
+  <div id="keyRow"><button id="easy"></button><button id="keyReset">처음 키로</button></div><button class="go" id="keyOk">완료</button>
 </div></section>
 <p id="note" role="status" hidden></p><p id="ping" hidden></p>
 <section class="panel win" id="end" hidden><div>
@@ -76,6 +81,7 @@
 <script src="js/net.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/p2p.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

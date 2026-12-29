@@ -1,7 +1,7 @@
 // 온라인 공통 부분과, 노트북 두 대가 한 팀씩 맡는 대전(온라인 1 대 1). 방장이 가운데서 잇는 방식은 hub.js에 있다.
 // 자기 팀의 이동과 타격은 자기 노트북이 정하고, 상대에게 온 공의 결과(아웃, 못 받음)는 받는 쪽이 정한다.
 // 두 노트북 모두 자기 팀이 앞쪽(p)이라서, 상대가 보낸 좌표는 반 바퀴 돌려 쓴다.
-const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:0, host:false, foe:null, mate:null, out:[], eid:0, seen:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0, guest:false};   // guest: 방 번호로 들어온 쪽. 모드, 코트, 난이도는 방을 따른다
+const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:0, host:false, foe:null, mate:null, out:[], eid:0, seen:0, ack:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0, guest:false};   // guest: 방 번호로 들어온 쪽. 모드, 코트, 난이도는 방을 따른다
 const online = () => PICK.mode>=4||apart();
 const netOn = () => LINK.state==='play';
 const rival = () => G.versus||(netOn()&&PICK.mode!==2);               // 사람끼리 겨루는 경기인지
@@ -66,7 +66,7 @@ function matchUp(all){
 function startNet(g){
   const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1))];
   LINK.foe=[ok(list[0]),ok(list[1])]; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
-  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
+  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
 
@@ -78,10 +78,11 @@ function packet(now){
   if(hub()) return hubPacket(now);
   const g={st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
   if(!netOn()) return {...g,lo:team2(),ct:PICK.court};
-  g.z=G.paused?1:0; g.E=LINK.out;
+  g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
   return g;
 }
+const pingText=v=>`지연 ${Math.round(v*500)}ms${LINK.room?.far?', 직접 연결이 안 돼서 먼 서버를 거치는 중':''}`;
 function netTick(){
   if(LINK.state==='off'||!LINK.room) return; const now=netNow(), all=LINK.room.peers();
   if(LINK.state==='join') follow(all); else if(hub()) hubTick(all,now); else if(LINK.state==='wait') matchUp(all); else if(netOn()) hear(all,now);
@@ -99,13 +100,13 @@ function hear(all,now){
   }
   LINK.lost=0; const fresh=g!==LINK.last; LINK.last=g;
   if(fresh){
-    LINK.got=now; LINK.echo=[num(g.c,0,1e15),now];
+    LINK.ack=num(g.a,0,1e9); LINK.got=now; LINK.echo=[num(g.c,0,1e15),now];
     if(g.r?.[0]>0){ const t=(now-num(g.r[0],0,1e15)-num(g.r[1],0,1e6))/1000; if(t>=0&&t<3) LINK.rtt+=(Math.min(t,.6)-LINK.rtt)*.1; }
     const stop=!!g.z; if(stop!==LINK.stop){ LINK.stop=stop; if(stop) call('상대가 멈췄어요','다시 시작하면 이어져요',99); else $('call').classList.remove('show'); }
     for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>LINK.seen){ LINK.seen=num(e[0],0,1e9); LINK.apply=true; try{ HEAR[e[1]]?.(e[2]||{}); }finally{ LINK.apply=false; } }
     team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,16),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
       if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true}; } });
-    $('ping').textContent=`지연 ${Math.round(LINK.rtt*500)}ms`;
+    $('ping').textContent=pingText(LINK.rtt);
   }else if(now-LINK.got>20000&&!LINK.stop) netEnd('상대와 연결이 끊어졌어요');
 }
 // 내 팀이 공을 친 순간의 상태를 그대로 보낸다

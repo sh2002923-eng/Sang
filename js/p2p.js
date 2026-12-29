@@ -19,23 +19,31 @@ async function openRoom(code){
 function tryRoom(code,host){
   return new Promise((ok,no)=>{
     const peer=host?new Peer(P2P.prefix+code,P2P.options):new Peer(P2P.options);
+    // 늦은 데이터는 버리고 새 데이터만 보내는 통로. 기본 통로는 잃어버린 것을 다시 보내느라 뒤가 밀려서 핑이 튄다
+    const FAST={negotiated:true,id:100,ordered:false,maxRetransmits:0};
     let conn=null, mine={}, sent=0, done=false, lost=()=>{}; const links=new Map();   // 이어진 노트북들
     const me={peer:'',sameTab:true,kind:'viewer',presence:mine,updatedAt:0};
     const fail=why=>{ if(done) return; done=true; clearTimeout(timer); peer.destroy(); no(new Error(why)); };
     const timer=setTimeout(()=>fail(conn?'direct':'network'),15000);
     const room={code, host, open:true,
       peers:()=>[me,...[...links.values()].filter(l=>l.on).map(l=>l.p)],
-      presence(q){ Object.assign(mine,q); sent++; for(const c of links.keys()) if(c.open&&!(c.dataChannel?.bufferedAmount>30000)) c.send({n:sent,p:mine}); return Promise.resolve(); },
+      presence(q){ Object.assign(mine,q); sent++; const text=JSON.stringify({n:sent,p:mine}); for(const [c,l] of links){ if(!c.open) continue; if(l.fast?.readyState==='open'){ if(l.fast.bufferedAmount<6000) l.fast.send(text); } else if(!(c.dataChannel?.bufferedAmount>6000)) c.send({n:sent,p:mine}); } return Promise.resolve(); },
       onPeers(_,err){ lost=err||lost; },
       close(){ lost=()=>{}; setTimeout(()=>peer.destroy(),150); }};
     const ready=()=>{ if(!done){ done=true; clearTimeout(timer); ok(room); } };
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
-      c.on('open',()=>{ l.on=true; if(!host) ready(); });
-      c.on('data',d=>{ if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; });
+      const take=d=>{ if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(LINK.room===room&&netOn()) netTick(); };
+      c.on('data',take);
+      c.on('open',()=>{
+        l.on=true; try{ l.fast=c.peerConnection.createDataChannel('fast',FAST); l.fast.onmessage=e=>{ try{ take(JSON.parse(e.data)); }catch{} }; }catch{ l.fast=null; }
+        if(!host) ready(); const look=()=>{ if(links.has(c)){ route(c,l); setTimeout(look,4000); } }; setTimeout(look,1500);
+      });
       const gone=()=>{ if(links.delete(c)&&!host&&done) lost(l.seen?'left':'full'); };
       c.on('close',gone); c.on('error',gone);
     };
+    // 직접 이어졌는지, 다른 나라의 중계 서버를 거치는지 알아낸다. 거치면 핑이 높다
+    const route=async(c,l)=>{ try{ const s=await c.peerConnection.getStats(); let t; s.forEach(r=>{ if(r.type==='transport'&&r.selectedCandidatePairId) t=s.get(r.selectedCandidatePairId); }); if(t) l.far=[t.localCandidateId,t.remoteCandidateId].some(i=>s.get(i)?.candidateType==='relay'); room.far=[...links.values()].some(l=>l.far); }catch{} };
     const room4=()=>PICK.mode===5?4:2;                            // 온라인 2 대 2만 네 대까지
     peer.on('open',id=>{ me.peer=id; if(host) ready(); else attach(conn=peer.connect(P2P.prefix+code,{serialization:'json',reliable:false})); });
     peer.on('connection',c=>{ if(!host||!room.open||links.size>=room4()-1) c.on('open',()=>c.close()); else attach(c); });

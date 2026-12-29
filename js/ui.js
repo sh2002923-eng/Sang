@@ -25,7 +25,7 @@ function showInfo(){
   const s=now(), it=s.list[PICK[s.key]];
   $('iN').textContent=it.name; $('iT').textContent=s.list===CHARS?`${it.type}, 필살샷 「${it.ult}」`:it.note;
   $('bars').hidden=!s.who; $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('solo').hidden=PICK.mode!==5||(staying()?step3>0:s.key!=='mode'); $('join').hidden=s.key!=='mode'||!useCode(); $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who) drawBars(s);
-  $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair();
+  $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair(); labelKeys();
   document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===PICK[s.key]));
   $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&STEPS[k].who===1?'1P ':''}${STEPS[k].tab}</li>`).join('');
   $('mT').textContent=(pair()&&s.who===1?'1P ':'')+s.title;
@@ -48,15 +48,15 @@ function goBack(){ if(step3===0&&staying()){ sound('back'); openMenu(0); } else 
 function openMenu(n=0,stay=false){
   if(!stay) leaveNet();
   G.phase='menu'; G.paused=false; G.cine=G.review=null; $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
-  $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; document.body.classList.add('menu'); openStep(n); showDemo('fore');
+  $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=$('keyB').hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
 }
 function pickLevel(d){
   G.level=d; document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
   try{ localStorage.setItem('tennis-level',d); }catch{}
 }
 function begin(){
-  audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; document.body.classList.remove('menu'); document.activeElement.blur();
-  newMatch(); dressMatch();
+  audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; $('keyB').hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
+  newMatch(); dressMatch(); labelKeys();
 }
 function dressMatch(){
   enterCourt(netOn()?LINK.court:PICK.court); shown=null; placePeople(); P.length=0;
@@ -65,7 +65,7 @@ function dressMatch(){
 }
 function setPause(on){
   if(idle()) return;
-  G.paused=on; LINK.sent=0; netTick(); keys.clear(); $('stop').hidden=!on; if(on) $('resume').focus(); else document.activeElement.blur();
+  G.paused=on; LINK.sent=0; netTick(); keys.clear(); held.clear(); $('stop').hidden=!on; $('keysP').hidden=true; if(on) $('resume').focus(); else document.activeElement.blur();
 }
 
 // ───────── 매 프레임 ─────────
@@ -119,6 +119,7 @@ function frame(now){
 // ───────── 입력 ─────────
 const onButton=()=>document.activeElement?.tagName==='BUTTON';
 addEventListener('keydown',e=>{
+  if(!$('keysP').hidden){ setKey(e); return; }
   if(e.ctrlKey||e.metaKey||e.altKey) return; const c=e.code;
   if(!$('lobby').hidden){ if(c==='Escape') cancelLobby(); else if(!$('room4').hidden){ const t={KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1}[c]; if(t!==undefined&&!e.repeat) askTeam(t); } return; }
   if(G.phase==='menu'){
@@ -130,20 +131,10 @@ addEventListener('keydown',e=>{
   }
   if((c==='Escape'||c==='KeyP')&&!e.repeat){ setPause(!G.paused); return; }
   if(G.paused||idle()) return;                                   // 멈춤, 결과 창에서는 버튼의 기본 동작을 살린다
-  if(/^Key[WASD]$|^Arrow/.test(c)){
-    keys.add(c); e.preventDefault(); if(!e.repeat) tapMove(G.two&&c.startsWith('Arrow')?(G.versus?G.o:G.q):G.p,c);
-  }
-  if(c==='Space'){ e.preventDefault(); if(!e.repeat) pressSwing('fore'); }
-  if((c==='ShiftLeft'||(c==='ShiftRight'&&!G.two))&&!e.repeat) pressSwing('back');
-  if(G.two){                                                     // 2P. 노트북처럼 PgUp, PgDn이 화살표와 겹치면 , . / 를 쓴다
-    const p2=G.versus?G.o:G.q, hit={PageUp:['fore'],Period:['fore'],Numpad9:['fore'],PageDown:['back'],Comma:['back'],Numpad3:['back'],Home:['fore',true],End:['back',true],Slash:['auto',true]}[c];
-    if(hit&&!e.repeat) pressSwing(...hit.length>1?hit:[hit[0],false],p2); if(hit) e.preventDefault();
-  }
-  if(c==='KeyQ'&&!e.repeat) pressSwing('back',true);
-  if(c==='KeyE'&&!e.repeat) pressSwing('fore',true);
+  gameKey(e);
 });
-addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',()=>{ if(netOn()) keys.clear(); else setPause(true); });
+addEventListener('keyup',e=>freeKey(e.code));
+addEventListener('blur',()=>{ if(netOn()){ keys.clear(); held.clear(); } else setPause(true); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPause(true); });
 addEventListener('resize',resize);
 $('cards').onclick=e=>{ const b=e.target.closest('.card'); if(b){ audioOn(); choose(+b.dataset.i); b.blur(); } };
