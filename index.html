@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>스매시 테니스</title>
-<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts, solo, two players on one keyboard (same team or split-screen versus), or online between two computers that have the page open (1v1 or 2v2), and one of four difficulties, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
+<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts, solo, two players on one keyboard (same team or split-screen versus), or online between two computers (1v1 or 2v2), and one of four difficulties, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -60,7 +60,8 @@
   <button class="go" id="resume">이어서 하기</button><button class="plain" id="quit">캐릭터 선택으로</button>
 </div></section>
 <section class="panel" id="lobby" hidden><div>
-  <h2 id="lobT" role="status"></h2><p id="lobS"></p><button class="go" id="lobX">취소</button>
+  <h2 id="lobT" role="status"></h2><p id="lobS"></p>
+  <div id="codeBox" hidden><button class="go" id="codeMake">방 만들기</button><form id="codeForm"><input id="codeN" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="방 번호" aria-label="방 번호 네 자리"><button id="codeGo">들어가기</button></form></div><button class="go" id="lobX">취소</button>
 </div></section>
 <p id="note" role="status" hidden></p><p id="ping" hidden></p>
 <section class="panel win" id="end" hidden><div>
@@ -73,6 +74,7 @@
 <script src="js/sound.js"></script>
 <script src="js/view.js"></script>
 <script src="js/net.js"></script>
+<script src="js/p2p.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

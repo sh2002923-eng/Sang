@@ -31,6 +31,8 @@
 | `js/game.js` | 규칙, 물리, 상대 AI. 능력치는 `CHARS`, `RACKETS`, 난이도는 `LEVELS` |
 | `js/view.js` | 3D 캐릭터, 라켓, 코트, 카메라 |
 | `js/sound.js` | 효과음, 배경음악 |
-| `js/net.js` | 온라인 대전. claude.ai 아티팩트의 `room` 기능으로 두 노트북을 잇는다. 파일로 열면 온라인은 안 된다 |
+| `js/net.js` | 온라인 대전. claude.ai 아티팩트에서는 `room` 기능으로, 웹사이트에서는 방 번호로 두 노트북을 잇는다 |
+| `js/p2p.js` | 방 번호 연결. PeerJS 공개 서버로 서로를 찾은 뒤 WebRTC로 직접 주고받는다 |
+| `js/peerjs.min.js` | PeerJS 1.5.4 (MIT). 방 번호로 연결할 때만 불러온다 |
 | `js/ui.js` | 메뉴, 화면 표시, 입력 |
 | `js/three.min.js` | three.js 0.160.0 (MIT) |

@@ -18,18 +18,20 @@ async function enterLobby(){
   const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(pair()&&i===PICK.char2));
   LINK.mate=pair()?[PICK.char2,PICK.racket2]:[rest[Math.floor(Math.random()*rest.length)],Math.floor(Math.random()*RACKETS.length)];
   Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();
-  lobbyText('연결하는 중','잠시만 기다려 주세요');
+  $('codeBox').hidden=true; lobbyText('연결하는 중','잠시만 기다려 주세요');
   if(!LINK.room){
+    if(useCode()){ askCode(); return; }
     const late=setTimeout(()=>{ if(LINK.state==='wait'&&!LINK.room) noRoom(); },12000);
     try{ LINK.room=await window.claude?.use?.('room')||null; }catch{ LINK.room=null; }
     clearTimeout(late);
     if(!LINK.room){ if(LINK.state==='wait') noRoom(); return; }
-    LINK.room.onPeers(()=>{},()=>{ LINK.room=null; if(netOn()) netEnd('연결이 끊어졌어요'); else if(LINK.state==='wait') noRoom(); });
+    listenRoom();
   }
   netTick();
 }
+const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd('상대와 연결이 끊어졌어요'); else if(LINK.state==='wait'){ if(useCode()){ askCode(); lobbyText(why==='full'?'방이 꽉 찼어요':'상대가 나갔어요','다시 방을 만들거나 다른 번호를 입력하세요.'); } else noRoom(); } });
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
-function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} }
+function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 const team2 = () => [[PICK.char,PICK.racket],LINK.mate];
 function matchUp(all){
@@ -41,8 +43,8 @@ function matchUp(all){
   const line=[me,...others.filter(p=>p.presence.g.m===PICK.mode)].sort((a,b)=>a.peer<b.peer?-1:1), i=line.indexOf(me), foe=line[i^1];
   if(!foe){
     LINK.peer=''; LINK.key='';
-    const eul=m=>`「${MODES[m].name}」${m===5?'를':'을'}`, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
-    lobbyText('상대를 기다리는 중',wrong?`상대가 ${eul(wrong.presence.g.m)} 골랐어요. 같은 모드를 골라야 이어져요.`:others.length?'한 명 더 필요해요.':`다른 노트북에서 같은 링크를 열고 ${eul(PICK.mode)} 고르면 자동으로 이어져요.`);
+    const code=LINK.room.code, eul=m=>`「${MODES[m].name}」${m===5?'를':'을'}`, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
+    lobbyText(code&&LINK.room.host?`방 번호 ${code}`:'상대를 기다리는 중',code&&!wrong?(LINK.room.host?`상대가 ${eul(PICK.mode)} 고르고 이 번호를 입력하면 바로 시작해요.`:'곧 시작해요.'):wrong?`상대가 ${eul(wrong.presence.g.m)} 골랐어요. 같은 모드를 골라야 이어져요.`:others.length?'한 명 더 필요해요.':`다른 노트북에서 같은 링크를 열고 ${eul(PICK.mode)} 고르면 자동으로 이어져요.`);
     return;
   }
   LINK.peer=foe.peer; LINK.host=me.peer<foe.peer; const g=foe.presence.g; LINK.cand=g;

@@ -138,3 +138,8 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 /* 온라인 */
 #ping{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);font-size:14px;color:#fff;background:#25305a99;border-radius:99px;padding:2px 12px;pointer-events:none}
 #note{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:4;background:var(--ink);color:#fff;border-radius:99px;padding:10px 24px}
+#codeBox{display:grid;gap:12px;margin-bottom:12px}
+#codeForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#codeN{font:inherit;font-size:24px;min-height:56px;text-align:center;letter-spacing:.2em;color:var(--ink);background:#eaf1ff;border:0;border-radius:18px;padding:0 12px}
+#codeGo{background:var(--ink);color:#fff;border-radius:18px;padding:0 22px;font-size:20px}
+#lobX{background:#eaf1ff;color:var(--ink);box-shadow:none}
