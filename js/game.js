@@ -31,11 +31,11 @@ const MODES = [
   {name:'둘이 한 팀', note:'친구와 한 팀, 컴퓨터와 2 대 2'},
   {name:'둘이 대결', note:'1P 대 2P, 화면을 나눠서 1 대 1'},
   {name:'온라인 1 대 1', note:'다른 노트북에 있는 친구와 한 명씩'},
-  {name:'온라인 2 대 2', note:'노트북 두 대, 한 대에 한 팀씩 모두 네 명'}];
-// 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 혼자면 컴퓨터가 파트너를 맡는다
+  {name:'온라인 2 대 2', note:'노트북 2~4대로 네 명까지, 대기실에서 팀 정하기'}];
+// 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
-const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.solo!==1);
-const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0};
+const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
+const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1};
 const stat = (k,c,r) => clamp(CHARS[c][k]+RACKETS[r][k],1,6);
 const total = (k,a) => stat(k,a.look,a.racket);
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
@@ -100,24 +100,23 @@ function drawBoard(){
 // ───────── 경기 진행 ─────────
 function newMatch(){
   G.duo=[1,2,5].includes(PICK.mode); G.two=pair(); G.versus=PICK.mode===3; G.sv=0; G.cine=null;
-  G.q.me=G.duo&&G.two; G.o.me=G.versus; G.o.remote=G.u.remote=netOn()&&!(coop()&&LINK.host); G.q.remote=coop(); for(const a of [G.o,G.u,G.q]) Object.assign(a,{to:null,swSeen:0,alt:false}); for(const a of [G.p,G.o,G.q,G.u]) a.gauge=0;
+  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{to:null,swSeen:0,alt:0,me:false,remote:false}); G.p.me=true; G.q.me=G.duo&&G.two; G.o.me=G.versus; G.o.remote=G.u.remote=netOn(); for(const a of [G.p,G.o,G.q,G.u]) a.gauge=0;
   G.p.look=PICK.char; G.p.racket=PICK.racket;
   const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(G.two&&i===PICK.char2)).sort(()=>Math.random()-.5);
   for(const a of [G.o,G.q,G.u]){ a.look=rest.pop(); a.racket=Math.floor(Math.random()*RACKETS.length); }
   if(G.two) Object.assign(G.versus?G.o:G.q,{look:PICK.char2,racket:PICK.racket2});
-  if(coop()){
-    [G.q.look,G.q.racket]=LINK.foe[0]; [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket]=LINK.ai[i]; a.alt=[G.p,G.q].some(m=>m.look===a.look); }); G.q.alt=G.q.look===G.p.look;
-  }else if(netOn()){
+  if(hubOn()) castHub();
+  else if(netOn()){
     [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket]=LINK.foe[i]; }); [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
-    for(const a of team('o')) a.alt=team('p').some(m=>m.look===a.look);        // 상대와 같은 캐릭터를 골랐으면 옷 색을 바꾼다
+    for(const a of team('o')) a.alt=team('p').some(m=>m.look===a.look)?1:0;        // 상대와 같은 캐릭터를 골랐으면 옷 색을 바꾼다
   }
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
   if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
   G.phase='intro'; $('call').classList.remove('show');
 }
 // 복식은 네 명이 게임마다 돌아가며 서브한다
-// 노트북 두 대로 한 팀이면 어느 화면에서나 방장이 첫째라서, 손님 화면(내가 G.p)에서는 순서를 바꾼다
-const crew = () => coop()&&!LINK.host?[G.q,G.o,G.p,G.u]:G.duo?[G.p,G.o,G.q,G.u]:[G.p,G.o];
+// 방장이 잇는 온라인에서는 모든 화면이 같은 순서(자리표)를 쓴다. 나는 어느 화면에서나 G.p
+const crew = () => hubOn()?LINK.crew:G.duo?[G.p,G.o,G.q,G.u]:[G.p,G.o];
 const team = t => crew().filter(a=>a.team===t);
 const server = () => crew()[G.sv];
 const halfW = () => G.duo?5.485:HALF_W;
@@ -137,7 +136,7 @@ function setupServe(){
   drawBoard();
 }
 function toss(a){
-  if(a.team==='p'||coop()) push('toss',{c:score()});
+  if(a.team==='p'||hubOn()) push('toss',{c:score()});
   G.phase='toss'; G.t=0; a.toss=true;
   Object.assign(G.ball,{x:a.x+a.r*.25,y:a.y+a.f*.35,z:1.35,vx:0,vy:0,vz:TOSS_V,ax:0,g:GRAV,spin:'top',live:true,trail:[]});
 }
@@ -186,6 +185,11 @@ function charge(a,n){
 const contactY = (a=G.p) => Math.abs(a.y)-.45;
 const coming = a => G.phase==='rally'&&G.last!==a.team&&G.ball.vy*a.f<0;
 // 다가오는 공이 내 옆에 왔을 때: 남은 시간, 내 오른쪽으로 떨어진 거리, 높이
+// 다가오는 공을 a가 맡는지: 정해진 계획이 있으면 그대로, 사람끼리면 더 가까운 쪽
+function ballFor(a){
+  const w=G.plan?G.plan.who:hubOn()?LINK.plan:null; if(w) return w===a;
+  const m=G.versus?null:team(a.team).find(o=>o!==a); return !m||Math.abs(incoming(a).dx)<=Math.abs(incoming(m).dx);
+}
 function incoming(a){
   const b=G.ball, v=-b.vy*a.f, t=v>0?Math.max(0,(contactY(a)+b.y*a.f)/v):0;
   return {t,dx:(b.x+b.vx*t-a.x)*a.r,z:b.z+b.vz*t-b.g*t*t/2};
@@ -240,10 +244,10 @@ function trySwing(a){
   tag(sp?ult.ult+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):style==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
 }
 // 공이 날아가는 동안 누가 어디서 받을지 미리 정한다 (t: 받는 팀)
-const brain = a => a.team==='o'?L():MATE;
+const brain = a => a.team==='o'&&PICK.mode!==5?L():MATE;
 function makePlan(t){
   if(team(t).every(a=>a.me||a.remote)){ G.plan=null; return; }             // 사람끼리는 스스로 정한다
-  const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0;
+  const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me&&!a.remote); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0;
   while(T<5){
     T+=STEP; b.vz-=b.g*STEP; b.vx+=b.ax*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP;
     // 네트 앞에 있는 선수는 바운드 전에 끊는다
@@ -255,11 +259,11 @@ function makePlan(t){
   const out=Math.abs(G.land.x)>halfW()+.35||G.land.y*sg>HALF_L+.35; let c=vol&&!out?vol:{x:b.x,y:b.y,t:T};
   if(!c.who){
     if(G.isServe) c.who=G.recv;
-    else{ const cost=a=>Math.abs(c.x-a.x)+Math.max(0,Math.abs(c.y-a.y)/Math.max(.3,T)-3.5)*(a.me?.4:1.2); c.who=team(t).reduce((m,a)=>cost(a)<cost(m)?a:m); }
+    else{ const cost=a=>Math.abs(c.x-a.x)+Math.max(0,Math.abs(c.y-a.y)/Math.max(.3,T)-3.5)*(a.me||a.remote?.4:1.2); c.who=team(t).reduce((m,a)=>cost(a)<cost(m)?a:m); }
   }
   const a=c.who, gap=c.x-a.x;
   G.plan={...c,team:t,vol:c===vol,go:G.time+brain(a).react+(t==='o'?slowed:0),at:G.time+c.t,slice:c!==vol&&Math.random()<.22,side:Math.abs(gap)>.4?Math.sign(gap):Math.random()<.5?1:-1,out};
-  if(t==='p'&&a===G.q&&!out) G.tag={text:'맡겨!',q:1,who:a,x:a.x,y:a.y,z:1.4,t:performance.now()};
+  if(t==='p'&&a===G.q&&!a.remote&&!out) G.tag={text:'맡겨!',q:1,who:a,x:a.x,y:a.y,z:1.4,t:performance.now()};
 }
 function moveAI(a,dt){
   const pl=G.plan, k=brain(a), rally=G.phase==='rally', mine=rally&&pl&&pl.team===a.team&&G.last!==a.team&&pl.who===a, sg=-a.f; let tx=a.x, ty=a.y, sp=k.speed;
@@ -312,10 +316,10 @@ function movePlayer(a,dt){
   }
 }
 // 온라인: 상대에게 보낸 공의 결과는 상대 노트북이 정해서 알려 준다
-const notMine = () => netOn()&&!LINK.apply&&(coop()?!LINK.host:G.last==='p');
-// 노트북 두 대로 한 팀: 판정은 방장이 한다. 우리 쪽에 온 공은 파트너가 이미 쳤을 수 있어서 소식이 올 시간만큼 기다린다
+const notMine = () => netOn()&&!LINK.apply&&(hubOn()?!LINK.host:G.last==='p');
+// 방장이 잇는 온라인: 판정은 방장이 한다. 다른 노트북의 선수가 이미 쳤을 수 있는 공은 소식이 올 시간만큼 기다린다
 function verdict(h,end){
-  if(coop()){ G.dead=true; if(!LINK.host) return; if(h==='o'){ G.wait={t:Math.min(.45,LINK.rtt/2+.12),end}; return; } }
+  if(hubOn()){ G.dead=true; if(!LINK.host) return; const t=graceFor(other(h)); if(t){ G.wait={t:Math.min(.45,t),end}; return; } }
   end();
 }
 function endPoint(winner,why){
@@ -326,7 +330,7 @@ function endPoint(winner,why){
   const w=G.pts; w[winner]++;
   const vs=G.versus?(winner==='p'?'1P ':'2P '):''; let big=vs?vs+'득점':winner==='p'?'득점':'실점', small=why;
   if(w[winner]>=4&&w[winner]-w[other(winner)]>=2){
-    G.games[winner]++; G.pts={p:0,o:0}; { const n=crew().length, f=netOn()&&!coop()&&!LINK.host; G.sv=f?flipSv((flipSv(G.sv)+1)%n):(G.sv+1)%n; }
+    G.games[winner]++; G.pts={p:0,o:0}; { const n=crew().length, f=netOn()&&!hubOn()&&!LINK.host; G.sv=f?flipSv((flipSv(G.sv)+1)%n):(G.sv+1)%n; }
     big=vs?vs+'게임 획득':winner==='p'?'게임 획득':'게임 내줌';
     if(G.games[winner]>=WIN_GAMES) G.phase='final';
   }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
@@ -383,7 +387,7 @@ function bounce(){
     G.close=!out&&m>-.1?mk():null;
     if(out){
       const end=()=>serve?fault('서비스 박스 밖'):endPoint(other(h),G.versus?`${sideName(h)} 아웃`:h==='p'?'아웃':'상대 아웃');
-      const r=m<.3?mk():null; if(!(coop()&&!LINK.host&&m<.06)) verdict(h,()=>r?review(r,end):end());
+      const r=m<.3?mk():null; if(!(hubOn()&&!LINK.host&&m<.06)) verdict(h,()=>r?review(r,end):end());
     }
   }else{
     verdict(h,()=>wonBy(h, lostWhy(h,serve)));

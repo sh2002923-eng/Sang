@@ -145,3 +145,15 @@ body:has(#rev:not([hidden])) #call{top:12vh}
 #lobX{background:#eaf1ff;color:var(--ink);box-shadow:none;text-shadow:none}
 #roomI{background:var(--ink);color:#fff;border-radius:16px;padding:8px 18px;text-align:center}
 #roomI:not([hidden])~#help{display:none}
+/* 대기실 */
+#lobby>div:has(#room4:not([hidden])){width:min(760px,100%)}
+#teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.team{border-radius:20px;padding:12px;display:grid;gap:8px;background:#ffe3df}.team.t1{background:#dcebff}
+.team h3{margin:0;font-weight:400;font-size:22px;color:#c22a1f}.team.t1 h3{color:#1c5fc4}
+.seat{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:6px 10px;min-height:64px;line-height:1.25}
+.seat img{width:50px;height:50px;object-fit:cover;border-radius:12px}.seat small{display:block;font-size:14px;color:#5a648c}
+.seat.me{outline:3px solid var(--ink)}.seat.bot{background:#ffffff80}.seat.bot img{opacity:.35}
+.team button{background:var(--ink);color:#fff;border-radius:14px}.team button:disabled{background:#0000;color:inherit;cursor:default}
+#lobby #tip4{text-align:center;margin:12px 0}
+#row4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}#row4 .go{grid-column:1/-1}#go4:disabled{opacity:.45;cursor:default}
+#mix,#re4{background:#eaf1ff;border-radius:16px}#mix[hidden]+#re4{grid-column:1/-1}

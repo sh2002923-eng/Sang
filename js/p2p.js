@@ -1,4 +1,4 @@
-// 방 번호로 두 노트북을 바로 잇는다 (로그인이 필요 없는 웹사이트용).
+// 방 번호로 노트북들을 바로 잇는다. 여러 대면 모두 방장과만 이어진다 (로그인이 필요 없는 웹사이트용).
 // 처음 서로를 찾을 때만 PeerJS 공개 서버를 거치고, 그 뒤에는 WebRTC로 직접 주고받는다.
 // net.js가 쓰는 claude.ai의 room과 같은 모양(peers, presence, onPeers)으로 만든다.
 const P2P={prefix:'sang-smash-tennis-', options:{}};
@@ -19,26 +19,27 @@ async function openRoom(code){
 function tryRoom(code,host){
   return new Promise((ok,no)=>{
     const peer=host?new Peer(P2P.prefix+code,P2P.options):new Peer(P2P.options);
-    let conn=null, mine={}, theirs=null, seen=0, sent=0, done=false, lost=()=>{};
+    let conn=null, mine={}, sent=0, done=false, lost=()=>{}; const links=new Map();   // 이어진 노트북들
     const me={peer:'',sameTab:true,kind:'viewer',presence:mine,updatedAt:0};
     const fail=why=>{ if(done) return; done=true; clearTimeout(timer); peer.destroy(); no(new Error(why)); };
     const timer=setTimeout(()=>fail(conn?'direct':'network'),15000);
-    const room={code, host,
-      peers:()=>theirs?[me,theirs]:[me],
-      presence(p){ Object.assign(mine,p); if(conn?.open&&!(conn.dataChannel?.bufferedAmount>30000)) conn.send({n:++sent,p:mine}); return Promise.resolve(); },
+    const room={code, host, open:true,
+      peers:()=>[me,...[...links.values()].filter(l=>l.on).map(l=>l.p)],
+      presence(q){ Object.assign(mine,q); sent++; for(const c of links.keys()) if(c.open&&!(c.dataChannel?.bufferedAmount>30000)) c.send({n:sent,p:mine}); return Promise.resolve(); },
       onPeers(_,err){ lost=err||lost; },
       close(){ lost=()=>{}; setTimeout(()=>peer.destroy(),150); }};
     const ready=()=>{ if(!done){ done=true; clearTimeout(timer); ok(room); } };
     const attach=c=>{
-      conn=c;
-      c.on('open',()=>{ theirs={peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}; seen=0; if(!host) ready(); });
-      c.on('data',d=>{ if(c!==conn||!theirs||typeof d?.n!=='number'||d.n<=seen||typeof d.p!=='object'||!d.p) return; seen=d.n; theirs={...theirs,presence:d.p,updatedAt:Date.now()}; });
-      const gone=()=>{ if(c!==conn) return; conn=theirs=null; if(!host&&done) lost(seen?'left':'full'); };
+      const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
+      c.on('open',()=>{ l.on=true; if(!host) ready(); });
+      c.on('data',d=>{ if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; });
+      const gone=()=>{ if(links.delete(c)&&!host&&done) lost(l.seen?'left':'full'); };
       c.on('close',gone); c.on('error',gone);
     };
-    peer.on('open',id=>{ me.peer=id; if(host) ready(); else attach(peer.connect(P2P.prefix+code,{serialization:'json',reliable:false})); });
-    peer.on('connection',c=>{ if(!host||conn) c.on('open',()=>c.close()); else attach(c); });   // 방에는 한 팀만 더 들어올 수 있다
-    peer.on('disconnected',()=>{ if(host&&!conn&&!peer.destroyed) peer.reconnect(); });
+    const room4=()=>PICK.mode===5?4:2;                            // 온라인 2 대 2만 네 대까지
+    peer.on('open',id=>{ me.peer=id; if(host) ready(); else attach(conn=peer.connect(P2P.prefix+code,{serialization:'json',reliable:false})); });
+    peer.on('connection',c=>{ if(!host||!room.open||links.size>=room4()-1) c.on('open',()=>c.close()); else attach(c); });
+    peer.on('disconnected',()=>{ if(host) setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },1500); });
     peer.on('error',e=>fail(e.type||'network'));
     addEventListener('pagehide',()=>peer.destroy(),{once:true});
   });
@@ -52,7 +53,7 @@ function askCode(title='방 번호로 들어가기',text='친구 화면에 나�
 }
 async function joinCode(code){
   const turn=LINK.nonce, st=LINK.state, gone=()=>LINK.state!==st||turn!==LINK.nonce;
-  $('codeBox').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요'); $('lobX').focus();
+  $('codeBox').hidden=$('room4').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요'); $('lobX').focus();
   try{
     const room=await openRoom(code); if(gone()){ room.close(); return; }
     LINK.guest=!!code; LINK.room=room; listenRoom(); netTick();
@@ -65,10 +66,14 @@ async function joinCode(code){
 // 들어간 방의 모드를 받으면 캐릭터 고르기로 넘어간다
 function follow(all){
   const g=all.find(p=>!p.sameTab)?.presence.g; if(!g||![2,4,5].includes(g.m)) return;
-  PICK.mode=g.m; if(g.m===2) PICK.far=1; LINK.info=[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
-  pickAgain();
+  PICK.mode=g.m; if(g.m===2) PICK.far=1; LINK.info=roomInfo(g); pickAgain();
 }
-function pickAgain(){ LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
+const roomInfo=g=>[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
+function pickAgain(){
+  if(LINK.room.host) LINK.info=roomInfo({m:PICK.mode,ct:PICK.court,lv:G.level});
+  LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
+$('go4').onclick=startHub; $('mix').onclick=shuffleTeams; $('re4').onclick=()=>pickAgain();
+$('teams').onclick=e=>{ const t=e.target.dataset.t; if(t) askTeam(+t); };
 $('join').onclick=()=>{ audioOn(); sound('ok'); askCode(); };
 $('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('방 번호로 들어가기','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };
