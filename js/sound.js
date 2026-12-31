@@ -1,21 +1,42 @@
 // 효과음과 배경음악. 모두 WebAudio로 즉석에서 만든다
+const BAND=matchMedia('(pointer:coarse)').matches?1:.5;             // 폰 스피커는 작아서 노래를 더 키운다
 let AC=null, muted=false, master=null, band=null, white=null;
 let audioMode=0;                                                 // 0 모두 켬, 1 노래만 끔, 2 모두 끔
+let ticker=0, clockAt=-1, tapAt=0, hush=null;
+// 화면을 누를 때마다 부른다. 폰은 손가락이 닿은 순간에만 소리를 켤 수 있다
 function audioOn(){
   try{
+    // 전화나 다른 앱 때문에 끊긴 뒤 켜져 있다고 나오는데 시계가 멈춰 있으면 새로 만든다
+    const now=Date.now(); if(AC&&AC.state==='running'&&now-tapAt>600){ if(AC.currentTime===clockAt){ AC.close().catch(()=>{}); AC=null; } }
     if(!AC){
-      AC=new (window.AudioContext||window.webkitAudioContext)(); wire(); setInterval(music,100);
+      loud(); AC=new (window.AudioContext||window.webkitAudioContext)(); nextT=0; wire(); setAudio(audioMode); ticker||=setInterval(music,100);
     }
-    if(AC.state!=='running') AC.resume();
+    if(now-tapAt>600){ tapAt=now; clockAt=AC.currentTime; }
+    if(AC.state!=='running') AC.resume().catch(()=>{}); if(hush&&hush.paused&&audioMode<2) hush.play().catch(()=>{});
   }catch{}
 }
+// 아이폰은 무음 모드에서 웹의 효과음을 막는다. 음악 앱처럼 재생한다고 알려 주면 들린다
+function loud(){
+  try{
+    if(navigator.audioSession){ navigator.audioSession.type=audioMode===2?'ambient':'playback'; return; }
+    if(!/iPhone|iPod|iPad/.test(navigator.userAgent)&&!(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)) return;
+    if(!hush){                                                    // 예전 아이폰: 소리 없는 음원을 틀어 두면 같은 효과가 난다
+      const n=8000, w=new DataView(new ArrayBuffer(44+n)), put=(o,t)=>[...t].forEach((c,i)=>w.setUint8(o+i,c.charCodeAt(0)));
+      put(0,'RIFF'); w.setUint32(4,36+n,true); put(8,'WAVEfmt '); w.setUint32(16,16,true); w.setUint16(20,1,true); w.setUint16(22,1,true); w.setUint32(24,8000,true); w.setUint32(28,8000,true); w.setUint16(32,1,true); w.setUint16(34,8,true); put(36,'data'); w.setUint32(40,n,true); for(let i=0;i<n;i++) w.setUint8(44+i,128);
+      hush=new Audio(URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}))); hush.loop=true; hush.setAttribute('playsinline','');
+    }
+    if(audioMode===2) hush.pause(); else if(hush.paused) hush.play().catch(()=>{});
+  }catch{}
+}
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden){ hush?.pause(); AC.suspend().catch(()=>{}); } else{ AC.resume().catch(()=>{}); if(audioMode<2) hush?.play().catch(()=>{}); } });
+const audioInfo=()=>`소리 ${audioMode} ${AC?AC.state:'없음'} ${navigator.audioSession?.type||(hush?hush.paused?'멈춤':'재생':'-')}`;
 // 효과음과 노래를 따로 모아 섞는다. 압축기가 소리가 겹칠 때 찢어지는 것을 막는다
 function wire(){
   const cp=AC.createDynamicsCompressor(); cp.threshold.value=-14; cp.ratio.value=5; cp.connect(AC.destination);
-  master=AC.createGain(); master.gain.value=1.6; master.connect(cp); band=AC.createGain(); band.gain.value=.5; band.connect(cp);
+  master=AC.createGain(); master.gain.value=1.6; master.connect(cp); band=AC.createGain(); band.gain.value=BAND; band.connect(cp);
   white=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=white.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
 }
-function setAudio(m){ audioMode=m; muted=m===2; if(master){ master.gain.value=m===2?0:1.6; band.gain.value=m?0:.5; } }
+function setAudio(m){ audioMode=m; muted=m===2; if(master){ master.gain.value=m===2?0:1.6; band.gain.value=m?0:BAND; } loud(); }
 function tone(freq,t,len,vol,type='triangle',to=freq,out=master){
   const o=AC.createOscillator(), g=AC.createGain(); o.type=type; o.frequency.setValueAtTime(freq,t); if(to!==freq) o.frequency.exponentialRampToValueAtTime(to,t+len);
   g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(.0008,t+len);

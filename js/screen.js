@@ -3,7 +3,7 @@ const root=document.documentElement, askFull=root.requestFullscreen||root.webkit
 const asApp=navigator.standalone===true||matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches, canFull=!!askFull&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false;
 if(asApp||(!canFull&&!TOUCH)) $('fullB').remove();               // 홈 화면에서 연 앱은 이미 전체 화면
 else $('fullB').onclick=async e=>{
-  e.currentTarget.blur(); audioOn(); sound('ok'); if(!canFull){ $('viewI').textContent='화면 정보: '+viewInfo(); $('appP').hidden=false; return; }   // 아이폰은 브라우저가 전체 화면을 허락하지 않는다
+  e.currentTarget.blur(); audioOn(); sound('ok'); if(!canFull){ $('viewI').textContent='화면 정보: '+viewInfo()+', '+audioInfo(); $('appP').hidden=false; return; }   // 아이폰은 브라우저가 전체 화면을 허락하지 않는다
   try{ if(isFull()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document); else{ await askFull.call(root,{navigationUI:'hide'}); if(TOUCH) await screen.orientation?.lock?.('landscape'); } }catch{}
 };
 for(const n of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(n,()=>{ if($('fullB')) $('fullB').textContent=isFull()?'작은 화면':'전체 화면'; resize(); });

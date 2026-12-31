@@ -161,7 +161,7 @@ $('lobX').onclick=cancelLobby; $('quit').onclick=()=>openMenu(0); $('change').on
 $('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
 $('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textContent=['소리 켬','노래만 끔','소리 끔'][audioMode]; e.target.blur(); };
 // 브라우저는 첫 입력 전에는 소리를 막는다. 어떤 키나 클릭이든 바로 노래를 켠다
-for(const k of ['keydown','pointerup']) addEventListener(k,audioOn,true);
+for(const k of ['keydown','pointerup','touchend','click']) addEventListener(k,audioOn,true);
 $('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
 // 조이스틱: 화면 왼쪽 아무 데나 누르면 그 자리가 가운데가 된다. 손을 떼면 원래 자리로 돌아간다
 const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, twice:550, push:900}, hand={id:null,x:0,y:0,t:-1e9,dash:0};
