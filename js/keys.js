@@ -54,7 +54,7 @@ function setKey(e){
 // 메뉴 설명, 멈춤 창, 경기 화면의 키 이름을 지금 설정에 맞춘다
 function labelKeys(){
   const two=G.phase==='menu'?pair():G.two, m=two?'two':'one', say=i=>`${moveLabel(i,m)} 이동(두 번 톡톡 대시), ${keyLabel(i,'fore',m)} 포핸드, ${keyLabel(i,'back',m)} 백핸드, ${keyLabel(i,'slice',m)} 슬라이스`;
-  const hand='왼쪽 패드로 이동(두 번 톡톡 대시), 오른쪽 버튼으로 치기';
+  const hand='화면 왼쪽을 누르고 밀어서 이동(톡톡 누른 채 밀면 대시), 오른쪽 버튼으로 치기';
   $('k1').textContent=TOUCH?'손':two?'1P':'키'; $('k1t').textContent=TOUCH?hand:say(0); if(two) $('k2t').textContent=say(1);
   const put=(id,who,a)=>$(id).firstElementChild.textContent=keyLabel(who,a,m); put('kF',0,'fore'); put('kB',0,'back'); put('kS',0,'slice'); $('move').firstElementChild.textContent=moveLabel(0,m); if(two){ put('kF2',1,'fore'); put('kB2',1,'back'); put('kS2',1,'slice'); $('mv2').textContent=moveLabel(1,m); }
   $('stop1').textContent=TOUCH?'손':two?'1P':'키'; $('stop1t').textContent=TOUCH?hand:say(0); $('stop2').hidden=$('stop2t').hidden=!two; if(two) $('stop2t').textContent=say(1);

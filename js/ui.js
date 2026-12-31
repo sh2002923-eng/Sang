@@ -150,12 +150,23 @@ $('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textConten
 // 브라우저는 첫 입력 전에는 소리를 막는다. 어떤 키나 클릭이든 바로 노래를 켠다
 for(const k of ['keydown','pointerup']) addEventListener(k,audioOn,true);
 $('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
-$('c').onpointerdown=()=>{ if(G.phase==='intro') pressSwing('fore'); };
-const pad=$('pad'), nub=pad.firstElementChild;
-const drag=e=>{ const r=pad.getBoundingClientRect(), x=(e.clientX-r.left-r.width/2)/45, y=(e.clientY-r.top-r.height/2)/45, n=Math.max(1,Math.hypot(x,y)); stick.x=x/n; stick.y=y/n; nub.style.transform=`translate(${stick.x*36}px,${stick.y*36}px)`; };
-pad.onpointerdown=e=>{ pad.setPointerCapture(e.pointerId); drag(e); tapMove(G.p,'pad'); };
-pad.onpointermove=e=>{ if(pad.hasPointerCapture(e.pointerId)) drag(e); };
-pad.onpointerup=pad.onpointercancel=()=>{ stick.x=stick.y=0; nub.style.transform=''; };
+// 조이스틱: 화면 왼쪽 아무 데나 누르면 그 자리가 가운데가 된다. 손을 떼면 원래 자리로 돌아간다
+const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, twice:350}, hand={id:null,x:0,y:0,t:-1e9,dash:0};
+const drag=e=>{
+  const x=e.clientX-hand.x, y=e.clientY-hand.y, d=Math.hypot(x,y), n=Math.max(STICK.full,d); nub.style.transform=`translate(${x/n*36}px,${y/n*36}px)`;
+  if(d<STICK.dead){ stick.x=stick.y=0; return; } stick.x=x/n; stick.y=y/n;
+  if(hand.dash){ if(e.timeStamp-hand.dash<600){ G.p.tap='pad'; G.p.tapT=performance.now(); tapMove(G.p,'pad'); } hand.dash=0; }   // 톡톡 누른 채 밀면 그쪽으로 대시
+};
+const dropStick=()=>{ hand.id=null; hand.dash=0; stick.x=stick.y=0; nub.style.transform=pad.style.translate=''; pad.classList.remove('on'); };
+$('c').onpointerdown=e=>{
+  if(G.phase==='intro') pressSwing('fore');
+  if(!TOUCH||hand.id!==null||$('hud').hidden||e.clientX>innerWidth*STICK.zone) return;
+  const r=pad.getBoundingClientRect(), twice=e.timeStamp-hand.t<STICK.twice; hand.t=twice?-1e9:e.timeStamp; hand.dash=twice?e.timeStamp:0;
+  Object.assign(hand,{id:e.pointerId,x:e.clientX,y:e.clientY}); $('c').setPointerCapture(e.pointerId);
+  pad.style.translate=`${e.clientX-r.left-r.width/2}px ${e.clientY-r.top-r.height/2}px`; pad.classList.add('on');
+};
+$('c').onpointermove=e=>{ if(e.pointerId===hand.id) drag(e); };
+$('c').onpointerup=$('c').onpointercancel=$('c').onlostpointercapture=e=>{ if(e.pointerId===hand.id) dropStick(); };
 
 // ───────── 시작 ─────────
 let level=1;

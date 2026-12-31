@@ -90,7 +90,8 @@ kbd{font:inherit}
   .key{pointer-events:auto;touch-action:none;min-height:78px;min-width:72px;border-radius:50%;padding:27px 4px}
   #right{gap:6px}#kS{margin-bottom:0}
   #move,.key kbd{display:none}.key small{font-size:15px}
-  #pad{display:block;width:124px;height:124px;border-radius:50%;background:#fff9;border:3px solid #fff;pointer-events:auto;touch-action:none;position:relative}
+  #pad{display:block;width:124px;height:124px;border-radius:50%;background:#fff9;border:3px solid #fff;pointer-events:none;position:relative;opacity:.55}
+  #pad.on{opacity:1}#c{touch-action:none}#board,.gauge{pointer-events:none}
   #pad i{position:absolute;left:36px;top:36px;width:46px;height:46px;border-radius:50%;background:var(--red)}
 }
 
