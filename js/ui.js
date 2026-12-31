@@ -11,7 +11,7 @@ const STEPS={
 const staying=()=>LINK.state==='pick';                            // 방에 들어가 있는 채로 캐릭터를 고르는 중
 const flow=()=>staying()?(pair()?['char','racket','char2','racket2']:['char','racket']):pair()?['mode','char','racket','char2','racket2','court']:['mode','char','racket','court'];
 const now=()=>STEPS[flow()[step3]];
-const taken=(s,i)=>s.key==='char2'&&i===PICK.char;               // 2P는 1P와 다른 캐릭터를 고른다
+const taken=(s,i)=>s.key==='char2'?i===PICK.char:s.key==='mode'&&i===3&&TOUCH;               // 2P는 1P와 다른 캐릭터를 고른다
 const idle=()=>['menu','over'].includes(G.phase);
 
 function drawBars(s){
@@ -24,7 +24,7 @@ function drawBars(s){
 function showInfo(){
   const s=now(), it=s.list[PICK[s.key]];
   $('iN').textContent=it.name; $('iT').textContent=s.list===CHARS?`${it.type}, 필살샷 「${it.ult}」`:it.note;
-  $('bars').hidden=!s.who; $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('solo').hidden=PICK.mode!==5||(staying()?step3>0:s.key!=='mode'); $('join').hidden=s.key!=='mode'||!useCode(); $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who) drawBars(s);
+  $('bars').hidden=!s.who; $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('solo').hidden=TOUCH||PICK.mode!==5||(staying()?step3>0:s.key!=='mode'); $('join').hidden=s.key!=='mode'||!useCode(); $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=TOUCH||s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who) drawBars(s);
   $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair(); labelKeys();
   document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===PICK[s.key]));
   $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&STEPS[k].who===1?'1P ':''}${STEPS[k].tab}</li>`).join('');
@@ -34,7 +34,7 @@ function openStep(n){
   step3=n; const s=now(); demoP=s.who||1;
   if(PICK.char2===PICK.char) PICK.char2=(PICK.char+1)%CHARS.length;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
-  $('cards').innerHTML=s.list.map((it,i)=>`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i]}" ${taken(s,i)?'disabled':''}><img alt="" src="${pics[s.pic][i]||''}"><span>${it.name}${taken(s,i)?' (1P)':''}</span></button>`).join('');
+  $('cards').innerHTML=s.list.map((it,i)=>`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i]}" ${taken(s,i)?'disabled':''}><img alt="" src="${pics[s.pic][i]||''}"><span>${it.name}${taken(s,i)?s.who?' (1P)':' (키보드용)':''}</span></button>`).join('');
   $('back').hidden=n===0&&!staying(); $('back').textContent=n===0?'나가기':'뒤로'; $('nav').style.gridTemplateColumns=n===0&&!staying()&&!useCode()?'1fr':''; $('next').textContent=n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
 function choose(i,dir=1){
@@ -48,14 +48,14 @@ function goBack(){ if(step3===0&&staying()){ sound('back'); openMenu(0); } else 
 function openMenu(n=0,stay=false){
   if(!stay) leaveNet();
   G.phase='menu'; G.paused=false; G.cine=G.review=null; $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
-  $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=$('keyB').hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
+  $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; if($('keyB')) $('keyB').hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
 }
 function pickLevel(d){
   G.level=d; document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
   try{ localStorage.setItem('tennis-level',d); }catch{}
 }
 function begin(){
-  audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; $('keyB').hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
+  audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; if($('keyB')) $('keyB').hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
   newMatch(); dressMatch(); labelKeys();
 }
 function dressMatch(){
@@ -160,6 +160,7 @@ pad.onpointerup=pad.onpointercancel=()=>{ stick.x=stick.y=0; nub.style.transform
 // ───────── 시작 ─────────
 let level=1;
 try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list} of Object.values(STEPS)) if(list[s[key]]) PICK[key]=s[key]; PICK.here=s.here===2?2:1; PICK.far=s.far===1?1:0; }catch{}
+if(TOUCH){ PICK.here=1; PICK.far=1; if(PICK.mode===3) PICK.mode=0; }
 pickLevel(LEVELS[level]?level:1); openMenu(0); resize(); 
 const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
 font.then(()=>{                                                  // 광고판 글씨 때문에 글꼴을 기다렸다가 그림을 찍는다

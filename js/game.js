@@ -31,7 +31,7 @@ const MODES = [
   {name:'둘이 한 팀', note:'친구와 한 팀, 컴퓨터와 2 대 2'},
   {name:'둘이 대결', note:'1P 대 2P, 화면을 나눠서 1 대 1'},
   {name:'온라인 1 대 1', note:'다른 노트북에 있는 친구와 한 명씩'},
-  {name:'온라인 2 대 2', note:'노트북 2~4대로 네 명까지, 대기실에서 팀 정하기'}];
+  {name:'온라인 2 대 2', note:'노트북이나 휴대폰 2~4대로 네 명까지, 대기실에서 팀 정하기'}];
 // 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
@@ -74,6 +74,7 @@ function tapMove(a,code,now=performance.now()){
   if(twice&&a.stam>=DASH.min&&!a.dash&&!G.paused&&!G.cine&&G.phase==='rally'){ a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); }
 }
 // 화면에 쓰는 이름
+const TOUCH = matchMedia('(pointer:coarse)').matches;            // 휴대폰, 태블릿. 키보드를 나눠 쓰는 모드는 뺀다
 const nameOf = a => G.two&&a.me?(a===G.p?'1P':'2P'):a===G.p?'나':a===G.q?'파트너':'상대';
 const keys = new Set(), stick = {x:0,y:0};
 const L = () => LEVELS[G.level];
@@ -131,7 +132,7 @@ function setupServe(){
     Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${nameOf(G.recv)}가 받아요`:'';
-  if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${keyLabel(sv===G.p?0:1,'fore')} 키로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
+  if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
   else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got.replace('나가','내가'):'',1.2);
   drawBoard();
 }

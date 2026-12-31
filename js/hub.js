@@ -38,7 +38,7 @@ function shuffleTeams(){
 function drawRoom(seats,asks,ct){
   const host=LINK.host, mine=seats.filter(s=>s[0]===LINK.id), ready=LINK.ready, sig=JSON.stringify([seats,asks,host,ready,LINK.people]); if(LINK.drew===sig&&!$('room4').hidden) return; LINK.drew=sig;
   const my=seats.findIndex(s=>s[0]===LINK.id)%2, name=LINK.room.code;
-  lobbyText(`방 번호 ${name}`,`다른 노트북에서 「방 번호로 들어가기」를 누르고 입력해요. ${COURTS[ct].name}`);
+  lobbyText(`방 번호 ${name}`,`친구가 「방 번호로 들어가기」를 누르고 입력해요. ${COURTS[ct].name}`);
   if($('room4').hidden&&document.activeElement===$('lobX')) $('lobX').blur();   // Space를 눌러 방에서 나가지 않게
   $('room4').hidden=false;
   $('teams').innerHTML=[0,1].map(t=>`<div class="team t${t}"><h3>${TEAMS[t]}</h3>${[seats[t],seats[t+2]].map(s=>{ const me=s[0]===LINK.id, two=seats.filter(q=>q[0]&&q[0]===s[0]).length>1;
@@ -89,7 +89,7 @@ function hubTick(all,now){
     if(netOn()){
       for(const id of new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))){ const l=LINK.links[id], g=l?.last, on=g?.st==='play'&&g.k===LINK.key; if(l&&on) l.lost=0; if(!l||now-l.got>9000&&!l.stop||!on&&now-(l.lost||=now)>7000) dropOut(id); }
       const stop=Object.values(LINK.links).some(l=>l.stop); holdOn(stop);
-    }else{ seatUp(all); if(LINK.state==='wait'){ if(PICK.mode===5) drawRoom(LINK.seats,Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0),PICK.court); else if(others.length&&LINK.ready) startHub(); else others.length?lobbyText('친구가 들어왔어요','캐릭터와 라켓을 고르고 있어요. 다 고르면 바로 시작해요.'):lobbyText(`방 번호 ${LINK.room.code}`,'다른 노트북에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.'); } }
+    }else{ seatUp(all); if(LINK.state==='wait'){ if(PICK.mode===5) drawRoom(LINK.seats,Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0),PICK.court); else if(others.length&&LINK.ready) startHub(); else others.length?lobbyText('친구가 들어왔어요','캐릭터와 라켓을 고르고 있어요. 다 고르면 바로 시작해요.'):lobbyText(`방 번호 ${LINK.room.code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.'); } }
     return;
   }
   const g=others[0]?.presence.g; if(!g) return;

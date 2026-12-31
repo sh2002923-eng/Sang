@@ -54,11 +54,13 @@ function setKey(e){
 // 메뉴 설명, 멈춤 창, 경기 화면의 키 이름을 지금 설정에 맞춘다
 function labelKeys(){
   const two=G.phase==='menu'?pair():G.two, m=two?'two':'one', say=i=>`${moveLabel(i,m)} 이동(두 번 톡톡 대시), ${keyLabel(i,'fore',m)} 포핸드, ${keyLabel(i,'back',m)} 백핸드, ${keyLabel(i,'slice',m)} 슬라이스`;
-  $('k1').textContent=two?'1P':'키'; $('k1t').textContent=say(0); if(two) $('k2t').textContent=say(1);
+  const hand='왼쪽 패드로 이동(두 번 톡톡 대시), 오른쪽 버튼으로 치기';
+  $('k1').textContent=TOUCH?'손':two?'1P':'키'; $('k1t').textContent=TOUCH?hand:say(0); if(two) $('k2t').textContent=say(1);
   const put=(id,who,a)=>$(id).firstElementChild.textContent=keyLabel(who,a,m); put('kF',0,'fore'); put('kB',0,'back'); put('kS',0,'slice'); $('move').firstElementChild.textContent=moveLabel(0,m); if(two){ put('kF2',1,'fore'); put('kB2',1,'back'); put('kS2',1,'slice'); $('mv2').textContent=moveLabel(1,m); }
-  $('stop1').textContent=two?'1P':'키'; $('stop1t').textContent=say(0); $('stop2').hidden=$('stop2t').hidden=!two; if(two) $('stop2t').textContent=say(1);
+  $('stop1').textContent=TOUCH?'손':two?'1P':'키'; $('stop1t').textContent=TOUCH?hand:say(0); $('stop2').hidden=$('stop2t').hidden=!two; if(two) $('stop2t').textContent=say(1);
 }
-$('keyB').onclick=$('keyB2').onclick=()=>{ audioOn(); sound('ok'); openKeys(); };
+if(TOUCH){ $('keyB').remove(); $('keyB2').remove(); document.body.classList.add('touch'); }
+else $('keyB').onclick=$('keyB2').onclick=()=>{ audioOn(); sound('ok'); openKeys(); };
 $('keyTabs').onclick=e=>{ const k=e.target.dataset.k; if(k){ keyTab=k; waiting=null; sound('move'); drawKeys(); } };
 $('keyCards').onclick=e=>{ const b=e.target.closest('button'); if(b){ waiting=[+b.dataset.w,b.dataset.a]; sound('move'); drawKeys(); } };
 $('easy').onclick=()=>{ easyHit=!easyHit; waiting=null; saveKeys(); sound('move'); drawKeys(); };
