@@ -84,7 +84,6 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 #left{left:calc(16px + var(--sl))}#right{right:calc(16px + var(--sr))}
 .key{background:#fff;border-radius:16px;padding:8px 16px;text-align:center;line-height:1.25;min-height:54px;box-shadow:0 4px 0 var(--shade);transition:transform .12s}
 .key small{display:block;font-size:14px}
-.key.lit{background:var(--sun);transform:translateY(-6px) scale(1.08)}
 kbd{font:inherit}
 #pad{display:none}
 @media(pointer:coarse){
@@ -215,7 +214,7 @@ header{padding-right:330px}.touch header{padding-right:260px}
 html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action:pan-y}#viewI{font-size:13px;color:#5a648c}
 /* 경기 화면의 판과 버튼은 코트가 비치게 */
 #board div,.gauge,.key,body:not(.menu) #tools button{background:#ffffffb8}#board img{background:#dff3ffb0}#board b+b{background:#ff4b3ed9}#board div+div b+b{background:#36b3ffd9}
-.gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}.key.lit{background:#ffd23cd9}
+.gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}
 @media(max-height:480px){#opts{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr);gap:16px}#opts:has(#levels[hidden]){grid-template-columns:1fr}#sets{margin-top:6px}}
 /* 꾸미기 */
 #dressB{background:var(--sun);border-radius:14px;padding:0 18px;min-height:40px;margin-right:auto}

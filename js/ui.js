@@ -80,12 +80,9 @@ let prev=0, acc=0, clock=0; const pv=new V3();
 function hud(){
   const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
   $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild, c=CHARS[a.look]; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=tagName(a)+(G.duo?', '+tagName(m):''); w.children[1].textContent=G.duo?(!mine?'상대 팀':G.two?'1P와 2P':'나와 파트너'):`${c.name}, ${c.type}, ${RACKETS[a.racket].name} 라켓`; }
-  // 다가오는 공이 어느 쪽인지 키를 밝혀 알려 준다 (쉬움, 보통, 대결)
   const p2=G.versus?G.o:G.q, all=G.two?[G.p,p2]:[G.p];
   all.forEach((a,i)=>{
-    let lit='';
-    if(coming(a)&&(rival()||G.level<2)&&ballFor(a)&&!(G.isServe&&G.recv!==a)) lit=incoming(a).dx>=0?'F':'B';
-    const n=i?'2':''; $('kF'+n).classList.toggle('lit',lit==='F'||(server()===a&&(G.phase==='serve'||G.phase==='toss'))); $('kB'+n).classList.toggle('lit',lit==='B');
+    const n=i?'2':'';
     const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
   });
   const T=G.tag, e=$('tag'), age=T?(performance.now()-T.t)/900:2;
