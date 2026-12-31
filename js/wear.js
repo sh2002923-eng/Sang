@@ -1,14 +1,15 @@
 // 내 캐릭터 꾸미기. 능력치에는 영향이 없다
-// 한 사람의 차림은 배열 하나로 저장하고 주고받는다: [성별, 피부, 머리 모양, 머리색, 모자, 얼굴, 장신구, 옷 색, 하의, 그리고 라켓의 프레임 색, 포인트 색, 줄 색, 그립 색, 무늬, 줄 그림, 그림 색, 장식]. 색은 '#rrggbb'
+// 한 사람의 차림은 배열 하나로 저장하고 주고받는다: [성별, 피부, 머리 모양, 머리색, 모자, 얼굴, 장신구, 옷 색, 하의, 그리고 라켓의 프레임 색, 포인트 색, 줄 색, 그립 색, 무늬, 줄 그림, 그림 색, 장식, 그리고 상의]. 색은 '#rrggbb'
 const named=l=>l.map(([name,note])=>({name,note}));
 const SEXES=named([['남자','성별은 겉모습만 바꿔요'],['여자','성별은 겉모습만 바꿔요']]);
 const SKINS=[['아주 밝은','#ffe6d6'],['밝은','#ffd0a8'],['살구빛','#f3b98c'],['황금빛','#dda06c'],['구릿빛','#c08050'],['갈색','#a86a44'],['짙은 갈색','#7c4a2e'],['아주 짙은','#54301f']].map(([n,c])=>({name:n+' 피부',note:'',c}));
-const HAIRS=named([['짧은 머리','단정하고 시원하게'],['뾰족 머리','하늘로 솟은 머리'],['올백 머리','앞머리를 위로 넘겨서'],['가르마','가운데에서 양쪽으로'],['곱슬머리','동글동글 풍성하게'],['모히칸','가운데만 바짝'],['단발','턱까지 오는 길이'],['긴 생머리','등까지 찰랑찰랑'],['포니테일','뒤로 하나로 묶어서'],['양갈래','양쪽으로 묶어서'],['똥머리','위로 동그랗게'],['민머리','반짝반짝']]);
+const HAIRS=named([['짧은 머리','단정하고 시원하게'],['뾰족 머리','하늘로 솟은 머리'],['올백 머리','앞머리를 위로 넘겨서'],['가르마','가운데에서 양쪽으로'],['곱슬머리','동글동글 풍성하게'],['모히칸','가운데만 바짝'],['단발','턱까지 오는 길이'],['긴 생머리','등까지 찰랑찰랑'],['포니테일','뒤로 하나로 묶어서'],['양갈래','양쪽으로 묶어서'],['똥머리','위로 동그랗게'],['민머리','반짝반짝'],['덮은 머리','이마를 덮은 앞머리'],['긴 웨이브','앞머리 있는 긴 물결 머리']]);
 const HAIRC=[['검정','#20202b'],['짙은 갈색','#4a2c1f'],['갈색','#7b4a2a'],['밝은 갈색','#b07a45'],['금발','#f2c84b'],['은발','#d8dbe6'],['하양','#ffffff'],['주황','#f07a28'],['빨강','#e0322c'],['분홍','#ff86bd'],['보라','#8c5bea'],['파랑','#2f6bff'],['하늘','#4cc9f0'],['초록','#22a65a'],['연두','#a5d83a']].map(([n,c])=>({name:n+' 머리',note:'',c}));
-const HATS=named([['모자 없음','머리 모양 그대로'],['야구 모자','챙이 있는 빨간 모자'],['선캡','햇빛을 가려요'],['헤어밴드','땀을 막아 줘요'],['왕관','오늘은 내가 챔피언'],['리본','커다란 분홍 리본'],['꽃','머리에 꽃 한 송이'],['고깔모자','파티에 온 것처럼'],['새싹','머리 위에 쏙'],['천사 링','반짝이는 금빛 링']]);
+const HATS=named([['모자 없음','머리 모양 그대로'],['야구 모자','챙이 있는 빨간 모자'],['선캡','햇빛을 가려요'],['헤어밴드','땀을 막아 줘요'],['왕관','오늘은 내가 챔피언'],['리본','커다란 분홍 리본'],['꽃','머리에 꽃 한 송이'],['고깔모자','파티에 온 것처럼'],['새싹','머리 위에 쏙'],['천사 링','반짝이는 금빛 링'],['곰돌이 산타','곰 귀 머리띠에 작은 산타 모자']]);
 const FACES=named([['장식 없음','맨얼굴'],['동그란 안경','똑똑해 보여요'],['선글라스','햇빛에도 끄떡없어요'],['하트 안경','눈에서 하트가 뿅'],['콧수염','점잖은 신사처럼'],['턱수염','듬직해 보여요'],['주근깨','콕콕 귀여운 점'],['별 스티커','볼에 별 하나']]);
 const ACCS=named([['액세서리 없음','가볍게'],['귀걸이','반짝이는 금 귀걸이'],['목걸이','금빛 목걸이'],['손목 밴드','선수처럼 양쪽 손목에'],['헤드폰','노래를 들으면서'],['스카프','목에 두른 빨간 스카프'],['나비넥타이','멋쟁이 신사'],['망토','달릴 때 펄럭펄럭']]);
 const TINTS=[['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#9bd63a'],['초록','#1fae5f'],['청록','#17b6a7'],['하늘','#36b3ff'],['파랑','#2f6bff'],['남색','#27406e'],['보라','#8c5bea'],['분홍','#ff8fc4'],['갈색','#8a5a34'],['회색','#9aa3b5'],['검정','#2c2d3d'],['하양','#ffffff']].map(([n,c])=>({name:n+' 옷',note:'',c}));
+const TOPS=named([['반팔 티','가볍고 시원하게'],['줄무늬 셔츠','얇은 줄무늬에 깔끔한 깃'],['겨울 니트','폭신한 털 깃과 눈꽃 무늬'],['후드티','편하게 뒤집어쓰는 모자']]);
 const LEGS=named([['반바지','가장 기본'],['치마','팔랑팔랑'],['긴바지','다리까지 따뜻하게']]);
 // 라켓 꾸미기. 색의 첫 칸은 고른 라켓의 원래 색
 const RACKC=[['라켓 원래 색',''],['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#a5d83a'],['민트','#7fe3c8'],['하늘','#4cc3ff'],['파랑','#2f6bff'],['보라','#8c5bea'],['연보라','#cdb4ff'],['분홍','#ff6fb1'],['연분홍','#ffc9de'],['금색','#d9a520'],['검정','#22232f'],['하양','#ffffff']].map(([name,c])=>({name,note:c?'':'고른 라켓에 어울리는 색',c}));
@@ -17,10 +18,16 @@ const LOGOS=named([['그림 없음','줄만 깔끔하게'],['하트','줄 위에
 const CHARMS=named([['장식 없음','가볍게'],['리본','목에 묶은 리본'],['하트','볼록한 하트'],['별','금빛 별'],['꽃','하얀 꽃 한 송이'],['날개','양쪽에 작은 날개'],['구슬 키링','손잡이 끝에 달랑달랑'],['방울','손잡이 끝에 금방울']]);
 // 꾸미기 탭. at: 배열에서의 자리, view: 카드 그림에서 볼 곳
 const PARTS=[{k:'sex',tab:'성별',list:SEXES,view:'body'},{k:'skin',tab:'피부',list:SKINS},{k:'hair',tab:'머리',list:HAIRS},{k:'hairc',tab:'머리색',list:HAIRC,free:true},{k:'hat',tab:'모자',list:HATS,view:'hat'},{k:'face',tab:'얼굴',list:FACES},{k:'acc',tab:'액세서리',list:ACCS,view:'bust'},{k:'tint',tab:'옷 색',list:TINTS,free:true},{k:'legs',tab:'하의',list:LEGS,view:'body'},
-  ...[['rframe','프레임',RACKC,1],['rpoint','포인트',RACKC,1],['rstr','줄 색',RACKC,1],['rgrip','그립',RACKC,1],['rpat','무늬',PATS],['rlogo','줄 그림',LOGOS],['rlogoc','그림 색',RACKC,1],['rcharm','장식',CHARMS]].map(([k,tab,list,free])=>({k,tab,list,free:!!free,rack:true}))];
+  ...[['rframe','프레임',RACKC,1],['rpoint','포인트',RACKC,1],['rstr','줄 색',RACKC,1],['rgrip','그립',RACKC,1],['rpat','무늬',PATS],['rlogo','줄 그림',LOGOS],['rlogoc','그림 색',RACKC,1],['rcharm','장식',CHARMS]].map(([k,tab,list,free])=>({k,tab,list,free:!!free,rack:true})),
+  {k:'top',tab:'상의',list:TOPS,view:'bust'}];
 PARTS.forEach((p,i)=>p.at=i);
 const partIndex=(p,look)=>p.free?p.list.findIndex(t=>t.c===look[p.at]):look[p.at];
-const partSet=(p,look,v)=>look.map((o,i)=>i===p.at?v:o);
+const myParts=look=>look.filter((_,i)=>!PARTS[i].rack).join(), withRacket=(host,look)=>host.map((v,i)=>PARTS[i].rack?look[i]:v);
+const isHost=look=>myParts(look)===myParts(HOSTS[look[0]]);
+// 기본 캐릭터 그대로일 때 성별을 바꾸면 그 성별의 기본 캐릭터가 된다
+const partSet=(p,look,v)=>p.k==='sex'&&isHost(look)?withRacket(HOSTS[v],look):look.map((o,i)=>i===p.at?v:o);
+// 두 기본 캐릭터가 한 팀인지. 모자나 액세서리는 달라도 된다
+const isPair=list=>list.length===2&&[0,1].every(s=>list.some(a=>[0,2,3,17].every(i=>a.look[i]===HOSTS[s][i])));
 const partValue=(p,i)=>p.free?p.list[i].c:i;
 const okColor=(v,d)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 // 저장된 값과 상대가 보낸 값은 범위를 확인하고 쓴다
@@ -33,10 +40,10 @@ const racketSkin=(k,r)=>({a:k[9]||r.a,b:k[10]||r.b,str:k[11]||'#ffffff',grip:k[1
 const lightOf=c=>{ const n=parseInt(c.slice(1),16); return ((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255; };
 const shade=(c,k)=>'#'+[16,8,0].map(s=>Math.round((parseInt(c.slice(1),16)>>s&255)*k).toString(16).padStart(2,'0')).join('');
 const clothes=c=>{ const l=lightOf(c); return {shirt:c,trim:l>.9?'#36b3ff':l<.25?'#ffd23c':'#ffffff',short:l>.9?'#36b3ff':l<.25?'#e9ecf5':l>.62?'#3a3f58':shade(c,.42)}; };
-const bodySpec=k=>({sex:k[0],skin:SKINS[k[1]].c,style:k[2],hair:k[3],hat:k[4],face:k[5],acc:k[6],...clothes(k[7]),skirt:k[8]===1,pants:k[8]===2,bulk:k[0]?.92:1.04});
+const bodySpec=k=>({sex:k[0],skin:SKINS[k[1]].c,style:k[2],hair:k[3],hat:k[4],face:k[5],acc:k[6],...clothes(k[7]),...k[17]&&lightOf(k[7])>.9?{short:'#33405f',trim:'#ffffff'}:{},top:k[17]||0,skirt:k[8]===1,pants:k[8]===2,bulk:k[0]?.92:1.04});
 
 // 컴퓨터 선수들
-const BOTS=[['하루',[0,1,0,'#4a2c1f',3,0,0,'#1fae5f',0]],['미나',[1,2,8,'#f07a28',2,0,0,'#8c5bea',1]],['단',[0,5,1,'#20202b',0,0,3,'#ffc21a',0]],['소라',[1,0,6,'#2f6bff',5,0,0,'#ff8fc4',1]],['준',[0,3,3,'#20202b',0,1,0,'#36b3ff',2]],['유리',[1,1,9,'#f2c84b',6,6,0,'#17b6a7',1]],['태오',[0,4,2,'#7b4a2a',0,2,2,'#2c2d3d',0]],['루나',[1,6,4,'#20202b',0,0,1,'#ff8a2a',0]]].map(([name,look])=>({name,look:[...look,...RACK0]}));
+const BOTS=[['하루',[0,1,0,'#4a2c1f',3,0,0,'#1fae5f',0]],['미나',[1,2,8,'#f07a28',2,0,0,'#8c5bea',1]],['단',[0,5,1,'#20202b',0,0,3,'#ffc21a',0]],['소라',[1,0,6,'#2f6bff',5,0,0,'#ff8fc4',1]],['준',[0,3,3,'#20202b',0,1,0,'#36b3ff',2],3],['유리',[1,1,9,'#f2c84b',6,6,0,'#17b6a7',1]],['태오',[0,4,2,'#7b4a2a',0,2,2,'#2c2d3d',0],1],['루나',[1,6,4,'#20202b',0,0,1,'#ff8a2a',0]]].map(([name,look,top=0])=>({name,look:[...look,...RACK0,top]}));
 const botName=look=>BOTS.find(b=>b.look===look||b.look.join()===look.join())?.name||'선수';
 
 // ───────── 모형 ─────────
@@ -57,6 +64,12 @@ function buildHair(i,m,hat){
   if(i===7){ B(0,-.1,.12,.375,.42,.27); B(0,-.42,.22,.3,.36,.13); for(const s of [-1,1]) B(s*.31,-.2,-.01,.085,.3,.14); bangs(); }
   if(i===8){ bangs(); g.add(blob(M('#ff5fa2'),0,.18,.36,.065)); B(0,.06,.5,.13,.2,.14); B(0,-.17,.54,.09,.17,.09); }
   if(i===9){ bangs(); for(const s of [-1,1]){ g.add(blob(M('#ff5fa2'),s*.36,.06,.1,.055)); B(s*.46,-.06,.12,.1,.17,.11); B(s*.48,-.27,.12,.07,.14,.08); } }
+  // 앞머리 가닥. 이마의 둥근 면을 따라 놓는다
+  const fringe=(l,w,h,y0)=>{ if(!cap) for(const [x,dy,r] of l){ const y=y0+dy, z=-Math.sqrt(Math.max(.01,.128-x*x*.95-y*y*.55)); const o=B(x,y,z,w,h,.055); o.rotation.z=r; } };
+  if(i===12){ fringe([[-.28,-.045,-.35],[-.2,-.01,-.32],[-.115,.012,-.26],[-.03,-.012,-.2],[.06,.014,-.12],[.15,-.008,.12],[.23,.0,.3],[.29,-.045,.38]],.066,.12,.195); B(0,.25,-.1,.29,.13,.22); B(0,.08,.12,.36,.27,.27); for(const s of [-1,1]) B(s*.325,.05,-.05,.055,.15,.11); }
+  if(i===13){ fringe([[-.24,.0,-.35],[-.15,-.01,-.14],[-.06,.005,.08],[.04,-.012,-.1],[.13,.0,.14],[.23,.0,.36]],.054,.115,.195); B(0,.24,-.1,.27,.13,.21); B(0,-.04,.13,.375,.38,.27); B(0,-.42,.2,.31,.34,.13);
+    // 구불구불한 가닥을 양쪽에 네 줄씩
+    for(const s of [-1,1]) for(const [k,x,z,len] of [[0,.3,-.13,.86],[1,.335,-.04,.95],[2,.335,.06,.98],[3,.27,-.17,.6]]){ const at=n=>new THREE.Vector3(s*(x*Math.min(1,.8+n*1.6)+n*.05+Math.sin(n*9+k*1.3)*.032*Math.min(1,n*3)),.16-n*len,z-n*.03+Math.cos(n*9+k*1.3)*.025), pts=Array.from({length:9},(_,n)=>at(n/8)); const o=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),22,k===3?.036:.056,8),m); g.add(o); const e=pts[8], r=k===3?.036:.056; B(e.x,e.y,e.z,r,r*1.5,r); } }
   if(i===10){ bangs(); B(0,cap?.12:.4,cap?.42:.12,.15,.13,.15); if(!cap) g.add(blob(M('#ff5fa2'),0,.33,.09,.12,.035,.12)); }
   return g;
 }
@@ -72,6 +85,8 @@ function buildHat(i,trim){
   if(i===7){ const c=mesh(new THREE.ConeGeometry(.19,.44,28),M('#36b3ff'),0,.53,0), y=M('#ffd23c'); g.add(c,blob(M('#ff5fa2'),0,.77,0,.06)); for(let k=0;k<9;k++){ const h=.36+k%3*.12, r=.19*(1-(h-.31)/.44), q=k*2.1; g.add(blob(y,Math.sin(q)*r,h,Math.cos(q)*r,.026)); } g.rotation.z=-.12; }
   if(i===8){ const m=M('#35b85a'), t=mesh(TUBE,m,0,.42,0); t.scale.set(.016,.2,.016); g.add(t); for(const s of [-1,1]){ const l=blob(m,s*.1,.55,0,.115,.025,.065); l.rotation.z=s*.45; g.add(l); } }
   if(i===9){ const r=mesh(new THREE.TorusGeometry(.2,.025,10,40),M('#ffd84a',{emissive:'#ffb700',emissiveIntensity:.5}),0,.56,.02); r.rotation.x=Math.PI/2-.15; g.add(r); }
+  if(i===10){ const fur=M('#b98a5c',{roughness:.95}), red=M('#e8362b'), b=mesh(new THREE.TorusGeometry(.372,.026,10,40,Math.PI),fur,0,.03,0); g.add(b); for(const s of [-1,1]) g.add(blob(fur,s*.27,.36,0,.125,.12,.06),blob(M('#e6c39a',{roughness:.95}),s*.27,.355,-.04,.075,.07,.035));
+    const h=new THREE.Group(); h.position.set(.02,.4,0); h.rotation.z=-.25; const r=mesh(new THREE.TorusGeometry(.105,.036,10,24),M('#ffffff',{roughness:.95})); r.rotation.x=Math.PI/2; h.add(r,mesh(new THREE.ConeGeometry(.105,.2,20),red,0,.1,0),blob(M('#ffffff',{roughness:.95}),0,.215,0,.045)); g.add(h); }
   return g;
 }
 function buildFace(i,c){
@@ -84,6 +99,21 @@ function buildFace(i,c){
     else{ for(const s of [-1,1]){ g.add(blob(m,s*.27,-.13,-.13,.055,.12,.08)); const h=blob(m,s*.14,-.23,-.2,.12,.075,.08); h.rotation.z=-s*.45; g.add(h); } g.add(blob(m,0,-.265,-.2,.13,.085,.09)); } }
   if(i===6){ const m=M(shade(c.skin,.66)); for(const [x,y] of [[.15,-.075],[.2,-.055],[.24,-.085],[.19,-.105]]) for(const s of [-1,1]){ const d=Math.sqrt(1-(x/.34)**2-(y/.325)**2)*.325; g.add(blob(m,s*x,y,-d-.002,.011,.011,.006)); } }
   if(i===7){ const h=thick(starShape(.062,.028),.01,M('#ffc61a')); h.position.set(.2,-.085,-.295); h.rotation.set(0,Math.PI-.6,.2); g.add(h); }
+  return g;
+}
+// 상의 옷감. 1 줄무늬 셔츠, 2 겨울 니트
+const clothPaint=(top,c)=>paint(512,256,(g,w,h)=>{
+  const pale=lightOf(c)>.6; g.fillStyle=c; g.fillRect(0,0,w,h);
+  if(top===1){ g.fillStyle=pale?'#7f93b8':'#ffffffb0'; for(let x=4;x<w;x+=16) g.fillRect(x,0,2.5,h); }
+  if(top===2){ const A=pale?'#5f6f8f':'#ffffff', B2=pale?'#a9cdf0':'#ffffffa0', dia=(x,y,r,f)=>{ g.fillStyle=f; g.beginPath(); g.moveTo(x,y-r); g.lineTo(x+r*.8,y); g.lineTo(x,y+r); g.lineTo(x-r*.8,y); g.fill(); };
+    for(let i=0;i<16;i++){ const x=i*32+16; dia(x,128,19,A); dia(x,128,8,c); dia(x+16,128,7,B2); for(const y of [92,164]){ dia(x,y,6,B2); dia(x+16,y,5,A); } dia(x+(i%2?0:16),58,7,B2); dia(x+(i%2?16:0),204,7,A); } }
+});
+// 깃, 단추, 모자처럼 옷에 붙는 것
+function buildTop(top,c,cloth,b){
+  const g=new THREE.Group();
+  if(top===1){ const m=M(c.shirt); for(const s of [-1,1]){ const f=blob(m,s*.08,.415,-.16*b,.085,.032,.05); f.rotation.set(.5,s*.3,-s*.55); g.add(f); } for(let i=0;i<4;i++) g.add(blob(M('#8c98b0'),0,.33-i*.095,-(.178+(i&&i<3?.004:0))*b,.013,.013,.007)); }
+  if(top===2){ const m=M(lightOf(c.shirt)>.6?'#ffffff':'#f6efe6',{roughness:1}); for(let i=0;i<13;i++){ const a=i/13*Math.PI*2; g.add(blob(m,Math.sin(a)*.17*b,.425+Math.cos(a)*.02,Math.cos(a)*.145,.082,.07,.078)); } }
+  if(top===3){ const h=blob(cloth,0,.4,.13,.19*b,.13,.12), p=blob(cloth,0,.12,-.155*b,.12,.07,.045); g.add(h,p); for(const s of [-1,1]){ g.add(blob(cloth,s*.09,.44,-.08,.09,.05,.07)); const l=mesh(TUBE,M(c.trim),s*.05,.33,-.185*b); l.scale.set(.009,.12,.009); g.add(l); } }
   return g;
 }
 const goldM=()=>M('#ffc61a',{roughness:.22,metalness:.3});

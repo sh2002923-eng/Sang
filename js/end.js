@@ -17,10 +17,10 @@ function buildPodium(w){
 const awardTeams=()=>{ const win=G.games.p>G.games.o?'p':'o'; return [team(win),team(other(win))]; };
 function awardStart(){
   placePeople(); const [W1,L1]=awardTeams(), duo=W1.length>1; Object.assign(award,{on:true,t:0,next:1.2,look:0,g:new THREE.Group()});
-  award.podium=buildPodium(duo?2.5:1.45); award.g.add(award.podium); award.g.position.z=AWZ; award.cup=buildCup(); model(W1[0]).g.add(award.cup); model(W1[0]).holder.visible=false;
+  award.podium=buildPodium(duo?2.5:1.45); award.g.add(award.podium); award.g.position.z=AWZ; award.cup=buildCup(); award.pair=isPair(W1); if(award.pair){ award.podium.add(award.cup); award.cup.position.set(0,TOP,-.05); for(const a of W1) model(a).holder.visible=false; } else{ model(W1[0]).g.add(award.cup); model(W1[0]).holder.visible=false; }
   // 진 사람의 라켓은 바닥에 떨어져 있다
   award.lost=L1.map((a,i)=>{ const r=buildRacket(RACKETS[a.racket],a.look), s=duo&&i?1:-1; r.scale.setScalar(1.25); r.rotation.set(-Math.PI/2,0,s*1.1); r.position.set((duo?2.15:1.6)*s-s*.1,.04,1.15); award.g.add(r); model(a).holder.visible=false; return r; });
-  award.spots=[...W1.map((a,i)=>({a,x:duo?(i?.6:-.6):0,z:0,win:true,cup:!i})),...L1.map((a,i)=>{ const s=duo&&i?1:-1; return {a,x:s*(duo?2.15:1.6),z:.55,s,i}; })];
+  award.spots=[...W1.map((a,i)=>({a,x:duo?(i?.6:-.6):0,z:0,win:true,cup:!i&&!award.pair})),...L1.map((a,i)=>{ const s=duo&&i?1:-1; return {a,x:s*(duo?2.15:1.6),z:.55,s,i}; })];
   award.wide=duo?6.2:4.1; award.mid=duo?0:-.5; dyn.add(award.g);
 }
 function awardEnd(){ if(!award.on) return; award.on=false; freeParts(award.cup); freeParts(award.g); }
@@ -34,7 +34,7 @@ function drawAward(dt,t){
   const up=calm?1:ease(clamp((A.t-.1)/.7,0,1)); A.podium.position.y=(up-1)*.8;
   for(const {a,x,z,win,cup,s,i} of A.spots){
     const q=model(a), j=cup?Math.abs(Math.sin(t*5))*.1:0; q.g.visible=true; q.g.scale.setScalar(1); q.g.position.set(x,win?TOP*up:0,AWZ+z); q.g.rotation.y=Math.PI+(win?-x*.12:-s*.22);
-    q.pose({...a,vx:0,vy:0,swing:null,toss:false,prep:0,ready:null,mood:win?cup?'champ':'cheer':i?'wail':'cry'},t+(i||0)*.7+(cup?0:x),0); if(cup) A.cup.position.set(.5,1.6+j,-.12);
+    q.pose({...a,vx:0,vy:0,swing:null,toss:false,prep:0,ready:null,mood:win?award.pair?'heart':cup?'champ':'cheer':i?'wail':'cry'},t+(i||0)*.7+(cup?0:x),0); if(cup) A.cup.position.set(.5,1.6+j,-.12);
   }
   if((A.next-=dt)<0&&!calm){ A.next=1.1; G.fx.push({k:'party',x:A.mid,y:AWZ,z:0,w:A.wide}); }
   if((A.look-=dt)<0){ A.look=.4; A.room=awardRoom(); }

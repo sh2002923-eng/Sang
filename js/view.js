@@ -54,16 +54,18 @@ function buildHead(c){
 }
 const UP=new V3(0,1,0), tmpA=new V3(), tmpB=new V3(), tmpM=new THREE.Matrix4();
 function buildPerson(look3){
-  const c=bodySpec(look3), g=new THREE.Group(), body=new THREE.Group(), b=c.bulk, skin=M(c.skin), shirt=M(c.shirt), short=M(c.short), trim=M(c.trim), sock=M('#fff'), shoe=M(c.trim==='#ffffff'?c.shirt:c.trim,{roughness:.35});
+  const c=bodySpec(look3), g=new THREE.Group(), body=new THREE.Group(), b=c.bulk, skin=M(c.skin), cloth=c.top===1||c.top===2?clothPaint(c.top,c.shirt):null, shirt=M(cloth?'#ffffff':c.shirt,{map:cloth}), short=M(c.short), trim=M(c.trim), sock=M('#fff'), shoe=M(c.trim==='#ffffff'?c.shirt:c.trim,{roughness:.35});
+  if(cloth) shirt.userData.own=cloth;
   g.add(body);
   const torso=mesh(new THREE.CapsuleGeometry(.215,.24,8,24),shirt,0,.26,0); torso.scale.set(b,1,b*.82); body.add(torso);
-  const stripe=mesh(new THREE.CylinderGeometry(.219,.219,.075,28),trim,0,.27,0); stripe.scale.set(b,1,b*.82); body.add(stripe);
+  if(cloth){ const P=torso.geometry.attributes.position, U=torso.geometry.attributes.uv; for(let i=0;i<P.count;i++) U.setY(i,P.getY(i)/.67+.5); }   // 무늬가 늘어나지 않게 높이대로 다시 편다
+  const stripe=mesh(new THREE.CylinderGeometry(.219,.219,.075,28),trim,0,.27,0); stripe.scale.set(b,1,b*.82); if(c.top) body.add(buildTop(c.top,c,shirt,b)); else body.add(stripe);
   if(c.skirt){ const k=mesh(new THREE.CylinderGeometry(.2,.33,.2,28),short,0,-.02,0); k.scale.set(b,1,b*.88); body.add(k); } else body.add(blob(short,0,.02,0,.225*b,.15,.19*b));
   const neck=buildNeck(c.acc,b); body.add(neck);
   body.add(blob(skin,0,.5,0,.085,.1,.085));
   const head=buildHead(c); body.add(head); head.position.y=HEAD-HIP;
   const limb=(r,m)=>{ const o=new THREE.Group(), t=mesh(TUBE,m), k=mesh(BALL2,m,0,0,0,false); o.add(t,k); g.add(o); return (p,q)=>{ tmpA.set(p[0],p[2],-p[1]); tmpB.set(q[0],q[2],-q[1]); k.position.copy(tmpB); k.scale.setScalar(r); t.position.copy(tmpA).add(tmpB).multiplyScalar(.5); tmpB.sub(tmpA); const l=tmpB.length()||.001; t.scale.set(r,l,r); t.quaternion.setFromUnitVectors(UP,tmpB.divideScalar(l)); }; };
-  const s=.9+.1*b, arms=[0,1].map(()=>({slv:limb(.088*s,shirt),up:limb(.062*s,skin),lo:limb(.058*s,skin),hand:g.add(blob(skin,0,0,0,.082*s))&&g.children.at(-1)}));
+  const s=.9+.1*b, arms=[0,1].map(()=>({slv:limb(.088*s,shirt),up:limb((c.top?.074:.062)*s,c.top?shirt:skin),lo:limb((c.top?.068:.058)*s,c.top?shirt:skin),hand:g.add(blob(skin,0,0,0,.082*s))&&g.children.at(-1)}));
   const legs=[0,1].map(()=>({th:limb(.105*s,c.skirt?skin:short),sh:limb(.07*s*(c.pants?1.18:1),c.pants?short:skin),so:limb(.078*s,sock),foot:g.add(blob(shoe,0,0,0,.095,.075,.155))&&g.children.at(-1)}));
   const bands=c.acc===3?[0,1].map(()=>limb(.075*s,M(c.trim==='#ffffff'?c.shirt:c.trim))):null;
   let racket=null, rid=-1; const holder=new THREE.Group(); g.add(holder);
@@ -78,7 +80,7 @@ function buildPerson(look3){
       body.position.set(0,HIP+bob-.02,0); body.rotation.set((po.bow||0)-amp*Math.max(0,fm)*.18,po.turn,-lean+(po.sway||0)); g.rotation.y+=(po.spin||0)-(po.yaw||0); 
       head.rotation.set(po.nod||0,clamp(look*(po.yaw===undefined?1:.35)-po.turn,-1.1,1.1),0);
       const ct=Math.cos(po.turn), st=Math.sin(po.turn), sh=k=>[k*.2*b*ct+lean*.45,k*.2*b*st,SHO+bob];
-      [[-1,po.off],[1,po.hand]].forEach(([k,h],i)=>{ const p=sh(k), q=[h[0],h[1],h[2]], m=lerpA(p,q,.5); m[2]-=.1; m[0]+=k*.07; const A=arms[i]; A.slv(lerpA(p,m,.8),p); A.up(p,m); A.lo(m,q); if(bands) bands[i](lerpA(m,q,.5),lerpA(m,q,.72)); A.hand.position.set(q[0],q[2],-q[1]); });
+      [[-1,po.off],[1,po.hand]].forEach(([k,h],i)=>{ const p=sh(k), q=[h[0],h[1],h[2]], m=lerpA(p,q,.5); m[2]-=.1-(po.el||0)*.6; m[0]+=k*(.07+(po.el||0)); const A=arms[i]; A.slv(lerpA(p,m,.8),p); A.up(p,m); A.lo(m,q); if(bands) bands[i](lerpA(m,q,.5),lerpA(m,q,.72)); A.hand.position.set(q[0],q[2],-q[1]); });
       [-1,1].forEach((k,i)=>{ const ph=a.run+(i?Math.PI:0), w=Math.sin(ph)*amp, up=Math.max(0,Math.cos(ph))*amp*.24, wide=a.swing?.28:.17, step=a.swing&&a.swing.kind!=='serve'?k*(a.swing.kind==='fore'?-1:1)*.14:0;
         const foot=[k*wide*b+w*sm*.38,w*fm*.42+step,.075+up+(po.jump||0)], hip=[k*.105*b,0,HIP-.03+bob], kn=[(hip[0]+foot[0])/2+k*.03,(hip[1]+foot[1])/2+.09,(hip[2]+foot[2])/2+.02], L=legs[i];
         L.th(hip,lerpA(hip,kn,c.skirt?1:.85)); L.sh(kn,foot); L.so(lerpA(foot,kn,.45),foot); L.foot.position.set(foot[0],foot[2],-foot[1]-.045); });
@@ -105,6 +107,7 @@ function poseOf(a,t){
 }
 function basePose(a,t){
   const s=a.swing;
+  if(a.mood==='heart'){ const w=Math.sin(t*4); return {glad:true,hand:[.05,.06,2.0],dir:[.75,0,.65],off:[-.05,.06,2.0],el:.3,turn:0,nod:.05,sway:w*.12,jump:Math.abs(w)*.05}; }   // 머리 위로 큰 하트
   if(a.mood==='cheer') return cheerPose(CHEERS[(a.ult||0)%6],t);
   if(a.mood==='ult') return ultPose(a.k);
   if(a.mood==='champ'){ const j=Math.abs(Math.sin(t*5))*.1, w=Math.sin(t*10); return {glad:true,hand:[.5,.12,1.58+j],dir:[0,0,1],off:[-.5,.06,1.42+w*.1],turn:0,nod:.06,jump:j}; }   // 트로피 들고 손 흔들기
@@ -256,7 +259,7 @@ const ICON=['#ff5a8a','#ffd23c','#36b3ff'].map((c,k)=>paint(96,96,g=>{ g.transla
 const icons=Array.from({length:14},(_,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON[i%3],transparent:true,depthWrite:false})); s.userData.t=9; s.visible=false; dyn.add(s); return s; }); let iconT=0;
 function updateIcons(dt){
   const a=['point','final','over'].includes(G.phase)&&crew().filter(q=>q.mood==='cheer').sort(()=>Math.random()-.5)[0];
-  if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; const at=G.phase==='over'?model(a).g.position:{x:a.x,y:0,z:a.y}; s.position.set(at.x+rnd(-.75,.75),at.y+rnd(1,1.6),at.z+rnd(-.2,.3)); }
+  if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.material.map=ICON[isPair(team(a.team))?0:icons.indexOf(s)%3]; const at=G.phase==='over'?model(a).g.position:{x:a.x,y:0,z:a.y}; s.position.set(at.x+rnd(-.75,.75),at.y+rnd(1,1.6),at.z+rnd(-.2,.3)); }
   for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
 }
 // 머리 위 이름표. 화면에서 늘 같은 크기로 보인다
@@ -334,7 +337,7 @@ function drawMatch(dt,t,snap){
     const q=model(a); if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
     const face=party&&hero===G.p; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
-    q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
+    q.pose(G.phase==='intro'?{...a,mood:'pose'}:a.mood==='cheer'&&isPair(team(a.team))?{...a,mood:'heart'}:a,t,lk);
   }
   ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
   twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });

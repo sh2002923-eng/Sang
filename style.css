@@ -217,7 +217,7 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 .gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}
 @media(max-height:480px){#opts{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr);gap:16px}#opts:has(#levels[hidden]){grid-template-columns:1fr}#sets{margin-top:6px}}
 /* 꾸미기 */
-#randB{background:var(--sun);border-radius:14px;padding:0 18px;min-height:40px;margin-right:auto}
+#randB,#baseB{background:var(--sun);border-radius:14px;padding:0 18px;min-height:40px;margin-right:auto}#randB{margin-right:0}
 #wearT{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}#wearT button{background:#fff;border-radius:12px;padding:0 2px;font-size:15px;min-height:42px;white-space:nowrap}#wearT [aria-pressed=true]{background:var(--ink);color:#fff}
 #wearT[hidden]{display:none}.dress .card img{height:clamp(52px,9vh,84px)}
 /* 눕힌 휴대폰의 메뉴: 왼쪽은 캐릭터, 오른쪽은 고르기. 서로 겹치지 않게 나눈다 */
@@ -226,7 +226,7 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
   .card{display:flex;align-items:center;gap:6px;padding:3px;border-radius:12px;box-shadow:0 3px 0 var(--shade);text-align:left}.card img,.dress .card img{width:44px;height:44px;flex:none;border-radius:10px}.card span,.dress .card span{margin:0;font-size:14px;line-height:1.15;min-width:0}
   .card[aria-pressed=true]{transform:none;box-shadow:0 0 0 3px var(--red)}
   .card.court{display:block;text-align:center}.card.court img{width:100%;height:58px}.dress #cards{grid-template-columns:repeat(6,minmax(0,1fr))!important}.dress #cards:has(.dot){grid-template-columns:repeat(8,minmax(0,1fr))!important}.dress .card img{width:100%;height:54px}
-  #info{padding:6px 12px 8px;border-radius:16px}#infoH{display:inline-flex;vertical-align:middle;margin-right:10px;max-width:100%}#info #iT{display:inline;font-size:14px}#randB{min-height:32px;padding:0 14px;font-size:15px}#info h2{font-size:19px}
+  #info{padding:6px 12px 8px;border-radius:16px}#infoH{display:inline-flex;vertical-align:middle;margin-right:10px;max-width:100%}#info #iT{display:inline;font-size:14px}#randB,#baseB{min-height:32px;padding:0 14px;font-size:15px}#info h2{font-size:19px}
   #bars{gap:2px 16px}.bar{font-size:14px;grid-template-columns:44px minmax(0,1fr)}.bar i{height:10px}
   #opts{gap:12px}#levels,#sets{gap:5px}#levels button,#sets button{padding:0 2px;font-size:15px;border-radius:11px}
   #nav{gap:8px}#nav #back,#nav #join{padding:0 14px;border-radius:14px;font-size:15px}#nav .go{border-radius:14px}#wearT{gap:4px}#wearT button{min-height:34px;font-size:13px}#roomI{padding:3px 12px;font-size:14px}
@@ -277,3 +277,11 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-width:759px) and (min-height:481px){#end>div{padding:16px 18px}#end th,#end td{padding:4px 6px}}
 @media(max-height:480px){#end{padding-top:6px;padding-bottom:6px}#end>div{width:min(350px,50vw);padding:8px 14px 12px}#end h2{font-size:24px;margin:0}#end p{margin-bottom:4px;font-size:13px}#end .tb{margin-bottom:4px}#end th,#end td{padding:1px 5px;font-size:14px}#end #again{min-height:46px;font-size:18px;padding:6px}#end #change{font-size:13px}}
 #end p,#end button{word-break:keep-all}@media(max-height:480px){#end{place-items:end end}}
+/* 꾸미기 탭 열 개 */
+.dress #wearT:has([data-w=sex]){grid-template-columns:repeat(10,auto)}
+@media(max-width:620px) and (max-height:480px){.dress #wearT:has([data-w=sex]){gap:2px}.dress #wearT:has([data-w=sex]) button{font-size:10.5px;padding:0 1px}}
+@media(max-width:759px) and (min-height:481px){.dress #wearT:has([data-w=sex]){grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:760px) and (min-height:481px){#menu #cards:has(.hair){grid-template-columns:repeat(7,minmax(0,1fr))!important}}
+@media(max-height:480px){#menu #cards:has(.hair){grid-template-columns:repeat(7,minmax(0,1fr))!important}}
+#baseB{background:#eaf1ff}@media(max-height:480px){#baseB{margin-left:6px}}
+@media(max-width:620px) and (max-height:480px){#info:has(#baseB:not([hidden])) #iT{display:none}#randB,#baseB{padding:0 10px;font-size:14px}}
