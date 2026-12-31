@@ -277,11 +277,15 @@ const menuScene=new THREE.Scene(); { menuScene.add(new THREE.HemisphereLight('#f
   const d=mesh(new THREE.CylinderGeometry(.82,.9,.16,56),M('#ffffff'),0,-.08,0); d.receiveShadow=true; const e=mesh(new THREE.CylinderGeometry(.95,1,.1,56),M('#ff4b3e'),0,-.18,0); menuScene.add(d,e); }
 const menuCam=new THREE.PerspectiveCamera(28,1,.1,50);
 const demo={me:true,look:0,r:1,f:-1,x:0,y:0,vx:0,vy:0,run:0,swing:null,toss:false,mood:'pose'}; let shown=null;
-let W=0,H=0,maxDPR=1.5;
+let W=0,H=0,maxDPR=1.5, bleed=0, seenW=0, seenH=0;
+// 아이폰을 눕히면 브라우저가 노치 옆을 페이지 밖으로 남겨 둘 때가 있다. 그때는 그림을 양옆으로 더 넓게 그려 빈 띠를 덮는다
+const IPHONE=/iPhone|iPod/.test(navigator.userAgent), insetL=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl'))||0;
 function resize(){
-  W=innerWidth; H=innerHeight; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
+  seenW=innerWidth; seenH=innerHeight; bleed=IPHONE&&seenW>seenH&&Math.max(screen.width,screen.height)-seenW>20&&!insetL()?72:0;
+  const c=renderer.domElement.style; c.left=-bleed+'px'; c.width=`calc(100% + ${bleed*2}px)`;
+  W=seenW+bleed*2; H=seenH; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
-  const tall=W<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
+  const tall=innerWidth<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
 }
 const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
 // 선수 뒤를 따라가는 카메라 자리
@@ -314,8 +318,8 @@ function drawMatch(dt,t,snap){
   }else if(rev){                                                  // 판독: 선 높이에서 공 자국을 본다
     const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
     if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
-  }else if(party){ const s=W<760?0:1.3; camTo.set(hero.x-s,1.5,hero.y+5.2); lookTo.set(hero.x-s,W<760?1.6:1.35,hero.y);
-  }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=(W<760?0:1.15)-(G.duo?.5:0); camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+(G.duo?6:5.2)); lookTo.set(a.x+s,W<760?.2:1.1,a.y); }
+  }else if(party){ const s=innerWidth<760?0:1.3; camTo.set(hero.x-s,1.5,hero.y+5.2); lookTo.set(hero.x-s,innerWidth<760?1.6:1.35,hero.y);
+  }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=(innerWidth<760?0:1.15)-(G.duo?.5:0); camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+(G.duo?6:5.2)); lookTo.set(a.x+s,innerWidth<760?.2:1.1,a.y); }
   else { chase(G.p,camTo,lookTo); }
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
@@ -353,7 +357,7 @@ function dressCine(){
 function drawCine(t){
   const k=clamp(G.cine.t/CINE,0,1), q=model(G.cine.who); if(q.g.parent!==cineScene) dressCine();
   q.g.rotation.y=Math.PI-.15+(k<.5?0:.25*ease(clamp((k-.5)/.2,0,1))); q.pose({...demo,mood:'ult',k},t); if(!calm) rays.rotation.z=t*.5;
-  const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=W<760?1.55:1;
+  const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=innerWidth<760?1.55:1;
   cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,1.08,out),0); cineCam.updateProjectionMatrix();
   props.children.forEach((o,i)=>{ const a=i/9*6.283+t*(1.6+burst*3), r=.75+out*.35+burst*1.1; o.position.set(Math.cos(a)*r,1.05+Math.sin(a*2+i)*.35+burst*Math.sin(a)*.5,Math.sin(a)*r*.7-.1-burst*2.4); o.scale.setScalar(ease(clamp((k-.12-i*.02)/.15,0,1))*(1+burst*.35)); o.rotation.set(0,Math.sin(t*3+i)*.5,Math.sin(t*4+i)*.3); });
   renderer.render(cineScene,cineCam);

@@ -56,7 +56,7 @@ function pickLevel(d){
 }
 function begin(){
   audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
-  newMatch(); dressMatch(); labelKeys(); freshQ();
+  newMatch(); dressMatch(); labelKeys(); freshQ(); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b'][PICK.court]);   // 화면 밖 띠도 코트 바닥색으로
 }
 function dressMatch(){
   enterCourt(netOn()?LINK.court:PICK.court); shown=null; placePeople(); P.length=0;
@@ -82,7 +82,7 @@ function hud(){
     const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
   });
   const T=G.tag, e=$('tag'), age=T?(performance.now()-T.t)/900:2;
-  if(age<1&&!intro&&!idle()&&!G.cine){ const right=eyes[1].on&&T.who===G.o, sx=eyes[1].on?W/2:W, x0=right?W/2:0; right?pv.set(-T.x,T.z+1,-T.y).project(eyes[1].cam):pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp(x0+(pv.x+1)/2*sx,x0+half,x0+sx-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
+  if(age<1&&!intro&&!idle()&&!G.cine){ const right=eyes[1].on&&T.who===G.o, sx=eyes[1].on?W/2:W, x0=right?W/2:0; right?pv.set(-T.x,T.z+1,-T.y).project(eyes[1].cam):pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp(x0+(pv.x+1)/2*sx-bleed,x0+half,x0+sx-bleed*2-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
 }
 // 물리는 1/120초 단위라 화면 주기와 어긋난다. 직전과 지금 위치의 중간을 그려서 떨림을 없앤다
 let was=null;
@@ -96,6 +96,7 @@ function between(f,draw){
 }
 function frame(now){
   const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); if(!halted()) clock+=dt;
+  if(innerWidth!==seenW||innerHeight!==seenH) resize();         // 눕힌 뒤 화면 크기가 늦게 바뀌는 폰이 있다
   tuneQ(now);
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
@@ -151,11 +152,11 @@ $('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textConten
 for(const k of ['keydown','pointerup']) addEventListener(k,audioOn,true);
 $('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
 // 조이스틱: 화면 왼쪽 아무 데나 누르면 그 자리가 가운데가 된다. 손을 떼면 원래 자리로 돌아간다
-const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, twice:350}, hand={id:null,x:0,y:0,t:-1e9,dash:0};
+const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, twice:550, push:900}, hand={id:null,x:0,y:0,t:-1e9,dash:0};
 const drag=e=>{
   const x=e.clientX-hand.x, y=e.clientY-hand.y, d=Math.hypot(x,y), n=Math.max(STICK.full,d); nub.style.transform=`translate(${x/n*36}px,${y/n*36}px)`;
   if(d<STICK.dead){ stick.x=stick.y=0; return; } stick.x=x/n; stick.y=y/n;
-  if(hand.dash){ if(e.timeStamp-hand.dash<600){ G.p.tap='pad'; G.p.tapT=performance.now(); tapMove(G.p,'pad'); } hand.dash=0; }   // 톡톡 누른 채 밀면 그쪽으로 대시
+  if(hand.dash){ if(e.timeStamp-hand.dash<STICK.push){ G.p.tap='pad'; G.p.tapT=performance.now(); tapMove(G.p,'pad'); } hand.dash=0; }   // 톡톡 누른 채 밀면 그쪽으로 대시
 };
 const dropStick=()=>{ hand.id=null; hand.dash=0; stick.x=stick.y=0; nub.style.transform=pad.style.translate=''; pad.classList.remove('on'); };
 $('c').onpointerdown=e=>{
