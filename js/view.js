@@ -280,12 +280,26 @@ const demo={me:true,look:0,r:1,f:-1,x:0,y:0,vx:0,vy:0,run:0,swing:null,toss:fals
 let W=0,H=0,maxDPR=1.5, bleed=0, seenW=0, seenH=0;
 // 아이폰을 눕히면 브라우저가 노치 옆을 페이지 밖으로 남겨 둘 때가 있다. 그때는 그림을 양옆으로 더 넓게 그려 빈 띠를 덮는다
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent), insetL=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl'))||0;
+// 띠를 채우는 방법: 문서를 넓혀 옆으로 밀면 띠 자리에도 문서가 보인다. 밀면 폭이 달라져 보이는 폰이 있어서
+// 눕힐 때 한 번만 하고 폭을 다시 재지 않는다. 버튼 자리가 어긋났으면 바로 그만두고 다시 하지 않는다
+const ROOT=document.documentElement, probe=document.createElement('div'), strip={on:false, off:false, fix:0, turn:0, said:''}; probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none'; document.body.append(probe);
+function stripEnd(){ if(!strip.on) return; strip.on=false; strip.turn++; ROOT.classList.remove('strip'); ROOT.style.width=''; scrollTo(0,0); }
+function stripStart(){
+  strip.on=true; strip.fix=0; const turn=++strip.turn; ROOT.classList.add('strip'); ROOT.style.width=`calc(100% + ${bleed}px)`; scrollTo(bleed,0);
+  for(const t of [350,1200]) setTimeout(()=>{ if(!strip.on||turn!==strip.turn) return; const w=probe.getBoundingClientRect().width, x=renderer.domElement.getBoundingClientRect().left; strip.said=`${Math.round(w)}/${seenW}, ${Math.round(x)}`; if(Math.abs(w-seenW)>2||Math.abs(x+bleed)>2){ strip.off=true; stripEnd(); resize(); } },t);
+}
+addEventListener('scroll',()=>{ if(strip.on&&scrollX!==bleed&&strip.fix<3&&document.activeElement?.tagName!=='INPUT'){ strip.fix++; setTimeout(()=>{ if(strip.on) scrollTo(bleed,0); },200); } });
+const viewInfo=()=>`${innerWidth}x${innerHeight}, ${screen.width}x${screen.height}, ${bleed}, ${strip.on?'on':strip.off?'off':'-'}, ${strip.said}`;
 function resize(){
-  seenW=innerWidth; seenH=innerHeight; const root=document.documentElement, R=root.style; R.removeProperty('--sl'); R.removeProperty('--sr');
-  // 크롬은 노치 자리를 페이지에서 빼놓고도 여백 값을 또 알려 준다. 줄어든 폭이 그 값보다 훨씬 크면 이미 뺀 것이다
-  const strip=IPHONE&&seenW>seenH&&Math.max(screen.width,screen.height)-seenW>insetL()+30; bleed=strip?72:0;
-  if(strip){ R.setProperty('--sl','0px'); R.setProperty('--sr','0px'); }
-  const c=renderer.domElement.style; c.left=-bleed+'px'; c.width=`calc(100% + ${bleed*2}px)`;
+  const wide=innerWidth>innerHeight;
+  if(strip.on&&wide) seenH=innerHeight;
+  else{
+    stripEnd(); seenW=innerWidth; seenH=innerHeight; const R=ROOT.style; R.removeProperty('--sl'); R.removeProperty('--sr');
+    // 크롬은 노치 자리를 페이지에서 빼놓고도 여백 값을 또 알려 준다. 줄어든 폭이 그 값보다 훨씬 크면 이미 뺀 것이다
+    const gap=IPHONE&&wide&&Math.max(screen.width,screen.height)-seenW>insetL()+30; bleed=gap?72:0;
+    if(gap){ R.setProperty('--sl','0px'); R.setProperty('--sr','0px'); if(!strip.off) stripStart(); }
+    const c=renderer.domElement.style; c.left=-bleed+'px'; c.width=bleed?seenW+bleed*2+'px':'100%';
+  }
   W=seenW+bleed*2; H=seenH; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
   const tall=innerWidth<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
