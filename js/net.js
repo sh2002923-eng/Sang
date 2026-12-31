@@ -1,7 +1,7 @@
 // 온라인 공통 부분과, 노트북 두 대가 한 팀씩 맡는 대전(온라인 1 대 1). 방장이 가운데서 잇는 방식은 hub.js에 있다.
 // 자기 팀의 이동과 타격은 자기 노트북이 정하고, 상대에게 온 공의 결과(아웃, 못 받음)는 받는 쪽이 정한다.
 // 두 노트북 모두 자기 팀이 앞쪽(p)이라서, 상대가 보낸 좌표는 반 바퀴 돌려 쓴다.
-const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:0, host:false, foe:null, mate:null, out:[], eid:0, seen:0, ack:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0, guest:false};   // guest: 방 번호로 들어온 쪽. 모드, 코트, 난이도는 방을 따른다
+const LINK={room:null, state:'off', id:'', peer:'', key:'', nonce:Math.floor(Math.random()*1e9), host:false, foe:null, mate:null, out:[], eid:0, seen:0, ack:0, sent:0, rtt:.12, echo:[0,0], got:0, stop:false, late:0, hold:0, err:null, sw:new Map(), sid:0, apply:false, hit:null, lost:0, guest:false};   // guest: 방 번호로 들어온 쪽. 모드, 코트, 난이도는 방을 따른다
 const online = () => PICK.mode>=4||apart();
 const netOn = () => LINK.state==='play';
 const rival = () => G.versus||(netOn()&&PICK.mode!==2);               // 사람끼리 겨루는 경기인지
@@ -18,6 +18,7 @@ const oneOf = (v,list) => list.includes(v)?v:list[0];
 // ───────── 상대 찾기 ─────────
 function lobbyText(title,text){ $('lobT').textContent=title; $('lobS').textContent=text; }
 async function enterLobby(){
+  flushNick();
   const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(pair()&&i===PICK.char2));
   LINK.mate=pair()?[PICK.char2,PICK.racket2]:[rest[Math.floor(Math.random()*rest.length)],Math.floor(Math.random()*RACKETS.length)];
   LINK.bots=CHARS.map((_,i)=>[i,Math.floor(Math.random()*RACKETS.length)]).sort(()=>Math.random()-.5);
@@ -38,9 +39,9 @@ const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼거나 이미 경기 중�
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
 function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
-const team2 = () => [[PICK.char,PICK.racket],LINK.mate];
+const team2 = () => [[PICK.char,PICK.racket,NICK[0]],[...(LINK.mate||[0,0]).slice(0,2),pair()?NICK[1]:'']];
 function matchUp(all){
-  const me=all.find(p=>p.sameTab); if(!me) return; LINK.id=me.peer;
+  const me=all.find(p=>p.sameTab); if(!me) return; LINK.id=me.peer; if(useCode()) for(const p of all) if(!p.sameTab) hearLog(p.peer,p.presence.g);
   // 상대가 한발 먼저 시작했으면 바로 따라 들어간다
   if(LINK.key&&LINK.cand&&all.some(p=>p.peer===LINK.peer&&p.presence.g?.st==='play'&&p.presence.g.k===LINK.key)) return startNet(LINK.cand);
   const others=all.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence.g?.st==='wait'&&Date.now()-p.updatedAt<6000);
@@ -51,7 +52,7 @@ function matchUp(all){
     const code=LINK.room.code; if(code){
       if(LINK.guest) lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.');
       else if(all.some(p=>!p.sameTab&&p.presence.g?.st==='pick')) lobbyText('친구가 들어왔어요','캐릭터와 라켓을 고르고 있어요. 다 고르면 바로 시작해요.');
-      else lobbyText(`방 번호 ${code}`,'다른 노트북에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.');
+      else lobbyText(`방 번호 ${code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.');
       return;
     }
     const eul=modeName, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
@@ -64,8 +65,8 @@ function matchUp(all){
   if(g.w===me.peer&&LINK.key&&g.k===LINK.key) startNet(g);
 }
 function startNet(g){
-  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1))];
-  LINK.foe=[ok(list[0]),ok(list[1])]; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
+  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2])];
+  LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||=CHARS[LINK.foe[0][0]].name; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
   Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
@@ -77,7 +78,7 @@ function setScore(s){ if(!Array.isArray(s)) return; const n=(i,m)=>Math.round(nu
 function packet(now){
   if(hub()) return hubPacket(now);
   const g={st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
-  if(!netOn()) return {...g,lo:team2(),ct:PICK.court};
+  if(!netOn()) return {...g,lo:team2(),ct:PICK.court,...useCode()&&{rk:shareLog()}};
   g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
   return g;
@@ -120,7 +121,7 @@ const HEAR={
   toss(d){ const was=score()+''; setScore(d.c); if(!['serve','toss'].includes(G.phase)||score()+''!==was) setupServe(); const a=server(); if(a.team==='o') toss(a); },
   hit(d){
     if(!Array.isArray(d.b)) return; if(d.v){ setScore(d.c); if(!['serve','toss'].includes(G.phase)) setupServe(); }
-    const a=other2(d.i), b=G.ball, was=[b.x,b.y,b.z,b.live&&G.phase==='rally'], v=d.b;
+    const a=G.by=other2(d.i), b=G.ball, was=[b.x,b.y,b.z,b.live&&G.phase==='rally'], v=d.b;
     Object.assign(b,{x:-num(v[0],-9,9),y:-num(v[1],-.5,18,12),z:num(v[2],0,5,1),vx:-num(v[3],-60,60),vy:-num(v[4],-90,0,-12),vz:num(v[5],-40,40),ax:-num(v[6],-90,90),g:num(v[7],3,60,11),hop:-num(v[8],-12,12),spin:oneOf(d.s,Object.keys(SPIN)),live:true,trail:[]});
     LINK.err=was[3]?[was[0]-b.x,was[1]-b.y,was[2]-b.z,1]:null;
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};

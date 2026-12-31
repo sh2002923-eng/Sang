@@ -74,8 +74,10 @@ function tapMove(a,code,now=performance.now()){
   if(twice&&a.stam>=DASH.min&&!a.dash&&!G.paused&&!G.cine&&G.phase==='rally'){ a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); }
 }
 // 화면에 쓰는 이름
+// 받침이 있으면 '이', 없으면 '가'
+const ga = n => { const c=n.charCodeAt(n.length-1)-0xac00; return n+(c>=0&&c<11172?c%28?'이':'가':/[013678LMNRlmnr]$/.test(n)?'이':'가'); };
 const TOUCH = matchMedia('(pointer:coarse)').matches;            // 휴대폰, 태블릿. 키보드를 나눠 쓰는 모드는 뺀다
-const nameOf = a => G.two&&a.me?(a===G.p?'1P':'2P'):a===G.p?'나':a===G.q?'파트너':'상대';
+const nameOf = a => G.two&&a.me?(a===G.p?'1P':'2P'):a===G.p?'나':a.nick?a.nick:a===G.q?'파트너':'상대';
 const keys = new Set(), stick = {x:0,y:0};
 const L = () => LEVELS[G.level];
 const other = w => w==='p'?'o':'p';
@@ -106,9 +108,10 @@ function newMatch(){
   const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(G.two&&i===PICK.char2)).sort(()=>Math.random()-.5);
   for(const a of [G.o,G.q,G.u]){ a.look=rest.pop(); a.racket=Math.floor(Math.random()*RACKETS.length); }
   if(G.two) Object.assign(G.versus?G.o:G.q,{look:PICK.char2,racket:PICK.racket2});
+  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',won:0,lost:0}); G.by=null; G.p.nick=NICK[0]; if(G.two) (G.versus?G.o:G.q).nick=NICK[1];
   if(hubOn()) castHub();
   else if(netOn()){
-    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket]=LINK.foe[i]; }); [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
+    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
     for(const a of team('o')) a.alt=team('p').some(m=>m.look===a.look)?1:0;        // 상대와 같은 캐릭터를 골랐으면 옷 색을 바꾼다
   }
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
@@ -129,11 +132,11 @@ function setupServe(){
   G.recv=foes[G.duo&&side()<0?1:0];                            // 복식: 듀스 코트는 첫째, 애드 코트는 둘째가 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
-    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false});
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6});
   }
-  const what=G.second?'세컨드 서브':'서브', got=G.duo?`${nameOf(G.recv)}가 받아요`:'';
+  const what=G.second?'세컨드 서브':'서브', got=G.duo?`${G.recv===G.p&&!G.two?'내가':ga(nameOf(G.recv))} 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
-  else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got.replace('나가','내가'):'',1.2);
+  else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got:'',1.2);
   drawBoard();
 }
 function toss(a){
@@ -173,7 +176,10 @@ function hitServe(a){
     tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q,a); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(a,12); sound(q?'hit':'good');
   }else{
     const fault=!G.second&&Math.random()<.1;
-    launch(who, -s*rnd(.6,3.6), a.f*(fault?rnd(6.6,7.6):rnd(4.4,6)), k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
+    // 서브 코스: 바깥쪽, 가운데 선, 몸쪽. 세컨드 서브는 느리고 안전하게. 강한 첫 서브 뒤에는 가끔 네트로 나간다
+    const R=Math.random(), pro=R<k.smart, spot=Math.random(), x=!pro?-s*rnd(.6,3.6):G.second?-s*rnd(1.2,3):spot<.42?-s*rnd(3.1,3.75):spot<.8?-s*rnd(.3,.75):clamp(G.recv.x*.55,-3.4,3.4);
+    a.stand=12.6; a.net=pro&&!G.second&&!fault&&Math.random()<(G.duo?.4:k.smart>.8?.2:0);
+    launch(who, x, a.f*(fault?rnd(6.6,7.6):pro&&spot<.42?rnd(4.4,5.4):rnd(4.9,6.1)), k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
@@ -271,7 +277,8 @@ function moveAI(a,dt){
   if(mine){
     if(G.time>=pl.go&&!pl.out){ tx=pl.x-pl.side*SIDE; ty=pl.y+sg*.4; if(Math.abs(pl.y)<9||a===G.q) sp*=k.dash; }
   }else if(rally){
-    if(!G.duo){ tx=0; ty=sg*12.6; }
+    // 단식: 친 공의 반대쪽으로 조금 치우친 곳이 양쪽을 다 막기 좋은 자리. 네트에서는 공이 간 쪽을 막는다
+    if(!G.duo){ tx=(G.land&&G.last===a.team?G.land.x:0)*(a.net?.4:-.14); ty=sg*(a.net?3.9:a.stand||12.6); }
     else{                                                      // 짝과 반대쪽 절반을 지킨다
       const m=team(a.team).find(q=>q!==a); if(m.x*a.home>1.2) a.home=-a.home;
       tx=a.home*2.6+clamp(G.ball.x*.15,-.6,.6); ty=sg*(a.net&&Math.abs(m.y)>NET_ZONE?4.2:12.3);
@@ -285,19 +292,43 @@ function moveAI(a,dt){
   if(left<CONTACT&&!a.swing&&Math.hypot(gap,pl.y-a.y)<2.6) a.swing={kind:gap*a.r>=0?'fore':'back',style:pl.vol?(pl.z>1.85?'smash':'volley'):pl.slice?'slice':'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
   if(left<=0&&a.swing&&!a.swing.hit){ a.swing.hit=true; if(Math.hypot(G.ball.x-a.x,G.ball.y-a.y)<=2) hitAI(a,k); }
 }
+// 프로 선수처럼 상황을 보고 칠 곳을 고른다: 몰리면 높고 깊은 대각선으로 시간을 벌고, 비슷하면 깊은 대각선으로 버티다가,
+// 짧은 공이 오면 빈 곳으로 몰아치고 네트로 나간다. x는 코트 좌표, y는 네트에서의 깊이, T는 비행시간 배율
+function tactic(a,k,st,stretch){
+  const b=G.ball, foes=team(other(a.team)), up=foes.filter(f=>Math.abs(f.y)<6.5), edge=k.wide+(G.duo?1.1:0), cross=-Math.sign(b.x||a.x||1), R=Math.random();
+  const room=x=>Math.min(...foes.map(f=>Math.abs(x-f.x-f.vx*.3)+(Math.abs(f.y)<NET_ZONE?0:.6))), open=room(edge*.9)>room(-edge*.9)?1:-1, back=foes.reduce((m,f)=>Math.abs(f.y)>Math.abs(m.y)?f:m), deep=()=>rnd(9.5,10.9);
+  if(st==='smash'||st==='volley'){                               // 네트 앞: 빈 곳으로 끝낸다. 복식은 둘 사이도 노린다
+    if(G.duo&&up.length<2&&R<.35) return {x:(foes[0].x+foes[1].x)/2,y:rnd(7.5,9.5),T:1};
+    if(st==='volley'&&foes.every(f=>Math.abs(f.y)>12)&&R<k.drop*2) return {x:open*edge*rnd(.5,.8),y:3.2,T:1.35,st:'drop'};
+    return {x:open*edge*rnd(.6,.92),y:rnd(7,9.6),T:1};
+  }
+  if(stretch>.6) return up.length?{x:cross*edge*rnd(.2,.6),y:10.7,lob:true}:{x:cross*edge*rnd(.35,.8),y:deep(),T:1.25,st:R<.45?'slice':st,stand:13.4};
+  if(G.duo){
+    if(up.length===2) return R<.3?{x:-Math.sign(up[0].x+up[1].x||1)*rnd(1,3),y:10.7,lob:true}:R<.75?{x:(up[0].x+up[1].x)/2+rnd(-.4,.4),y:rnd(5,7),T:.9}:{x:open*edge*.95,y:rnd(6.5,8.5),T:.88};
+    if(up.length===1){ const n=up[0]; if(R<.14) return {x:n.x+rnd(-.6,.6),y:10.7,lob:true}; if(R<.3) return {x:Math.sign(n.x||1)*edge*.97,y:rnd(8,10),T:.88};
+      return {x:-Math.sign(n.x||1)*edge*rnd(.55,.95),y:deep(),T:1.02,go:R>.72}; }                     // 네트 앞 사람을 피해 뒷사람에게
+    if(R<.35) return {x:(foes[0].x+foes[1].x)/2,y:deep(),T:.98,go:R<.15};
+  }else if(up.length) return R<.36?{x:-Math.sign(up[0].x||1)*edge*rnd(.2,.6),y:10.7,lob:true}:{x:open*edge*.95,y:rnd(6.5,9),T:.88};   // 네트로 나온 상대: 로브나 옆으로 빼기
+  const easy=stretch<.3&&(Math.abs(a.y)<10.4||(a.team==='o'&&G.weak)||Math.abs(back.x)>3);
+  if(easy){                                                      // 기회: 빈 곳, 뛰어가는 반대쪽, 드롭샷
+    if(foes.every(f=>Math.abs(f.y)>11)&&R<k.drop*2.2) return {x:open*edge*rnd(.5,.85),y:rnd(2.6,3.8),st:'drop'};
+    if(Math.abs(back.vx)>2&&R<.45) return {x:clamp(back.x-Math.sign(back.vx)*1.6,-edge,edge),y:deep(),T:.93,go:R<.2,stand:11.7};
+    return {x:open*edge*rnd(.8,.98),y:rnd(8.2,10.4),T:.9,go:R<(Math.abs(a.y)<12.2?.6:k.smart*.3),stand:11.7};
+  }
+  if(R<.6) return {x:cross*edge*rnd(.55,.95),y:deep(),T:1.04};   // 깊은 대각선
+  if(R<.76) return {x:-cross*edge*rnd(.75,.95),y:rnd(9,10.6),T:.97};   // 줄을 따라 방향 바꾸기
+  if(R<.88) return {x:cross*edge,y:rnd(k.short,k.short+1.4),T:1.08};   // 짧은 각도로 끌어내기
+  return {x:rnd(-1,1),y:10.7,T:1.02,st:R>.95?'slice':st};          // 발밑으로 깊게
+}
 function hitAI(a,k){
   G.by=a; G.isServe=false;
   let st=a.swing.style;
-  const foes=team(other(a.team)), HW=halfW(), stretch=clamp(Math.abs(G.ball.x-a.x)-1,0,1), miss=Math.random()<k.err+stretch*.18+(G.ball.spin==='slice'?.03:0);
-  const wide=k.wide+(G.duo?1.1:0), net=foes.some(f=>Math.abs(f.y)<6.5), lob=st==='top'&&net&&Math.random()<(G.duo?.18:.35);
-  // 여러 후보 중 상대 선수들에게서 가장 먼 곳을 고른다
-  const xs=Array.from({length:Math.random()<k.smart?6:1},()=>rnd(-wide,wide)), room=x=>Math.min(...foes.map(f=>Math.abs(x-f.x-f.vx*.25)+(Math.abs(f.y)<NET_ZONE?0:.6)));
-  let x=xs.reduce((m,v)=>room(v)>room(m)?v:m), y=rnd(k.short,10.8);
-  if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*(HW+rnd(.15,1.1)); else y=rnd(12.05,13.2); } else if(lob) y=10.7;
-  else if((st==='top'||st==='slice')&&foes.every(f=>Math.abs(f.y)>11)&&Math.random()<k.drop){ st='drop'; y=rnd(2.6,3.8); }
-  const weak=a.team==='o'&&G.weak?.87:1, T=lob?1.95:st==='drop'?1.15:st==='smash'?.6:st==='volley'?k.T*.72:k.T*(1+stretch*.22)*(st==='slice'?1.15:1)*weak;
-  G.special=false; G.fx.push({k:st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE;
-  launch(a.team,x,-Math.sign(a.y)*y,T,st==='smash'||st==='volley'?.12:.3,lob?'top':st); sound('hit');
+  const HW=halfW(), stretch=clamp(Math.abs(G.ball.x-a.x)-1,0,1), miss=Math.random()<k.err+stretch*.18+(G.ball.spin==='slice'?.03:0), wide=k.wide+(G.duo?1.1:0);
+  const p=Math.random()<k.smart?tactic(a,k,st,stretch):{x:rnd(-wide,wide),y:rnd(k.short,10.8),T:1}; let {x,y}=p; const lob=p.lob&&st!=='smash'&&st!=='volley'; if(p.st) st=p.st;
+  if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*(HW+rnd(.15,1.1)); else y=rnd(12.05,13.2); }
+  const weak=a.team==='o'&&G.weak?.87:1, vol=a.swing.style==='volley', T=lob?1.95:st==='drop'?1.15:st==='smash'?.6:vol?k.T*.72*p.T:k.T*(1+stretch*.22)*(st==='slice'?1.15:1)*weak*(p.T||1);
+  G.special=false; G.fx.push({k:st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||(!!p.go&&!miss); a.stand=p.stand||12.6;
+  launch(a.team,x,-Math.sign(a.y)*y,T,st==='smash'||vol?.12:.3,lob?'top':st); sound('hit');
 }
 function movePlayer(a,dt){
   const m=aim(a), sg=-a.f, serving=server()===a&&(G.phase==='serve'||G.phase==='toss');
@@ -325,7 +356,7 @@ function verdict(h,end){
 }
 function endPoint(winner,why){
   if(G.phase==='point'||notMine()) return;
-  push('pt',{w:winner,y:why,c:score()});
+  tally(winner); push('pt',{w:winner,y:why,c:score(),...hubOn()&&{t:LINK.crew.map(a=>[a.won,a.lost])}});
   G.wait=null; G.phase='point'; G.t=0; G.isServe=false; G.winner=winner; G.special=false; G.second=false;
   for(const a of crew()) a.mood=a.team===winner?'cheer':'sad'; G.hype=1.8;
   const w=G.pts; w[winner]++;
@@ -432,5 +463,5 @@ function finish(){
   if(G.duo){ const [a,m]=team(win?'p':'o'); m.x=a.x-1.45; m.y=a.y; } G.fx.push({k:'confetti'}); if(win||G.versus) sound('cheer');
   $('endT').textContent=G.versus?(win?'1P 승리!':'2P 승리!'):win?'승리!':'아쉬운 패배';
   $('endS').textContent=`${MODES[PICK.mode].name}${rival()?'':', '+L().name+' 난이도'}, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
-  $('end').hidden=false; $('hud').hidden=true; $('call').classList.remove('show');
+  saveMatch(); showResult(); $('end').hidden=false; $('hud').hidden=true; $('call').classList.remove('show');
 }

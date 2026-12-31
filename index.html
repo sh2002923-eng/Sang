@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <title>스매시 테니스</title>
 <meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts, solo, two players on one keyboard (same team or split-screen versus), or online between computers (1v1, or 2v2 with a waiting room for up to four), and one of four difficulties, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="스매시 테니스">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffd23c">
+<link rel="manifest" href="app/manifest.json">
+<link rel="apple-touch-icon" href="app/icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -25,7 +32,7 @@
   <div class="keys" id="right"><div class="key" id="kS"><kbd>Q, E</kbd><small>슬라이스</small></div><div class="key" id="kB"><kbd>Shift</kbd><small>백핸드</small></div><div class="key" id="kF"><kbd>Space</kbd><small>포핸드</small></div></div>
 </div>
 <div id="split" hidden></div>
-<div id="tools"><button id="keyB">조작키</button><button id="mute">소리 켬</button><button id="pause" hidden>멈춤</button></div>
+<div id="tools"><button id="fullB">전체 화면</button><button id="recB">기록</button><button id="keyB">조작키</button><button id="mute">소리 켬</button><button id="pause" hidden>멈춤</button></div>
 <div id="call" role="status"></div>
 <div id="tag" aria-hidden="true"></div>
 <div id="rev" hidden></div>
@@ -37,7 +44,7 @@
   <header><h1 id="mT">스매시 테니스</h1><ol id="steps"></ol></header>
   <div id="side">
     <p id="roomI" hidden></p><div id="cards"></div>
-    <div id="info"><h2 id="iN"></h2><p id="iT"></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> <span id="k1t"></span></p><p id="k2"><b>2P</b> <span id="k2t"></span></p></div><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div></div>
+    <div id="info"><div id="infoH"><h2 id="iN"></h2><div id="nickBox"><label for="nick1">닉네임</label><input id="nick1" maxlength="8" autocomplete="off" spellcheck="false"><input id="nick2" maxlength="8" autocomplete="off" spellcheck="false" aria-label="2P 닉네임"></div></div><p id="iT"></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> <span id="k1t"></span></p><p id="k2"><b>2P</b> <span id="k2t"></span></p></div><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div></div>
     <div id="nav"><button id="back">뒤로</button><button id="join" hidden>방 번호로 들어가기</button><button id="next" class="go">결정</button></div>
     <p id="help">WASD나 화살표로 고르고 Space로 결정, Esc로 뒤로</p>
   </div>
@@ -62,6 +69,19 @@
   <h2 id="lobT" role="status"></h2><p id="lobS"></p>
   <div id="codeBox" hidden><button class="go" id="codeMake">다시 해보기</button><form id="codeForm"><input id="codeN" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="방 번호" aria-label="방 번호 네 자리"><button id="codeGo">들어가기</button></form></div><div id="room4" hidden><div id="teams"></div><p id="tip4"></p><div id="row4"><button class="go" id="go4">경기 시작!</button><button id="mix">팀 섞기</button><button id="re4">캐릭터 바꾸기</button></div></div><button class="go" id="lobX">취소</button>
 </div></section>
+<section class="panel" id="recP" hidden><div>
+  <h2>기록</h2>
+  <h3>친구 랭킹</h3><div id="recF" class="tb"></div><p class="tip">승리 3점, 그 경기에서 제일 잘한 사람(MVP) 2점이에요. 결정구는 2점, 실수는 -1점으로 MVP를 뽑아요.</p>
+  <h3>컴퓨터와 한 경기</h3><div id="recS" class="tb"></div>
+  <button class="go" id="recOk">닫기</button>
+</div></section>
+<section class="panel" id="appP" hidden><div>
+  <h2>전체 화면으로 하기</h2>
+  <p>아이폰은 인터넷 창에서 전체 화면이 안 돼요. 홈 화면에 추가하면 주소창 없이 앱처럼 열려요.</p>
+  <ol><li>주소창 옆이나 아래의 공유 버튼(네모에 위쪽 화살표)을 눌러요.</li><li>「홈 화면에 추가」를 눌러요. 안 보이면 「더 보기」나 아래로 내려 보세요.</li><li>홈 화면에 생긴 「스매시 테니스」를 눌러요.</li></ol>
+  <p>처음 열면 닉네임을 다시 정해 주세요.</p>
+  <button class="go" id="appOk">알겠어요</button>
+</div></section>
 <section class="panel" id="keysP" hidden><div>
   <h2>조작키 바꾸기</h2>
   <div id="keyTabs"><button data-k="one">혼자 쓸 때</button><button data-k="two">한 컴퓨터에 둘이</button></div>
@@ -70,7 +90,7 @@
 </div></section>
 <p id="note" role="status" hidden></p><p id="ping" hidden></p>
 <section class="panel win" id="end" hidden><div>
-  <h2 id="endT"></h2><p id="endS"></p>
+  <h2 id="endT"></h2><p id="endS"></p><div id="stats" class="tb"></div><p id="endR"></p>
   <button class="go" id="again">한 번 더</button><button class="plain" id="change">캐릭터, 라켓 바꾸기</button>
 </div></section>
 
@@ -81,6 +101,8 @@
 <script src="js/net.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/p2p.js"></script>
+<script src="js/record.js"></script>
+<script src="js/screen.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/ui.js"></script>
 </body>

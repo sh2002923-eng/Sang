@@ -249,7 +249,17 @@ function updateIcons(dt){
   if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.position.set(a.x+rnd(-.75,.75),rnd(1,1.6),a.y+rnd(-.2,.3)); }
   for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
 }
-const badges=['#ff4b3e','#2f8bff'].map((c,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:paint(128,96,g=>{ g.fillStyle=c; g.strokeStyle='#fff'; g.lineWidth=8; g.lineJoin='round'; g.beginPath(); g.roundRect(10,8,108,56,24); g.moveTo(50,64); g.lineTo(64,86); g.lineTo(78,64); g.stroke(); g.fill(); g.fillStyle='#fff'; g.font='46px Jua,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(i+1+'P',64,39); }),transparent:true,depthTest:false})); s.renderOrder=5; dyn.add(s); return s; });
+// 머리 위 이름표. 화면에서 늘 같은 크기로 보인다
+const TAGC={me:'#ff4b3e',mate:'#ff8a3d',foe:'#2f8bff',bot:'#5a648ccc'};
+const labels=Array.from({length:4},()=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,sizeAttenuation:false})); s.renderOrder=5; s.visible=false; s.center.set(.5,0); dyn.add(s); return s; });
+function drawLabels(hide){
+  const C=crew(), px=(W<960?22:28), size=2*Math.tan(cam.fov*Math.PI/360)*px/H;
+  labels.forEach((s,i)=>{ const a=C[i]; s.visible=!!a&&!hide; if(!s.visible) return;
+    const text=(G.two&&a.me?(a===G.p?'1P ':'2P '):'')+tagName(a), color=a.me?(a===G.p?TAGC.me:TAGC.foe):!a.nick?TAGC.bot:a.team==='p'?TAGC.mate:TAGC.foe, sig=text+color;
+    if(s.userData.sig!==sig){ s.userData.sig=sig; const font='44px Jua,"Noto Sans KR",sans-serif', m=document.createElement('canvas').getContext('2d'); m.font=font; const w=Math.ceil(m.measureText(text).width)+44; s.material.map?.dispose();
+      s.material.map=paint(w,76,g=>{ g.fillStyle=color; g.beginPath(); g.roundRect(3,3,w-6,60,30); g.moveTo(w/2-11,62); g.lineTo(w/2,75); g.lineTo(w/2+11,62); g.fill(); g.fillStyle='#fff'; g.font=font; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,35); }); s.material.needsUpdate=true; s.userData.r=w/76; }
+    s.position.set(a.x,CHARS[a.look].style==='rabbit'?2.5*(a.team==='o'?1.3:1):2*(a.team==='o'?1.3:1),a.y); s.scale.set(size*s.userData.r,size,1); });
+}
 const mark=mesh(new THREE.CircleGeometry(.05,28),new THREE.MeshBasicMaterial({color:'#2a1408',transparent:true,opacity:.8,depthWrite:false}),0,.032,0,false); mark.rotation.x=-Math.PI/2; dyn.add(mark);
 const twins=[-1,1].map(s=>{ const m=blob(new THREE.MeshBasicMaterial({color:'#fff6a0',transparent:true,opacity:.75}),0,-9,0,.12); m.castShadow=false; dyn.add(m); return m; });
 function updateFx(dt,t){
@@ -311,8 +321,7 @@ function drawMatch(dt,t,snap){
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
   const split=G.versus&&!rev&&!party&&!over&&G.phase!=='intro'; $('split').hidden=!split;
-  badges.forEach((s,i)=>{ const a=i?(G.versus?G.o:G.q):G.p; s.visible=G.two&&!rev; s.position.set(a.x,2.75+(a.team==='o'?.5:0),a.y); s.scale.set(.8,.6,1); });
-  aspect(cam,split?W/2/H:W/H); eyes[1].on=split;
+  aspect(cam,split?W/2/H:W/H); eyes[1].on=split; drawLabels(!!rev||G.phase==='intro'||party||over);
   if(!split){ renderer.render(sceneNow,cam); return; }
   // 대결: 같은 경기장에서 선수들만 반 바퀴 돌려 2P 시점을 만든다
   chase(G.o,camTo,lookTo); const e=eyes[1], k2=e.was?k:1; e.was=true; e.cam.position.lerp(camTo,k2); e.look.lerp(lookTo,k2); e.cam.lookAt(e.look); aspect(e.cam,W/2/H);

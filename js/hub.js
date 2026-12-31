@@ -25,9 +25,11 @@ function seatUp(all){
     }
     if(best!==null) list.forEach((p,i)=>{ const t=best>>i&1; if(LINK.wants[p.id].t===t) LINK.wants[p.id].t=-1; LINK.teams[p.id]=t; });
   }
-  const side=t=>list.filter(p=>LINK.teams[p.id]===t).flatMap(p=>(p.two?[0,1]:[0]).map(n=>[p.id,n,...okPick(p.lo[n]),p.st])), A=side(0), B=side(1), seats=[A[0],B[0],A[1],B[1]].map(s=>s||null);
+  const side=t=>list.filter(p=>LINK.teams[p.id]===t).flatMap(p=>(p.two?[0,1]:[0]).map(n=>[p.id,n,...okPick(p.lo[n]),p.st,cleanNick(p.lo[n]?.[2])||CHARS[okPick(p.lo[n])[0]].name])), A=side(0), B=side(1), seats=[A[0],B[0],A[1],B[1]].map(s=>s||null);
+  // 닉네임이 겹치면 뒤에 번호를 붙인다
+  const used=new Set(); for(const s of seats) if(s){ let n=s[5]; for(let i=2;used.has(n);i++) n=[...s[5]].slice(0,NICK_MAX-1).join('')+i; used.add(s[5]=n); }
   const spare=LINK.bots.filter(b=>!seats.some(s=>s&&s[2]===b[0]));                // 빈자리는 컴퓨터
-  LINK.seats=seats.map(s=>s||['',0,...spare.shift(),'wait']);
+  LINK.seats=seats.map(s=>s||['',0,...spare.shift(),'wait','']);
   LINK.ready=list.every(p=>p.id===me.peer||p.st==='wait'); LINK.people=list.length;
 }
 function askTeam(t){ if(LINK.state!=='wait'||PICK.mode!==5||!hub()) return; LINK.want=[t,LINK.want[1]+1]; LINK.sent=0; sound('move'); netTick(); }
@@ -42,7 +44,7 @@ function drawRoom(seats,asks,ct){
   if($('room4').hidden&&document.activeElement===$('lobX')) $('lobX').blur();   // Space를 눌러 방에서 나가지 않게
   $('room4').hidden=false;
   $('teams').innerHTML=[0,1].map(t=>`<div class="team t${t}"><h3>${TEAMS[t]}</h3>${[seats[t],seats[t+2]].map(s=>{ const me=s[0]===LINK.id, two=seats.filter(q=>q[0]&&q[0]===s[0]).length>1;
-    return `<div class="seat${s[0]?'':' bot'}${me?' me':''}"><img alt="" src="${pics.chars[s[2]]||''}"><span>${s[0]?CHARS[s[2]].name:'빈자리'}<small>${!s[0]?'컴퓨터가 채워요':[me?'나':'',s[0]===LINK.hostId?'방장':'',two?`${s[1]+1}P`:'',s[4]==='pick'?'고르는 중':s[4]==='play'?'결과 보는 중':'',asks.includes(s[0])?'팀 바꾸고 싶어요':''].filter(Boolean).join(', ')||'준비 완료'}</small></span></div>`; }).join('')}<button data-t="${t}" ${my===t&&!asks.includes(LINK.id)?'disabled':''}>${my===t?(asks.includes(LINK.id)?'그냥 있을게요':'우리 팀'):asks.includes(LINK.id)?'기다리는 중':'이 팀으로'}</button></div>`).join('');
+    return `<div class="seat${s[0]?'':' bot'}${me?' me':''}"><img alt="" src="${pics.chars[s[2]]||''}"><span>${s[0]?s[5]:'빈자리'}<small>${!s[0]?'컴퓨터가 채워요':[me?'나':'',s[0]===LINK.hostId?'방장':'',two?`${s[1]+1}P`:'',s[4]==='pick'?'고르는 중':s[4]==='play'?'결과 보는 중':'',asks.includes(s[0])?'팀 바꾸고 싶어요':''].filter(Boolean).join(', ')||'준비 완료'}</small></span></div>`; }).join('')}<button data-t="${t}" ${my===t&&!asks.includes(LINK.id)?'disabled':''}>${my===t?(asks.includes(LINK.id)?'그냥 있을게요':'우리 팀'):asks.includes(LINK.id)?'기다리는 중':'이 팀으로'}</button></div>`).join('');
   $('go4').hidden=$('mix').hidden=!host; $('go4').disabled=!ready;
   $('tip4').textContent=PICK.here===2&&mine.length===1?'자리가 모자라서 1P만 들어가요.':host?(LINK.people<2?'친구가 들어오면 여기에 나타나요. 지금 시작하면 컴퓨터와 해요.':ready?'모두 준비됐어요.':'아직 준비하지 않은 친구가 있어요.'):'방장이 시작하면 바로 경기가 열려요.';
 }
@@ -59,7 +61,7 @@ function beginHub(){
 function castHub(){
   const s=LINK.seats, i=Math.max(0,s.findIndex(q=>q[0]===LINK.id)), t=i%2; LINK.S=t?-1:1;
   LINK.crew=[]; LINK.crew[i]=G.p; LINK.crew[(i+2)%4]=G.q; LINK.crew[1-t]=G.o; LINK.crew[3-t]=G.u;
-  LINK.crew.forEach((a,k)=>{ const [id,n,c,r]=s[k], me=id===LINK.id; Object.assign(a,{id,seat:k,me,remote:!me&&(!LINK.host||!!id),look:c,racket:r,alt:s.slice(0,k).filter(q=>q[2]===c).length,lag:0,got:netNow()}); });
+  LINK.crew.forEach((a,k)=>{ const [id,n,c,r,,nick]=s[k], me=id===LINK.id; Object.assign(a,{id,seat:k,me,remote:!me&&(!LINK.host||!!id),look:c,racket:r,nick:id?nick:'',alt:s.slice(0,k).filter(q=>q[2]===c).length,lag:0,got:netNow()}); });
   G.two=G.q.me;
 }
 
@@ -68,7 +70,7 @@ function hubPacket(now){
   const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
   if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
   else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want});
-  if(!netOn()) return g;
+  if(!netOn()){ g.rk=shareLog(); return g; }
   // 모두 받았다고 한 사건은 다시 보내지 않는다
   const L=LINK.host?[...new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))].map(linkOf):[linkOf(LINK.hostId)], ack=L.length?Math.min(...L.map(l=>l.ack)):1e9; LINK.out=LINK.out.filter(e=>e[0]>ack);
   g.a=LINK.host?Object.fromEntries(Object.entries(LINK.links).map(([id,l])=>[id,l.seen])):linkOf(LINK.hostId).seen; g.E=LINK.out; if(LINK.host) g.lg=LINK.crew.map(a=>r2(lagOf(a)));
@@ -76,7 +78,7 @@ function hubPacket(now){
   return g;
 }
 function hubTick(all,now){
-  const me=all.find(p=>p.sameTab), others=all.filter(p=>!p.sameTab); if(!me?.peer) return; LINK.id=me.peer; LINK.host=LINK.room.host;
+  const me=all.find(p=>p.sameTab), others=all.filter(p=>!p.sameTab); if(!me?.peer) return; LINK.id=me.peer; LINK.host=LINK.room.host; if(!netOn()) for(const p of others) hearLog(p.peer,p.presence.g);
   LINK.hostId=LINK.host?LINK.id:others[0]?.peer||LINK.hostId;
   for(const p of others){
     const g=p.presence.g, l=linkOf(p.peer); if(!g||g===l.last) continue; l.last=g; l.got=now; l.echo=[num(g.c,0,1e15),now];
@@ -94,7 +96,7 @@ function hubTick(all,now){
   }
   const g=others[0]?.presence.g; if(!g) return;
   if(LINK.state==='wait'){
-    const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map(s=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play'])]):null;
+    const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map(s=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play']),cleanNick(s?.[5])]):null;
     LINK.court=Math.round(num(g.ct,0,COURTS.length-1));
     if(g.st==='play'&&seats&&typeof g.k==='string'&&g.k!==LINK.key&&seats.some(s=>s[0]===LINK.id)){ LINK.seats=seats; LINK.key=g.k; if(PICK.mode===2){ LINK.lv??=G.level; G.level=Math.round(num(g.lv,0,LEVELS.length-1,1)); } beginHub(); return; }
     if(PICK.mode===5&&seats&&seats.some(s=>s[0]===LINK.id)) drawRoom(seats,Array.isArray(g.as)?g.as:[],LINK.court); else{ $('room4').hidden=true; lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.'); }
@@ -115,10 +117,10 @@ function hubHear(id,l,g){
 }
 // 경기 중에 나간 친구의 자리는 컴퓨터가 이어서 한다
 function dropOut(id){
-  LINK.crew.forEach((a,i)=>{ if(a.id!==id) return; Object.assign(a,{id:'',remote:false,to:null,dash:false,home:Math.sign(a.x)||1}); emit('bye',{i}); bye(a); });
+  LINK.crew.forEach((a,i)=>{ if(a.id!==id) return; Object.assign(a,{id:'',remote:false,to:null,dash:false,home:Math.sign(a.x)||1}); emit('bye',{i}); bye(a); a.nick=''; });
   if(G.phase==='rally'){ G.wait=null; makePlan(other(G.last)); }
 }
-function bye(a){ $('note').textContent=`${a===G.q?'파트너':'상대'} ${CHARS[a.look].name}가 나가서 컴퓨터가 대신해요`; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
+function bye(a){ $('note').textContent=`${a===G.q?'파트너':'상대'} ${ga(tagName(a))} 나가서 컴퓨터가 대신해요`; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 
 // ───────── 사건: 서브 띄우기, 타격, 득점, 폴트, 판독 ─────────
 function emit(kind,data){ LINK.out.push([++LINK.eid,kind,data]); if(LINK.out.length>8) LINK.out.shift(); LINK.sent=0; }
@@ -153,7 +155,7 @@ const HUB={
       LINK.plan=d.pl>=0?LINK.crew[Math.round(num(d.pl,0,3))]:null; if(a.me) return;
       if(d.v){ setHubScore(d.c); if(!['serve','toss'].includes(G.phase)) setupServe(); }
     }
-    const was=b.live&&G.phase==='rally'&&[b.x,b.y,b.z], lag=l.rtt/2+(LINK.host?0:num(d.h,0,.6));
+    G.by=a; const was=b.live&&G.phase==='rally'&&[b.x,b.y,b.z], lag=l.rtt/2+(LINK.host?0:num(d.h,0,.6));
     Object.assign(b,{x:S*num(v[0],-9,9),y:S*num(v[1],-18,18),z:num(v[2],0,5,1),vx:S*num(v[3],-60,60),vy:S*num(v[4],-90,90),vz:num(v[5],-40,40),ax:S*num(v[6],-90,90),g:num(v[7],3,60,11),hop:S*num(v[8],-12,12),spin:oneOf(d.s,Object.keys(SPIN)),live:true,trail:[]});
     LINK.err=was?[was[0]-b.x,was[1]-b.y,was[2]-b.z,1]:null;
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
@@ -166,13 +168,14 @@ const HUB={
   pt(d){
     if(LINK.host) return; setHubScore(d.c); G.review=G.close=null; if(G.phase==='point') G.phase='rally';
     const w=teamOf(d.w===1?1:0); endPoint(w,WHY[w][d.y]||G.missWhy||'공을 놓쳤어요');
+    if(Array.isArray(d.t)) LINK.crew.forEach((a,i)=>{ a.won=Math.round(num(d.t[i]?.[0],0,200)); a.lost=Math.round(num(d.t[i]?.[1],0,200)); });   // 성적은 방장 것이 기준
   },
   fa(d){ if(LINK.host) return; G.review=G.close=null; G.second=false; fault(oneOf(d.y,['서비스 박스 밖','네트'])); },
   rev(d){
     if(LINK.host) return; const S=LINK.S, path=(Array.isArray(d.p)?d.p:[]).slice(0,80).map(q=>[S*num(q?.[0],-20,20),S*num(q?.[1],-20,20),num(q?.[2],0,9)]); if(path.length<4) return;
     G.phase='rally'; review({x:S*num(d.x,-20,20),y:S*num(d.y,-20,20),m:num(d.m,-1,1),side:!!d.s,out:!!d.o,path,base:Math.min(path.length-2,Math.round(num(d.b,0,80)))},()=>{ G.ball.live=false; });
   },
-  bye(d){ if(!LINK.host) bye(LINK.crew[Math.round(num(d.i,0,3))]); }};
+  bye(d){ if(LINK.host) return; const a=LINK.crew[Math.round(num(d.i,0,3))]; bye(a); a.nick=''; }};
 function hubBall(dt){
   const b=G.ball, near=b.y*(G.last==='p'?1:-1)>0;                 // 아직 친 쪽 코트에 있는지
   const T=team(other(G.last)), mine=T.filter(a=>a.me), mate=T.find(a=>a.remote);
