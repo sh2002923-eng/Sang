@@ -47,18 +47,18 @@ const SPIN = {
   volley:{g:11,  up:.62, go:.74, name:'발리'},
   smash: {g:11,  up:.86, go:.86, name:'스매시'}};
 const NET_ZONE = 8;       // 이 안쪽에서 바운드 전에 치면 발리
-const LEVELS = [          // 공 비행시간, 속도, 앞으로 달려들 때 배율, 반응, 실수율, 코너 공략, 서브 비행시간, 빈 곳을 노릴 확률, 짧은 각도, 드롭샷 확률, 내 타이밍 폭
-  {name:'쉬움',   T:1.5,  speed:2.8, dash:1.35, react:.32, err:.10,  wide:2.1,  serve:1.1, smart:.45, short:7.2, drop:0, win:1.15},
-  {name:'보통',   T:1.15, speed:3.8, dash:1.6,  react:.24, err:.065, wide:3.0,  serve:.88, smart:.7, short:6.2, drop:.05, win:.95},
-  {name:'어려움', T:1.02, speed:4.4, dash:1.75, react:.17, err:.04,  wide:3.4,  serve:.74, smart:.85, short:5.2, drop:.08, win:.88},
-  {name:'최강',   T:.9,   speed:5.1, dash:1.9,  react:.12, err:.02,  wide:3.65, serve:.66, smart:.95, short:4.6, drop:.11, win:.78}];
-const MATE = {T:1.15, speed:4.2, dash:1.3, react:.2, err:.05, wide:2.9, serve:.9, smart:.7, short:6.2, drop:.03};   // 복식 파트너
+const LEVELS = [          // 공 비행시간, 속도, 앞으로 달려들 때 배율, 반응, 실수율, 코너 공략, 서브 비행시간, 빈 곳을 노릴 확률, 짧은 각도, 드롭샷 확률, 칠 곳을 정하고 자세를 잡는 시점(치기 몇 초 전), 내 타이밍 폭
+  {name:'쉬움',   T:1.5,  speed:2.8, dash:1.35, react:.32, err:.10,  wide:2.1,  serve:1.1, smart:.45, short:7.2, drop:0, read:0.7, win:1.15},
+  {name:'보통',   T:1.15, speed:3.8, dash:1.6,  react:.24, err:.065, wide:3.0,  serve:.88, smart:.7, short:6.2, drop:.05, read:0.55, win:.95},
+  {name:'어려움', T:1.02, speed:4.4, dash:1.75, react:.17, err:.04,  wide:3.4,  serve:.74, smart:.85, short:5.2, drop:.08, read:0.46, win:.88},
+  {name:'최강',   T:.9,   speed:5.1, dash:1.9,  react:.12, err:.02,  wide:3.65, serve:.66, smart:.95, short:4.6, drop:.11, read:0.38, win:.78}];
+const MATE = {T:1.15, speed:4.2, dash:1.3, react:.2, err:.05, wide:2.9, serve:.9, smart:.7, short:6.2, drop:.03, read:.5};   // 복식 파트너
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t;
 const rnd = (a,b) => a+Math.random()*(b-a);
 
 // ───────── 상태 ─────────
-const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0, gauge:0, stam:1, dash:false, tap:''});
+const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0, dir:0, yaw:0, ready:null, prep:0, gauge:0, stam:1, dash:false, tap:''});
 const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   duo:false, sv:0, recv:null, weak:false,
   p:person('p',true), o:person('o'), q:person('p'), u:person('o'),   // 나, 상대, 파트너, 상대 2
@@ -133,14 +133,17 @@ function setupServe(){
   G.recv=foes[G.duo&&side()<0?1:0];                            // 복식: 듀스 코트는 첫째, 애드 코트는 둘째가 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
-    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6});
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${G.recv===G.p&&!G.two?'내가':ga(nameOf(G.recv))} 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
   else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got:'',1.2);
   drawBoard();
 }
+// 몸을 트는 각도. 공이 실제로 갈 방향을 멀리서도 보이게 키운 값이고, 친 사람의 오른쪽이 +
+const heading = (a,tx,ty,x,y) => clamp(Math.atan2((tx-x)*a.r,Math.max(3,(ty-y)*a.f))*3.2,-.95,.95);
 function toss(a){
+  if(!a.me&&!a.remote){ a.shot=serveShot(a); a.dir=heading(a,a.shot.x,a.shot.y,a.x,a.y); }
   if(a.team==='p'||hubOn()) push('toss',{c:score()});
   G.phase='toss'; G.t=0; a.toss=true;
   Object.assign(G.ball,{x:a.x+a.r*.25,y:a.y+a.f*.35,z:1.35,vx:0,vy:0,vz:TOSS_V,ax:0,g:GRAV,spin:'top',live:true,trail:[]});
@@ -156,7 +159,7 @@ function launch(who,tx,ty,T,margin=.3,spin='top',ax=0){
     if(frac<=0||b.z+b.vz*tn-gr*tn*tn/2>NET+margin) break;
   }
   b.vx=(tx-b.x)/T-ax*T/2; b.vy=(ty-b.y)/T; b.trail=[];
-  LINK.hit=G.by; G.dead=false; G.wait=null; G.last=who; G.bounces=0; G.netHit=false; G.land={x:tx,y:ty}; G.rally++; G.phase='rally';
+  G.by.dir=heading(G.by,tx,ty,b.x,b.y); LINK.hit=G.by; G.dead=false; G.wait=null; G.last=who; G.bounces=0; G.netHit=false; G.land={x:tx,y:ty}; G.rally++; G.phase='rally';
   G.best=Math.max(G.best,G.rally);
   makePlan(other(who));
 }
@@ -168,6 +171,12 @@ function aim(a=G.p){
   if(G.two) ar.x=ar.y=0;                                       // 혼자 할 때는 화살표로도 움직인다
   return {x:clamp(k('KeyD')-k('KeyA')+ar.x+stick.x,-1,1), y:clamp(k('KeyS')-k('KeyW')+ar.y+stick.y,-1,1)};
 }
+// 컴퓨터는 공을 띄울 때 서브 코스를 정한다. 몸이 그쪽을 보므로 미리 읽을 수 있다
+// 바깥쪽, 가운데 선, 몸쪽. 세컨드 서브는 느리고 안전하게. 강한 첫 서브 뒤에는 가끔 네트로 나간다
+function serveShot(a){
+  const k=brain(a), s=serveSign(), fault=!G.second&&Math.random()<.1, pro=Math.random()<k.smart, spot=Math.random(), x=!pro?-s*rnd(.6,3.6):G.second?-s*rnd(1.2,3):spot<.42?-s*rnd(3.1,3.75):spot<.8?-s*rnd(.3,.75):clamp(G.recv.x*.55,-3.4,3.4);
+  return {x,y:a.f*(fault?rnd(6.6,7.6):pro&&spot<.42?rnd(4.4,5.4):rnd(4.9,6.1)),net:pro&&!G.second&&!fault&&Math.random()<(G.duo?.4:k.smart>.8?.2:0)};
+}
 function hitServe(a){
   G.by=a; const who=a.team, k=brain(a), s=serveSign(); a.toss=false; a.swing={kind:'serve',t:CONTACT,z:2.8,hit:true}; G.isServe=true;
   if(a.me){
@@ -176,11 +185,8 @@ function hitServe(a){
     launch(who, -s*2.05+m.x*a.r*1.55+(q===2?rnd(-.5,.5):0), a.f*(5.2+long), [.78,.95,1.2][q]*power(a), .15);
     tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q,a); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(a,12); sound(q?'hit':'good');
   }else{
-    const fault=!G.second&&Math.random()<.1;
-    // 서브 코스: 바깥쪽, 가운데 선, 몸쪽. 세컨드 서브는 느리고 안전하게. 강한 첫 서브 뒤에는 가끔 네트로 나간다
-    const R=Math.random(), pro=R<k.smart, spot=Math.random(), x=!pro?-s*rnd(.6,3.6):G.second?-s*rnd(1.2,3):spot<.42?-s*rnd(3.1,3.75):spot<.8?-s*rnd(.3,.75):clamp(G.recv.x*.55,-3.4,3.4);
-    a.stand=12.6; a.net=pro&&!G.second&&!fault&&Math.random()<(G.duo?.4:k.smart>.8?.2:0);
-    launch(who, x, a.f*(fault?rnd(6.6,7.6):pro&&spot<.42?rnd(4.4,5.4):rnd(4.9,6.1)), k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
+    const p=a.shot||serveShot(a); a.shot=null; a.stand=12.6; a.net=p.net;
+    launch(who, p.x, p.y, k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
@@ -288,15 +294,18 @@ function moveAI(a,dt){
   if(G.special&&a.team==='o') sp*=.75;
   const dx=tx-a.x, dy=ty-a.y, d=Math.hypot(dx,dy), v=d>.05?Math.min(sp,d/dt):0, e=1-Math.exp(-16*dt);
   a.vx=lerp(a.vx,d?dx/d*v:0,v*dt>=d?1:e); a.vy=lerp(a.vy,d?dy/d*v:0,v*dt>=d?1:e); a.x+=a.vx*dt; a.y=sg*Math.max(1,(a.y+a.vy*dt)*sg);
-  if(!mine||pl.out) return;
-  const left=pl.at-G.time, gap=pl.x-a.x;
-  if(left<CONTACT&&!a.swing&&Math.hypot(gap,pl.y-a.y)<2.6) a.swing={kind:gap*a.r>=0?'fore':'back',style:pl.vol?(pl.z>1.85?'smash':'volley'):pl.slice?'slice':'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
-  if(left<=0&&a.swing&&!a.swing.hit){ a.swing.hit=true; if(Math.hypot(G.ball.x-a.x,G.ball.y-a.y)<=2) hitAI(a,k); }
+  a.ready=null; if(!mine||pl.out) return;
+  const left=pl.at-G.time, gap=pl.x-a.x, near=Math.hypot(gap,pl.y-a.y);
+  // 치기 전에 칠 곳을 먼저 정하고, 그쪽으로 몸을 튼 채 라켓을 뒤로 뺀다
+  if(!pl.shot&&left<k.read&&G.time>=pl.go) pl.shot=pickShot(a,k,pl,Math.max(0,near-SIDE-sp*Math.max(0,left)));
+  const p=pl.shot; if(p&&!(a.swing&&a.swing.hit)){ a.dir=heading(a,p.x,p.y,pl.x,pl.y); if(!a.swing&&near<5) a.ready={kind:pl.side*a.r>=0?'fore':'back',style:p.pose,z:clamp(pl.z||1,.4,1.9),far:p.far}; }
+  if(left<CONTACT&&!a.swing&&near<2.6) a.swing={kind:gap*a.r>=0?'fore':'back',style:p?p.pose:'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
+  if(left<=0&&a.swing&&!a.swing.hit){ a.swing.hit=true; if(Math.hypot(G.ball.x-a.x,G.ball.y-a.y)<=2) hitAI(a,k,pl.shot||=pickShot(a,k,pl,0)); }
 }
 // 프로 선수처럼 상황을 보고 칠 곳을 고른다: 몰리면 높고 깊은 대각선으로 시간을 벌고, 비슷하면 깊은 대각선으로 버티다가,
 // 짧은 공이 오면 빈 곳으로 몰아치고 네트로 나간다. x는 코트 좌표, y는 네트에서의 깊이, T는 비행시간 배율
-function tactic(a,k,st,stretch){
-  const b=G.ball, foes=team(other(a.team)), up=foes.filter(f=>Math.abs(f.y)<6.5), edge=k.wide+(G.duo?1.1:0), cross=-Math.sign(b.x||a.x||1), R=Math.random();
+function tactic(a,k,st,stretch,bx){
+  const foes=team(other(a.team)), up=foes.filter(f=>Math.abs(f.y)<6.5), edge=k.wide+(G.duo?1.1:0), cross=-Math.sign(bx||a.x||1), R=Math.random();
   const room=x=>Math.min(...foes.map(f=>Math.abs(x-f.x-f.vx*.3)+(Math.abs(f.y)<NET_ZONE?0:.6))), open=room(edge*.9)>room(-edge*.9)?1:-1, back=foes.reduce((m,f)=>Math.abs(f.y)>Math.abs(m.y)?f:m), deep=()=>rnd(9.5,10.9);
   if(st==='smash'||st==='volley'){                               // 네트 앞: 빈 곳으로 끝낸다. 복식은 둘 사이도 노린다
     if(G.duo&&up.length<2&&R<.35) return {x:(foes[0].x+foes[1].x)/2,y:rnd(7.5,9.5),T:1};
@@ -321,15 +330,18 @@ function tactic(a,k,st,stretch){
   if(R<.88) return {x:cross*edge,y:rnd(k.short,k.short+1.4),T:1.08};   // 짧은 각도로 끌어내기
   return {x:rnd(-1,1),y:10.7,T:1.02,st:R>.95?'slice':st};          // 발밑으로 깊게
 }
-function hitAI(a,k){
-  G.by=a; G.isServe=false;
-  let st=a.swing.style;
-  const HW=halfW(), stretch=clamp(Math.abs(G.ball.x-a.x)-1,0,1), miss=Math.random()<k.err+stretch*.18+(G.ball.spin==='slice'?.03:0), wide=k.wide+(G.duo?1.1:0);
-  const p=Math.random()<k.smart?tactic(a,k,st,stretch):{x:rnd(-wide,wide),y:rnd(k.short,10.8),T:1}; let {x,y}=p; const lob=p.lob&&st!=='smash'&&st!=='volley'; if(p.st) st=p.st;
+// 칠 곳, 구질, 실수까지 한꺼번에 정한다. late: 공까지 모자라는 거리
+function pickShot(a,k,pl,late){
+  const base=pl.vol?(pl.z>1.85?'smash':'volley'):pl.slice?'slice':'top', stretch=clamp(late+.12,0,1), HW=halfW(), wide=k.wide+(G.duo?1.1:0);
+  const miss=Math.random()<k.err+stretch*.18+(G.ball.spin==='slice'?.03:0), p=Math.random()<k.smart?tactic(a,k,base,stretch,pl.x):{x:rnd(-wide,wide),y:rnd(k.short,10.8),T:1};
+  let {x,y}=p; const lob=p.lob&&base!=='smash'&&base!=='volley', st=lob?'top':p.st||base;
   if(miss){ if(Math.random()<.5) x=Math.sign(x||1)*(HW+rnd(.15,1.1)); else y=rnd(12.05,13.2); }
-  const weak=a.team==='o'&&G.weak?.87:1, vol=a.swing.style==='volley', T=lob?1.95:st==='drop'?1.15:st==='smash'?.6:vol?k.T*.72*p.T:k.T*(1+stretch*.22)*(st==='slice'?1.15:1)*weak*(p.T||1);
-  G.special=false; G.fx.push({k:st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||(!!p.go&&!miss); a.stand=p.stand||12.6;
-  launch(a.team,x,-Math.sign(a.y)*y,T,st==='smash'||vol?.12:.3,lob?'top':st); sound('hit');
+  const vol=base==='volley', T=lob?1.95:st==='drop'?1.15:st==='smash'?.6:vol?k.T*.72*p.T:k.T*(1+stretch*.22)*(st==='slice'?1.15:1)*(p.T||1);
+  return {x,y:a.f*y,T,st,vol,go:!!p.go&&!miss,stand:p.stand||12.6,weak:!lob&&st!=='drop'&&st!=='smash'&&!vol,pose:vol||base==='smash'?base:st==='drop'?'slice':st,far:lob?1:st==='drop'?-1:0};
+}
+function hitAI(a,k,p){
+  G.by=a; G.isServe=false; G.special=false; G.fx.push({k:p.st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||p.go; a.stand=p.stand;
+  launch(a.team,p.x,p.y,p.T*(p.weak&&a.team==='o'&&G.weak?.87:1),p.st==='smash'||p.vol?.12:.3,p.st); sound('hit');
 }
 function movePlayer(a,dt){
   const m=aim(a), sg=-a.f, serving=server()===a&&(G.phase==='serve'||G.phase==='toss');
@@ -343,6 +355,8 @@ function movePlayer(a,dt){
   a.x=clamp(a.x,-7.6,7.6); a.y=sg*clamp(a.y*sg,1.2,15.3);
   // 스윙 중에는 공 쪽으로 살짝 발을 뻗어 준다
   const s=a.swing;
+  // 누르고 있는 방향으로 몸을 튼다. 친 뒤에는 공이 실제로 간 쪽을 본다
+  if(a.toss) a.dir=heading(a,-serveSign()*2.05+m.x*a.r*1.55,a.f*5.2,a.x,a.y); else if(s&&!s.hit) a.dir=heading(a,m.x*(G.duo?4.5:3.2)*a.r,a.f*8.8,a.x,a.y);
   if(s&&!s.hit&&coming(a)){
     const at=incoming(a), d=at.dx-(s.kind==='fore'?1:-1)*SIDE;
     if(at.t>0&&at.t<.3&&Math.abs(d)<1.4) a.x+=clamp(d,-2.6*dt,2.6*dt)*a.r;
@@ -431,7 +445,8 @@ function step(dt){
   if(G.phase==='review'){ stepReview(dt); return; }
   for(const a of crew()) a.remote?movePuppet(a,dt):a.me?movePlayer(a,dt):moveAI(a,dt);
   for(const a of crew()){
-    a.run+=Math.hypot(a.vx,a.vy)*dt*2.6;
+    a.run+=Math.hypot(a.vx,a.vy)*dt*2.6; if(G.phase!=='rally') a.ready=null;
+    if(!a.swing&&!a.toss&&!a.ready) a.dir=0; a.yaw=lerp(a.yaw,a.dir,1-Math.exp(-16*dt)); a.prep=clamp(a.prep+(a.ready?dt:-dt)/.16,0,1);
     if(a.swing&&(a.swing.t+=dt)>SWING){ if(a.me&&!a.swing.hit) G.missWhy=a.swing.why||G.missWhy; a.swing=null; }
   }
   for(const a of crew()) if(a.me) trySwing(a);

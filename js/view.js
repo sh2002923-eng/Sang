@@ -91,8 +91,8 @@ function buildPerson(c){
       const sp=Math.hypot(a.vx,a.vy), amp=clamp(sp/6,0,1), r=a.r, f=a.f;
       const idle=a.swing?0:Math.sin(t*5)*.018, bob=Math.abs(Math.sin(a.run))*amp*.07+idle+(po.jump||0), sm=sp>.3?a.vx*r/sp:0, fm=sp>.3?a.vy*f/sp:0;
       const lean=clamp(a.vx*r/36,-.18,.18);
-      body.position.set(0,HIP+bob-.02,0); body.rotation.set((po.bow||0)-amp*Math.max(0,fm)*.18,po.turn,-lean+(po.sway||0)); g.rotation.y+=po.spin||0; 
-      head.rotation.set(po.nod||0,clamp(look-po.turn,-1.1,1.1),0);
+      body.position.set(0,HIP+bob-.02,0); body.rotation.set((po.bow||0)-amp*Math.max(0,fm)*.18,po.turn,-lean+(po.sway||0)); g.rotation.y+=(po.spin||0)-(po.yaw||0); 
+      head.rotation.set(po.nod||0,clamp(look*(po.yaw===undefined?1:.35)-po.turn,-1.1,1.1),0);
       const ct=Math.cos(po.turn), st=Math.sin(po.turn), sh=k=>[k*.2*b*ct+lean*.45,k*.2*b*st,SHO+bob];
       [[-1,po.off],[1,po.hand]].forEach(([k,h],i)=>{ const p=sh(k), q=[h[0],h[1],h[2]], m=lerpA(p,q,.5); m[2]-=.1; m[0]+=k*.07; const A=arms[i]; A.slv(lerpA(p,m,.8),p); A.up(p,m); A.lo(m,q); A.hand.position.set(q[0],q[2],-q[1]); });
       [-1,1].forEach((k,i)=>{ const ph=a.run+(i?Math.PI:0), w=Math.sin(ph)*amp, up=Math.max(0,Math.cos(ph))*amp*.24, wide=a.swing?.28:.17, step=a.swing&&a.swing.kind!=='serve'?k*(a.swing.kind==='fore'?-1:1)*.14:0;
@@ -107,7 +107,19 @@ function buildPerson(c){
   return api;
 }
 // 자세: 라켓 손, 라켓 방향, 반대 손 [옆, 앞, 높이]
+// 준비 자세에서는 반대 손과 몸이 공을 보낼 쪽을 가리킨다. 치는 순간만 몸을 조금 풀어 라켓이 공에 닿게 한다
 function poseOf(a,t){
+  if(a.mood||!(a.swing||a.toss||a.prep>0)) return basePose(a,t);
+  const s=a.swing, p=basePose(a,t), k=a.prep||0; if(a.ready) a.held=a.ready;
+  if(!s&&!a.toss&&k>0&&a.held){
+    const h=a.held, q=basePose({...a,swing:{...h,t:0}},t), e=ease(k); if(h.kind==='fore'&&h.style!=='smash') q.off=[-.12,.62,1.16];
+    for(const n of ['hand','dir','off']) p[n]=lerpA(p[n],q[n],e); for(const n of ['turn','bow','nod','jump']) p[n]=lerp(p[n]||0,q[n]||0,e);
+    p.bow+=h.far*.2*e; p.jump-=.05*e;                             // 로브는 뒤로 젖히고, 드롭샷은 앞으로 숙인다
+  }
+  if(!s||s.t<CONTACT) p.turn*=.45;
+  p.yaw=(a.yaw||0)*(s?1-.5*clamp(1-Math.abs(s.t-CONTACT)/.1,0,1):1); return p;
+}
+function basePose(a,t){
   const s=a.swing;
   if(a.mood==='cheer') return cheerPose(CHARS[a.look].id,t);
   if(a.mood==='ult') return ultPose(a.k);

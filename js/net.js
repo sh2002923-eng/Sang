@@ -80,7 +80,7 @@ function packet(now){
   const g={st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
   if(!netOn()) return {...g,lo:team2(),ct:PICK.court,gm:PICK.games,...useCode()&&{rk:shareLog()}};
   g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
-  g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
+  g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
   return g;
 }
 const pingText=v=>`지연 ${Math.round(v*500)}ms${LINK.room?.far?', 직접 연결이 안 돼서 먼 서버를 거치는 중':''}`;
@@ -106,7 +106,7 @@ function hear(all,now){
     const stop=!!g.z; if(stop!==LINK.stop){ LINK.stop=stop; if(stop) call('상대가 멈췄어요','다시 시작하면 이어져요',99); else $('call').classList.remove('show'); }
     for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>LINK.seen){ LINK.seen=num(e[0],0,1e9); LINK.apply=true; try{ HEAR[e[1]]?.(e[2]||{}); }finally{ LINK.apply=false; } }
     team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,16),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
-      if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true}; } });
+      if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q); });
     $('ping').textContent=pingText(LINK.rtt);
   }else if(now-LINK.got>20000&&!LINK.stop) netEnd('상대와 연결이 끊어졌어요');
 }
@@ -125,6 +125,7 @@ const HEAR={
     Object.assign(b,{x:-num(v[0],-9,9),y:-num(v[1],-.5,18,12),z:num(v[2],0,5,1),vx:-num(v[3],-60,60),vy:-num(v[4],-90,0,-12),vz:num(v[5],-40,40),ax:-num(v[6],-90,90),g:num(v[7],3,60,11),hop:-num(v[8],-12,12),spin:oneOf(d.s,Object.keys(SPIN)),live:true,trail:[]});
     LINK.err=was[3]?[was[0]-b.x,was[1]-b.y,was[2]-b.z,1]:null;
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
+    a.ready=null; a.dir=heading(a,-num(d.l?.[0],-20,20),-num(d.l?.[1],-20,20),b.x,b.y);
     Object.assign(G,{last:'o',bounces:0,netHit:false,land:{x:-num(d.l?.[0],-20,20),y:-num(d.l?.[1],-20,20)},rally:Math.round(num(d.n,1,999,1)),phase:'rally',isServe:!!d.v,review:null,close:null,hist:[],missWhy:'',weak:false}); G.best=Math.max(G.best,G.rally);
     G.special=CHARS.some(c=>c.fx===d.f)?d.f:false;
     LINK.late=Math.min(.4,LINK.rtt/2+.02); LINK.hold=0;
@@ -144,6 +145,11 @@ function ballTime(dt){
   if(G.last==='o'&&LINK.late>0&&b.y<0){ const e=Math.min(dt*.5,LINK.late); LINK.late-=e; return dt+e; }
   if(G.last==='p'&&LINK.hold>0&&b.y<0){ const e=Math.min(dt*.4,LINK.hold); LINK.hold-=e; return dt-e; }
   return dt;
+}
+// 상대가 몸을 튼 방향과 준비 자세. 이미 친 스윙이면 공의 소식으로 정한 방향을 지킨다
+function hearPose(a,q){
+  const r=q[8]; a.ready=Array.isArray(r)&&!a.swing&&G.last!==a.team?{kind:oneOf(r[0],['fore','back']),style:oneOf(r[1],Object.keys(SPIN)),z:num(r[2],.4,3,1),far:num(r[3],-1,1)}:null;
+  if(a.swing?a.swing.live:a.ready||a.toss) a.dir=num(q[7],-1,1);
 }
 function movePuppet(a,dt){
   const q=a.to; if(!q) return; const age=Math.min(.25,(netNow()-(hubOn()?a.got:LINK.got))/1000+(hubOn()?a.lag:LINK.rtt/2)), k=1-Math.exp(-14*dt), x=clamp(q[0]+q[2]*age,-7.6,7.6), y=a.team==='p'?clamp(q[1]+q[3]*age,1,15.3):clamp(q[1]+q[3]*age,-15.3,-1);

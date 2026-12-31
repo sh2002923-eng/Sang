@@ -74,7 +74,7 @@ function hubPacket(now){
   // 모두 받았다고 한 사건은 다시 보내지 않는다
   const L=LINK.host?[...new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))].map(linkOf):[linkOf(LINK.hostId)], ack=L.length?Math.min(...L.map(l=>l.ack)):1e9; LINK.out=LINK.out.filter(e=>e[0]>ack);
   g.a=LINK.host?Object.fromEntries(Object.entries(LINK.links).map(([id,l])=>[id,l.seen])):linkOf(LINK.hostId).seen; g.E=LINK.out; if(LINK.host) g.lg=LINK.crew.map(a=>r2(lagOf(a)));
-  g.P=LINK.crew.map(a=>{ if(!LINK.host&&!a.me) return 0; const s=a.swing, S=LINK.S; if(s&&s!==LINK.sw.get(a)){ LINK.sw.set(a,s); a.swId=++LINK.sid; } return [r2(S*a.x),r2(S*a.y),r2(S*a.vx),r2(S*a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
+  g.P=LINK.crew.map(a=>{ if(!LINK.host&&!a.me) return 0; const s=a.swing, S=LINK.S; if(s&&s!==LINK.sw.get(a)){ LINK.sw.set(a,s); a.swId=++LINK.sid; } return [r2(S*a.x),r2(S*a.y),r2(S*a.vx),r2(S*a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
   return g;
 }
 function hubTick(all,now){
@@ -112,7 +112,7 @@ function hubHear(id,l,g){
   const S=LINK.S; LINK.crew.forEach((a,i)=>{
     const q=g.P?.[i]; if(!Array.isArray(q)||!a.remote||(LINK.host&&a.id!==id)) return;
     a.to=[S*num(q[0],-8,8),S*num(q[1],-16,16),S*num(q[2],-15,15),S*num(q[3],-15,15)]; a.got=l.got; a.lag=l.rtt/2; a.dash=!!q[6]&&G.phase==='rally';
-    if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true}; }
+    if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q);
   });
 }
 // 경기 중에 나간 친구의 자리는 컴퓨터가 이어서 한다
@@ -159,6 +159,7 @@ const HUB={
     Object.assign(b,{x:S*num(v[0],-9,9),y:S*num(v[1],-18,18),z:num(v[2],0,5,1),vx:S*num(v[3],-60,60),vy:S*num(v[4],-90,90),vz:num(v[5],-40,40),ax:S*num(v[6],-90,90),g:num(v[7],3,60,11),hop:S*num(v[8],-12,12),spin:oneOf(d.s,Object.keys(SPIN)),live:true,trail:[]});
     LINK.err=was?[was[0]-b.x,was[1]-b.y,was[2]-b.z,1]:null;
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
+    a.ready=null; a.dir=heading(a,S*num(d.l?.[0],-20,20),S*num(d.l?.[1],-20,20),b.x,b.y);
     Object.assign(G,{last:a.team,dead:false,wait:null,bounces:0,netHit:false,land:{x:S*num(d.l?.[0],-20,20),y:S*num(d.l?.[1],-20,20)},rally:Math.round(num(d.n,1,999,1)),phase:'rally',isServe:!!d.v,review:null,close:null,hist:[],missWhy:'',weak:!!d.k}); G.best=Math.max(G.best,G.rally);
     G.special=CHARS.some(c=>c.fx===d.f)?d.f:false; syncBall(lag,other(a.team));
     if(G.special){ G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } G.fx.push({k:G.special?'special':'hit',c:RACKETS[a.racket].a,...pos()}); sound(G.special?'charge':'hit');
