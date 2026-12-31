@@ -56,10 +56,11 @@ function pickLevel(d){
 }
 function begin(){
   audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
-  newMatch(); dressMatch(); labelKeys(); freshQ(); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b'][PICK.court]);   // 화면 밖 띠도 코트 바닥색으로
+  newMatch(); dressMatch(); labelKeys(); freshQ();
 }
 function dressMatch(){
-  enterCourt(netOn()?LINK.court:PICK.court); shown=null; placePeople(); P.length=0;
+  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b'][court]);   // 화면 밖 띠도 코트 바닥색으로
+  shown=null; placePeople(); P.length=0;
   document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
   $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=pics.chars[G.p.look]; $('fO').src=pics.chars[G.o.look]; drawMatch(0,G.time,true);
 }
