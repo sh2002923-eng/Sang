@@ -217,3 +217,26 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 #board div,.gauge,.key,body:not(.menu) #tools button{background:#ffffffb8}#board img{background:#dff3ffb0}#board b+b{background:#ff4b3ed9}#board div+div b+b{background:#36b3ffd9}
 .gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}.key.lit{background:#ffd23cd9}
 @media(max-height:480px){#opts{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr);gap:16px}#opts:has(#levels[hidden]){grid-template-columns:1fr}#sets{margin-top:6px}}
+/* 꾸미기 */
+#dressB{background:var(--sun);border-radius:14px;padding:0 18px;min-height:40px;margin-right:auto}
+#wearT{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#wearT button{background:#fff;border-radius:14px}#wearT [aria-pressed=true]{background:var(--ink);color:#fff}
+#wearT[hidden]{display:none}.dress .card img{height:clamp(56px,10vh,96px)}.dress .card span{font-size:15px}
+/* 눕힌 휴대폰의 메뉴: 왼쪽은 캐릭터, 오른쪽은 고르기. 서로 겹치지 않게 나눈다 */
+@media(max-height:480px){
+  #side{width:66%;margin:auto 0 0 auto;gap:7px}#cards,#cards:has(.court),#cards:has(.racket,.racket2){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
+  .card{display:flex;align-items:center;gap:6px;padding:3px;border-radius:12px;box-shadow:0 3px 0 var(--shade);text-align:left}.card img,.dress .card img{width:44px;height:44px;flex:none;border-radius:10px}.card span,.dress .card span{margin:0;font-size:14px;line-height:1.15;min-width:0}
+  .card[aria-pressed=true]{transform:none;box-shadow:0 0 0 3px var(--red)}
+  .card.court{display:block;text-align:center}.card.court img{width:100%;height:58px}.dress #cards{grid-template-columns:repeat(4,minmax(0,1fr))!important}.dress .card img{width:36px}
+  #info{padding:6px 12px 8px;border-radius:16px}#infoH{display:inline-flex;vertical-align:middle;margin-right:10px;max-width:100%}#info #iT{display:inline;font-size:14px}#dressB{min-height:32px;padding:0 14px;font-size:15px}#info h2{font-size:19px}
+  #bars{gap:2px 16px}.bar{font-size:14px;grid-template-columns:44px minmax(0,1fr)}.bar i{height:10px}
+  #opts{gap:12px}#levels,#sets{gap:5px}#levels button,#sets button{padding:0 2px;font-size:15px;border-radius:11px}
+  #nav{gap:8px}#nav #back,#nav #join{padding:0 14px;border-radius:14px;font-size:15px}#nav .go{border-radius:14px}#wearT button{min-height:36px}#roomI{padding:3px 12px;font-size:14px}
+  #steps{display:none}
+  /* 대기실 */
+  #lobby>div:has(#room4:not([hidden])){position:relative;padding:10px 14px}#lobby>div:has(#room4:not([hidden])) h2{display:inline;font-size:22px;margin-right:10px}#lobby>div:has(#room4:not([hidden])) #lobS{display:inline;font-size:14px}
+  #room4{margin-top:8px}#teams{gap:10px}.team{grid-template-columns:1fr auto;align-items:center;gap:5px;padding:6px 8px}.team h3{font-size:18px}.team button{grid-row:1;grid-column:2;min-height:34px;padding:0 14px;font-size:15px}.seat{grid-column:1/-1;min-height:44px}
+  #lobby #tip4{margin:5px 0;font-size:14px}#row4{grid-template-columns:2fr 1fr 1fr;margin:0 0 6px}#row4 .go{grid-column:auto}#mix[hidden]+#re4{grid-column:auto}
+  #room4:not([hidden])~#lobX{min-height:36px;font-size:16px}
+}
+@media(max-height:480px) and (max-width:640px){.card img,.dress .card img{width:34px;height:38px}.card.court img{height:50px}.card span,.dress .card span{font-size:13px}.dress .card{gap:3px}#nickBox label{display:none}#nickBox input{width:104px}.seat{min-height:40px}.seat img{width:34px;height:34px}}
+.card span{word-break:keep-all}

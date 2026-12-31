@@ -36,7 +36,7 @@ const MODES = [
 // 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
-const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1, games:6};
+const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1, games:6, hat:0, face:0, tint:0, hat2:0, face2:0, tint2:0};
 const stat = (k,c,r) => clamp(CHARS[c][k]+RACKETS[r][k],1,6);
 const total = (k,a) => stat(k,a.look,a.racket);
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
@@ -109,10 +109,10 @@ function newMatch(){
   const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(G.two&&i===PICK.char2)).sort(()=>Math.random()-.5);
   for(const a of [G.o,G.q,G.u]){ a.look=rest.pop(); a.racket=Math.floor(Math.random()*RACKETS.length); }
   if(G.two) Object.assign(G.versus?G.o:G.q,{look:PICK.char2,racket:PICK.racket2});
-  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',won:0,lost:0}); G.by=null; G.p.nick=NICK[0]; if(G.two) (G.versus?G.o:G.q).nick=NICK[1];
+  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',wear:0,won:0,lost:0}); G.by=null; Object.assign(G.p,{nick:NICK[0],wear:wearOf('')}); if(G.two) Object.assign(G.versus?G.o:G.q,{nick:NICK[1],wear:wearOf(2)});
   if(hubOn()) castHub();
   else if(netOn()){
-    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
+    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.wear]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
     for(const a of team('o')) a.alt=team('p').some(m=>m.look===a.look)?1:0;        // 상대와 같은 캐릭터를 골랐으면 옷 색을 바꾼다
   }
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();

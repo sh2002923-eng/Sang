@@ -39,7 +39,7 @@ const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼거나 이미 경기 중�
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
 function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
-const team2 = () => [[PICK.char,PICK.racket,NICK[0]],[...(LINK.mate||[0,0]).slice(0,2),pair()?NICK[1]:'']];
+const team2 = () => [[PICK.char,PICK.racket,NICK[0],wearOf('')],[...(LINK.mate||[0,0]).slice(0,2),pair()?NICK[1]:'',pair()?wearOf(2):0]];
 function matchUp(all){
   const me=all.find(p=>p.sameTab); if(!me) return; LINK.id=me.peer; if(useCode()) for(const p of all) if(!p.sameTab) hearLog(p.peer,p.presence.g);
   // 상대가 한발 먼저 시작했으면 바로 따라 들어간다
@@ -65,7 +65,7 @@ function matchUp(all){
   if(g.w===me.peer&&LINK.key&&g.k===LINK.key) startNet(g);
 }
 function startNet(g){
-  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2])];
+  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2]),cleanWear(e?.[3])];
   LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||=CHARS[LINK.foe[0][0]].name; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
   Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();

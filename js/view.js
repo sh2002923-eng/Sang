@@ -43,29 +43,31 @@ function buildHead(c){
     h.add(blob(skin,0,-.035,-.33,.03,.026,.03));
     const cap=mesh(new THREE.SphereGeometry(.365,32,18,0,Math.PI*2,0,Math.PI*.52),hair); cap.rotation.x=.62; cap.material.side=THREE.DoubleSide; h.add(cap);
   }
+  const own=[], spikes=[];                                       // 모자를 쓰면 감출 기본 장식, 야구 모자를 쓰면 눌릴 앞머리
   if(c.style==='short'){
-    for(const [x,y,z,a] of [[-.16,.24,-.2,.13],[.02,.27,-.22,.14],[.18,.22,-.18,.12]]) h.add(blob(hair,x,y,z,a,a*.75,a));
-    const band=mesh(new THREE.TorusGeometry(.35,.032,10,40),trim,0,.1,0); band.rotation.x=Math.PI/2+.12; h.add(band);
+    for(const [x,y,z,a] of [[-.16,.24,-.2,.13],[.02,.27,-.22,.14],[.18,.22,-.18,.12]]){ const s=blob(hair,x,y,z,a,a*.75,a); h.add(s); spikes.push(s); }
+    const band=mesh(new THREE.TorusGeometry(.35,.032,10,40),trim,0,.1,0); band.rotation.x=Math.PI/2+.12; h.add(band); own.push(band);
   }else if(c.style==='pony'){
-    h.add(blob(hair,-.12,.2,-.22,.17,.11,.12)); h.add(blob(hair,.16,.18,-.2,.12,.12,.12)); h.add(blob(trim,0,.18,.36,.07));
+    spikes.push(blob(hair,-.12,.2,-.22,.17,.11,.12),blob(hair,.16,.18,-.2,.12,.12,.12)); h.add(...spikes); h.add(blob(trim,0,.18,.36,.07));
     h.add(blob(hair,0,.06,.5,.13,.2,.14)); h.add(blob(hair,0,-.17,.54,.09,.17,.09));
-    const visor=mesh(new THREE.CylinderGeometry(.38,.38,.03,32,1,false,Math.PI*.68,Math.PI*.64),M('#fff'),0,.15,-.06); visor.rotation.x=-.12; h.add(visor);
-    const band=mesh(new THREE.TorusGeometry(.35,.035,10,40),M('#fff'),0,.14,0); band.rotation.x=Math.PI/2; h.add(band);
+    const visor=mesh(new THREE.CylinderGeometry(.38,.38,.03,32,1,false,Math.PI*.68,Math.PI*.64),M('#fff'),0,.15,-.06); visor.rotation.x=-.12; h.add(visor); own.push(visor);
+    const band=mesh(new THREE.TorusGeometry(.35,.035,10,40),M('#fff'),0,.14,0); band.rotation.x=Math.PI/2; h.add(band); own.push(band);
   }else if(c.style==='spiky'){
-    for(let i=0;i<13;i++){ const a=i*2.4, r=.09+.022*i, s=mesh(new THREE.ConeGeometry(.095,.27,10),hair); const d=new V3(Math.cos(a)*r,.34,Math.sin(a)*r+.06).normalize(); s.position.copy(d).multiplyScalar(.4); s.quaternion.setFromUnitVectors(new V3(0,1,0),d); h.add(s); }
+    for(let i=0;i<13;i++){ const a=i*2.4, r=.09+.022*i, s=mesh(new THREE.ConeGeometry(.095,.27,10),hair); const d=new V3(Math.cos(a)*r,.34,Math.sin(a)*r+.06).normalize(); s.position.copy(d).multiplyScalar(.4); s.quaternion.setFromUnitVectors(new V3(0,1,0),d); h.add(s); spikes.push(s); }
   }else if(c.style==='bob'){
     h.add(blob(hair,0,-.02,.09,.385,.36,.32)); for(const s of [-1,1]) h.add(blob(hair,s*.31,-.14,-.02,.09,.2,.15));
-    h.add(blob(hair,0,.22,-.2,.25,.1,.13)); const band=mesh(new THREE.TorusGeometry(.385,.03,10,40),trim,0,.05,.04); band.rotation.y=Math.PI/2; band.rotation.y=0; h.add(band);
-    for(const s of [-1,1]) h.add(blob(trim,.2+s*.075,.37,.02,.075,.055,.035)); h.add(blob(M('#fff'),.2,.37,.01,.03));
+    h.add(blob(hair,0,.22,-.2,.25,.1,.13)); const band=mesh(new THREE.TorusGeometry(.385,.03,10,40),trim,0,.05,.04); band.rotation.y=Math.PI/2; band.rotation.y=0; h.add(band); own.push(band);
+    const bow=[...[-1,1].map(s=>blob(trim,.2+s*.075,.37,.02,.075,.055,.035)),blob(M('#fff'),.2,.37,.01,.03)]; h.add(...bow); own.push(...bow);
   }else if(c.style==='bear'){
     const tan=M('#e8bd86'); for(const s of [-1,1]){ h.add(blob(hair,s*.25,.27,.02,.125,.125,.08)); h.add(blob(tan,s*.25,.27,-.05,.075,.075,.03)); }
     h.add(blob(tan,0,-.09,-.27,.14,.105,.09)); h.add(blob(dark,0,-.045,-.35,.045,.032,.03)); mouth.position.z=-.352; mouth.position.y=-.1;
-    const hat=mesh(new THREE.SphereGeometry(.2,24,12,0,Math.PI*2,0,Math.PI/2),M(c.shirt),0,.265,0); hat.scale.y=.75; h.add(hat); h.add(blob(M('#fff'),0,.42,0,.03)); h.add(blob(M(c.shirt),0,.28,-.2,.15,.018,.12));
+    const hat=mesh(new THREE.SphereGeometry(.2,24,12,0,Math.PI*2,0,Math.PI/2),M(c.shirt),0,.265,0); hat.scale.y=.75; const top=[hat,blob(M('#fff'),0,.42,0,.03),blob(M(c.shirt),0,.28,-.2,.15,.018,.12)]; h.add(...top); own.push(...top);
   }else{
     const pink=M('#ffb3c4'); for(const s of [-1,1]){ const e=new THREE.Group(); e.position.set(s*.13,.28,.03); e.rotation.z=-s*.16; e.add(blob(hair,0,.24,0,.085,.28,.055),blob(pink,0,.24,-.035,.048,.2,.03)); h.add(e); }
     h.add(blob(pink,0,-.045,-.325,.032,.024,.025)); for(const s of [-1,1]) h.add(blob(hair,s*.05,-.085,-.3,.06,.045,.045)); mouth.position.z=-.342; mouth.position.y=-.105; mouth.scale.setScalar(.7);
-    const band=mesh(new THREE.TorusGeometry(.335,.032,10,40),M(c.shirt),0,.13,0); band.rotation.x=Math.PI/2; h.add(band);
+    const band=mesh(new THREE.TorusGeometry(.335,.032,10,40),M(c.shirt),0,.13,0); band.rotation.x=Math.PI/2; h.add(band); own.push(band);
   }
+  let extra=null; h.userData.wear=(hat,face)=>{ extra?.removeFromParent(); own.forEach(o=>o.visible=!hat); spikes.forEach(o=>o.visible=hat!==1); extra=new THREE.Group(); extra.add(buildHat(hat),buildFace(face,c.style==='bear')); h.add(extra); };
   return h;
 }
 const UP=new V3(0,1,0), tmpA=new V3(), tmpB=new V3(), tmpM=new THREE.Matrix4();
@@ -82,7 +84,7 @@ function buildPerson(c){
   const s=.9+.1*b, arms=[0,1].map(()=>({slv:limb(.088*s,shirt),up:limb(.062*s,skin),lo:limb(.058*s,skin),hand:g.add(blob(skin,0,0,0,.082*s))&&g.children.at(-1)}));
   const legs=[0,1].map(()=>({th:limb(.105*s,c.skirt?skin:short),sh:limb(.07*s,skin),so:limb(.078*s,sock),foot:g.add(blob(shoe,0,0,0,.095,.075,.155))&&g.children.at(-1)}));
   let racket=null, rid=-1; const holder=new THREE.Group(); g.add(holder);
-  const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; holder.clear(); racket=buildRacket(RACKETS[i]); racket.scale.setScalar(1.25); holder.add(racket); },
+  const api={g,head,holder,wear:0,dress(w){ if(w===api.wear) return; api.wear=w; const [hat,face,t]=splitWear(w), k=t?TINTS[t]:c; head.userData.wear(hat,face); shirt.color.set(k.shirt); trim.color.set(k.trim); short.color.set(k.short); shoe.color.set(k.trim==='#ffffff'?k.shirt:k.trim); },setRacket(i){ if(i===rid) return; rid=i; holder.clear(); racket=buildRacket(RACKETS[i]); racket.scale.setScalar(1.25); holder.add(racket); },
     // a: 게임의 선수 상태, look: 바라볼 방향(라디안), t: 시간
     pose(a,t,look=0){
       const po=poseOf(a,t); head.userData.face(!!po.glad);
@@ -302,7 +304,8 @@ function resize(){
   }
   W=seenW+bleed*2; H=seenH; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
-  const tall=innerWidth<760; menuCam.fov=tall?54:28; menuCam.setViewOffset(W,H,tall?0:W*.25,tall?H*.25:0,W,H); menuCam.updateProjectionMatrix();
+  // 메뉴의 캐릭터 자리: 세우면 위쪽, 노트북은 왼쪽 절반, 눕힌 폰은 왼쪽 3분의 1
+  const low=innerHeight<=480, tall=!low&&innerWidth<760; menuCam.fov=tall?54:low?32:28; menuCam.setViewOffset(W,H,tall?0:low?W/2-bleed-seenW*.17:W*.25,tall?H*.25:low?-H*.05:0,W,H); menuCam.updateProjectionMatrix();
 }
 const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
 // 선수 뒤를 따라가는 카메라 자리
@@ -315,7 +318,7 @@ function aspect(c,r){ if(Math.abs(c.aspect-r)<.001) return; c.aspect=r; c.fov=2*
 const eyes=[{cam,look},{cam:new THREE.PerspectiveCamera(36,1.01,.3,300),look:new V3(),on:false,was:false}];
 let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
-function placePeople(){ people.forEach(q=>q.g.removeFromParent()); for(const a of crew()){ const q=model(a); q.setRacket(a.racket); dyn.add(q.g); } }
+function placePeople(){ people.forEach(q=>q.g.removeFromParent()); for(const a of crew()){ const q=model(a), t=splitWear(a.wear||0)[2], same=a.alt&&t&&crew().some(m=>m!==a&&m.look===a.look&&m.alt<a.alt&&splitWear(m.wear||0)[2]===t); q.setRacket(a.racket); q.dress((a.wear||0)-(same?t*100:0)); dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
   const b=G.ball, over=G.phase==='over', rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
   for(const a of crew()){ const near=a.team==='p';
@@ -382,7 +385,7 @@ function drawCine(t){
 let demoP=1;                                                     // 메뉴에서 보여 줄 선수 (1P, 2P)
 function showDemo(swing){
   const q=people[demoP===2?PICK.char2:PICK.char]; if(shown!==q){ people.forEach(o=>o.g.removeFromParent()); menuScene.add(q.g); shown=q; q.g.position.set(0,0,0); q.g.scale.setScalar(1); }
-  q.setRacket(demoP===2?PICK.racket2:PICK.racket); if(swing) demo.swing={kind:swing,t:-.12,z:1};
+  q.setRacket(demoP===2?PICK.racket2:PICK.racket); q.dress(wearOf(demoP===2?2:'')); if(swing) demo.swing={kind:swing,t:-.12,z:1};
 }
 function drawMenu(dt,t){
   if(shown?.g.parent!==menuScene){ shown=null; showDemo(); }
