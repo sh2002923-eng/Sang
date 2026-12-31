@@ -240,3 +240,13 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 }
 @media(max-height:480px) and (max-width:640px){.card img,.dress .card img{width:34px;height:38px}.card.court img{height:50px}.card span,.dress .card span{font-size:13px}.dress .card{gap:3px}#nickBox label{display:none}#nickBox input{width:104px}.seat{min-height:40px}.seat img{width:34px;height:34px}}
 .card span{word-break:keep-all}
+/* 홈 화면 */
+#home{position:fixed;inset:0;display:grid;align-items:center;padding:calc(20px + var(--st)) calc(24px + var(--sr)) calc(20px + var(--sb)) calc(clamp(24px,6vw,96px) + var(--sl));pointer-events:none}
+#home>div{width:min(400px,42vw);display:grid;gap:14px;pointer-events:auto}
+#home h1{font-size:clamp(54px,8.4vw,112px);line-height:.98;transform:rotate(-4deg);transform-origin:0 50%;margin-bottom:8px;color:#fff;text-shadow:3px 0 var(--ink),-3px 0 var(--ink),0 3px var(--ink),0 -3px var(--ink),2px 2px var(--ink),-2px 2px var(--ink),2px -2px var(--ink),-2px -2px var(--ink),0 8px 0 var(--ink)}
+#home h1 span{display:block;white-space:nowrap}#home h1 span+span{color:var(--sun);margin-left:.45em}
+#homeN{justify-self:start;background:#ffffffd9;border-radius:99px;padding:4px 16px;font-size:16px}
+#home .go{min-height:68px;font-size:30px}#homeRow{display:flex;gap:10px}#homeRow button{flex:1 1 auto;background:#fff;border-radius:18px;min-height:54px;padding:0 14px;box-shadow:0 5px 0 var(--shade);white-space:nowrap}
+@media(max-width:759px) and (min-height:481px){#home{align-items:stretch;padding:calc(76px + var(--st)) 18px calc(18px + var(--sb))}#home>div{width:auto;grid-template-rows:auto 1fr auto auto}#home h1{font-size:clamp(56px,19vw,84px);width:max-content}#homeN{align-self:end;justify-self:center}.home #tools{flex-direction:row;left:14px;justify-content:flex-end}}
+@media(max-height:480px){#home>div{width:min(330px,42vw);gap:9px}#home h1{font-size:clamp(44px,9vw,66px);margin-bottom:4px}#home .go{min-height:54px;font-size:25px}#homeRow{gap:8px}#homeRow button{min-height:46px;font-size:15px;padding:0 10px}#homeN{font-size:14px;padding:2px 12px}}
+#outRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}

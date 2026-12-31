@@ -29,6 +29,7 @@
 | --- | --- |
 | `js/game.js` | 규칙, 물리, 상대 AI. 능력치는 `CHARS`, `RACKETS`, 난이도는 `LEVELS` |
 | `js/view.js` | 3D 캐릭터, 라켓, 코트, 카메라 |
+| `js/home.js` | 홈 화면 |
 | `js/wear.js` | 캐릭터 꾸미기(모자, 얼굴, 옷 색) |
 | `js/sound.js` | 효과음, 배경음악 |
 | `js/net.js` | 온라인 공통 부분과 온라인 1 대 1. claude.ai 아티팩트에서는 `room` 기능으로, 웹사이트에서는 방 번호로 노트북들을 잇는다 |

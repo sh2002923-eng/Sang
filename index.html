@@ -40,6 +40,11 @@
 <div id="flash"></div>
 <div id="vs" hidden><div class="who"><b></b><span></span></div></div>
 
+<section id="home" hidden><div>
+  <h1><span>스매시</span> <span>테니스</span></h1><p id="homeN"></p>
+  <button class="go" id="homeGo">경기하기</button>
+  <div id="homeRow"><button id="homeJoin" hidden>방 번호로 들어가기</button><button id="homeDress">꾸미기</button></div>
+</div></section>
 <section id="menu">
   <header><h1 id="mT">스매시 테니스</h1><ol id="steps"></ol></header>
   <div id="side">
@@ -63,7 +68,7 @@
     <dt>복식</dt><dd>노란 표시는 내 공, 흰 표시는 파트너가 맡는 공</dd>
     <dt>필살샷</dt><dd>게이지가 가득 찬 뒤 타이밍 맞게 치면 저절로 나가요</dd>
   </dl>
-  <button class="go" id="resume">이어서 하기</button><button class="plain" id="keyB2">조작키 바꾸기</button><button class="plain" id="quit">캐릭터 선택으로</button>
+  <button class="go" id="resume">이어서 하기</button><button class="plain" id="keyB2">조작키 바꾸기</button><div id="outRow"><button class="plain" id="quit">캐릭터 선택</button><button class="plain" id="toHome">홈으로</button></div>
 </div></section>
 <section class="panel" id="lobby" hidden><div>
   <h2 id="lobT" role="status"></h2><p id="lobS"></p>
@@ -100,6 +105,7 @@
 <script src="js/sound.js"></script>
 <script src="js/view.js"></script>
 <script src="js/wear.js"></script>
+<script src="js/home.js"></script>
 <script src="js/net.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/p2p.js"></script>

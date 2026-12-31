@@ -308,6 +308,8 @@ function resize(){
   const low=innerHeight<=480, tall=!low&&innerWidth<760; menuCam.fov=tall?54:low?32:28; menuCam.setViewOffset(W,H,tall?0:low?W/2-bleed-seenW*.17:W*.25,tall?H*.25:low?-H*.05:0,W,H); menuCam.updateProjectionMatrix();
 }
 const TRAILC={top:'#fffbb0',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#e8bd86','#3b82f0'],hop:['#ff8a2a','#5fd35f']};
+// 떨어질 자리 표시는 땅에 닿기 직전에만 보인다. 계속 보이면 너무 쉽다
+const RINGT=.3, landIn=b=>(b.vz+Math.sqrt(Math.max(0,b.vz*b.vz+2*b.g*b.z)))/b.g;
 // 선수 뒤를 따라가는 카메라 자리
 function chase(a,c,l){
   let x=a.x*a.r, y=Math.abs(a.y);
@@ -331,7 +333,7 @@ function drawMatch(dt,t,snap){
   twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
   trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:.1)*(i+3)/20); m.material.color.set(G.special?ULTC[G.special][i%2]:TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:.45); } });
-  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1+.15*Math.sin(t*14)); ringM.color.set(!G.two&&!ballFor(G.p)?'#ffffff':'#fff04a'); }
+  ring.visible=G.phase==='rally'&&G.last==='o'&&G.bounces===0&&!!G.land&&landIn(b)<RINGT; if(ring.visible){ ring.position.x=G.land.x; ring.position.z=G.land.y; ring.scale.setScalar(1.5-.5*clamp((RINGT-landIn(b))/.15,0,1)); ringM.color.set(!G.two&&!ballFor(G.p)?'#ffffff':'#fff04a'); }
   // 카메라
   if(G.phase==='intro'&&!calm){
     const k=G.t, w=G.duo?.68:0, z=G.duo?4.9:4.2; if(k<1.7){ camTo.set(G.p.x-w+1.6-k*.5,1.5,G.p.y+z); lookTo.set(G.p.x-w+.35,.95,G.p.y); } else { camTo.set(G.o.x+w-1.6+(k-1.7)*.5,1.5,G.o.y+z); lookTo.set(G.o.x+w-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
@@ -388,6 +390,7 @@ function showDemo(swing){
   q.setRacket(demoP===2?PICK.racket2:PICK.racket); q.dress(wearOf(demoP===2?2:'')); if(swing) demo.swing={kind:swing,t:-.12,z:1};
 }
 function drawMenu(dt,t){
+  if(atHome) return drawHome(dt,t);
   if(shown?.g.parent!==menuScene){ shown=null; showDemo(); }
   if(demo.swing&&(demo.swing.t+=dt*.8)>.62) demo.swing=null; demo.mood=demo.swing?'':'pose';
   const s=demo.swing; if(s&&s.t<0){ demo.swing={...s,t:0}; shown.pose(demo,t); demo.swing=s; } else shown.pose(demo,t);
