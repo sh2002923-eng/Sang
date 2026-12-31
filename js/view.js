@@ -281,7 +281,11 @@ let W=0,H=0,maxDPR=1.5, bleed=0, seenW=0, seenH=0;
 // 아이폰을 눕히면 브라우저가 노치 옆을 페이지 밖으로 남겨 둘 때가 있다. 그때는 그림을 양옆으로 더 넓게 그려 빈 띠를 덮는다
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent), insetL=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl'))||0;
 function resize(){
-  seenW=innerWidth; seenH=innerHeight; bleed=IPHONE&&seenW>seenH&&Math.max(screen.width,screen.height)-seenW>20&&!insetL()?72:0;
+  seenW=innerWidth; seenH=innerHeight; const root=document.documentElement, R=root.style; R.removeProperty('--sl'); R.removeProperty('--sr');
+  // 크롬은 노치 자리를 페이지에서 빼놓고도 여백 값을 또 알려 준다. 줄어든 폭이 그 값보다 훨씬 크면 이미 뺀 것이다
+  const strip=IPHONE&&seenW>seenH&&Math.max(screen.width,screen.height)-seenW>insetL()+30; bleed=strip?72:0;
+  if(strip){ R.setProperty('--sl','0px'); R.setProperty('--sr','0px'); }
+  R.width=strip?`calc(100% + ${bleed}px)`:''; scrollTo(bleed,0);   // 문서를 옆으로 밀어 두면 띠 자리도 문서 안이 되어 그림이 보인다
   const c=renderer.domElement.style; c.left=-bleed+'px'; c.width=`calc(100% + ${bleed*2}px)`;
   W=seenW+bleed*2; H=seenH; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
