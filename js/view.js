@@ -41,7 +41,13 @@ function buildHead(c){
   const glad=new THREE.Group(); glad.visible=false; h.add(glad);
   for(const s of [-1,1]) glad.add(mesh(new THREE.TorusGeometry(.055,.016,8,16,Math.PI),dark,s*.125,-.02,-.315));
   const lip=M(c.sex?'#d9465a':'#8b2f2f'); glad.add(blob(lip,0,-.125,-.3,.06,.05,.02));
-  h.userData.face=on=>{ glad.visible=on; eyes.forEach(o=>o.visible=!on); mouth.visible=!on; };
+  // 울 때는 눈을 꼭 감고 입을 벌린 채 눈물을 쏟는다. 처음 울 때 만든다
+  let cry=null; const tears=[];
+  const weep=()=>{ cry=new THREE.Group(); h.add(cry); const wet=M('#62c8ff',{transparent:true,opacity:.9,roughness:.15});
+    for(const s of [-1,1]){ const e=mesh(new THREE.TorusGeometry(.055,.016,8,16,Math.PI),dark,s*.125,.02,-.315); e.rotation.z=Math.PI; const f=blob(wet,s*.14,-.12,-.3,.03,.1,.02); f.rotation.z=s*.12; cry.add(e,f); for(let k=0;k<4;k++){ const d=blob(wet,0,0,0,.03,.042,.03); d.userData={s,k}; tears.push(d); cry.add(d); } }
+    cry.add(blob(M('#7a1f2b'),0,-.15,-.295,.062,.055,.02),blob(M('#ff8a8a'),0,-.178,-.302,.036,.02,.014)); };
+  h.userData.face=(on,sob,t=0)=>{ glad.visible=on; eyes.forEach(o=>o.visible=!on&&!sob); mouth.visible=!on&&!sob; if(sob&&!cry) weep(); if(cry) cry.visible=!!sob;
+    if(sob) for(const d of tears){ const {s,k}=d.userData, u=(t*1.3+k/4+(s>0?.12:0))%1; d.position.set(s*(.17+u*.42),.05+u*.75-u*u*1.5,-.33-u*.12); d.scale.setScalar(.034*Math.min(1,(1-u)*4)); } };
   const mouth=mesh(new THREE.TorusGeometry(.055,c.sex?.015:.012,8,16,Math.PI),lip,0,-.09,-.318); mouth.rotation.z=Math.PI; h.add(mouth,blob(skin,0,-.035,-.33,.03,.026,.03));
   const hat=buildHat(c.hat,c.trim==='#ffffff'?c.shirt:c.trim); if(c.hat>3&&[2,4,5,10].includes(c.style)) hat.position.y+=.09;   // 풍성한 머리 위에는 조금 높게 얹는다
   h.add(buildHair(c.style,hair,c.hat),hat,buildFace(c.face,c),buildEar(c.acc)); return h;
@@ -64,7 +70,7 @@ function buildPerson(look3){
   const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; if(racket) freeParts(racket); racket=buildRacket(RACKETS[i],look3); racket.scale.setScalar(1.25); holder.add(racket); },
     // a: 게임의 선수 상태, look: 바라볼 방향(라디안), t: 시간
     pose(a,t,look=0){
-      const po=poseOf(a,t); head.userData.face(!!po.glad);
+      const po=poseOf(a,t); head.userData.face(!!po.glad,po.sob,t);
       const sp=Math.hypot(a.vx,a.vy), amp=clamp(sp/6,0,1), r=a.r, f=a.f;
       const idle=a.swing?0:Math.sin(t*5)*.018, bob=Math.abs(Math.sin(a.run))*amp*.07+idle+(po.jump||0), sm=sp>.3?a.vx*r/sp:0, fm=sp>.3?a.vy*f/sp:0;
       if(neck.userData.cape) neck.userData.cape.rotation.x=.1+amp*.5+Math.sin(t*(4+amp*8))*(.03+amp*.06);
@@ -101,6 +107,9 @@ function basePose(a,t){
   const s=a.swing;
   if(a.mood==='cheer') return cheerPose(CHEERS[(a.ult||0)%6],t);
   if(a.mood==='ult') return ultPose(a.k);
+  if(a.mood==='champ'){ const j=Math.abs(Math.sin(t*5))*.1, w=Math.sin(t*10); return {glad:true,hand:[.5,.12,1.58+j],dir:[0,0,1],off:[-.5,.06,1.42+w*.1],turn:0,nod:.06,jump:j}; }   // 트로피 들고 손 흔들기
+  if(a.mood==='cry'){ const s=Math.abs(Math.sin(t*7))*.035, w=Math.sin(t*9)*.025; return {sob:true,hand:[.25+w,.42,1.3-s],dir:[0,0,1],off:[-.25+w,.42,1.3-s],turn:0,bow:-.14,nod:-.05,jump:-.03-s,sway:Math.sin(t*2)*.05}; }                    // 눈가를 비비며 훌쩍
+  if(a.mood==='wail'){ const s=Math.abs(Math.sin(t*6))*.04; return {sob:true,hand:[.36,.16,.72-s],dir:[0,0,1],off:[-.36,.16,.72-s],turn:0,bow:.08,nod:.2+s*2,jump:-.02-s,sway:Math.sin(t*3)*.07}; }                                                  // 고개 들고 엉엉
   if(a.mood==='sad') return {hand:[.3,.12,.62],dir:[.12,.35,-.8],off:[-.3,.12,.6],turn:0,bow:-.22,nod:-.45};
   if(a.mood==='pose'){ const w=Math.sin(t*3)*.03; return {hand:[.42,.2,1.0+w],dir:[.35,.12,1],off:[-.33,.02,.72],turn:-.12}; }
   if(a.toss) return {hand:[.36,-.22,1.2],dir:[.1,-.45,.75],off:[-.15,.35,1.62],turn:-.5,nod:.3};
@@ -217,7 +226,7 @@ function bodyFor(slot,look){
   return q;
 }
 const model=a=>bodyFor(a.slot,a.look);
-const clearBodies=()=>Object.values(bodies).forEach(q=>q.g.removeFromParent());
+const clearBodies=()=>{ awardEnd(); Object.values(bodies).forEach(q=>q.g.removeFromParent()); };
 const ball=blob(M('#e4ff3a',{emissive:'#b7e000',emissiveIntensity:.55}),0,-9,0,.115); dyn.add(ball);
 const spot=mesh(new THREE.CircleGeometry(.16,20),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.35,depthWrite:false}),0,.035,0,false); spot.rotation.x=-Math.PI/2; dyn.add(spot);
 const trail=Array.from({length:18},(_,i)=>{ const m=blob(new THREE.MeshBasicMaterial({color:'#fffbb0',transparent:true,opacity:i/18*.5,depthWrite:false}),0,-9,0,.1); m.castShadow=false; dyn.add(m); return m; });
@@ -234,6 +243,7 @@ function spawn(f){
   if(f.k==='star'){ wave('#fff04a',1.1); burst(18,['#fff04a','#ffffff','#ffb300'],4.4,.1); }
   if(f.k==='special'){ wave('#ff4b3e',2.4); wave('#fff04a',1.5); burst(50,[f.c,'#fff04a','#ffffff'],7,.14); }
   if(f.k==='quake'){ wave(THREE_DUST[PICK.court],4); burst(40,[THREE_DUST[PICK.court],'#8a5a34'],6,.2); }
+  if(f.k==='party') put(36,()=>({p:[f.x+rnd(-.6,.6)*f.w,rnd(3.4,5),f.y+rnd(-1.6,1.2)],v:[rnd(-.4,.4),rnd(-1,0),rnd(-.4,.4)],s:rnd(.07,.12),c:POP[Math.random()*6|0],t:rnd(3,4.5),g:.35,flat:1}));
   if(f.k==='confetti') put(200,()=>({p:[rnd(-9,9),rnd(7,13),rnd(-8,14)],v:[rnd(-1,1),rnd(-1.5,0),rnd(-1,1)],s:rnd(.1,.17),c:POP[Math.random()*6|0],t:rnd(3,5),g:.5,flat:1}));
 }
 const THREE_DUST=['#ffc79a','#bfeaff','#cbb8ff'], dummy=new THREE.Object3D();
@@ -246,19 +256,19 @@ const ICON=['#ff5a8a','#ffd23c','#36b3ff'].map((c,k)=>paint(96,96,g=>{ g.transla
 const icons=Array.from({length:14},(_,i)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON[i%3],transparent:true,depthWrite:false})); s.userData.t=9; s.visible=false; dyn.add(s); return s; }); let iconT=0;
 function updateIcons(dt){
   const a=['point','final','over'].includes(G.phase)&&crew().filter(q=>q.mood==='cheer').sort(()=>Math.random()-.5)[0];
-  if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; s.position.set(a.x+rnd(-.75,.75),rnd(1,1.6),a.y+rnd(-.2,.3)); }
+  if(a&&(iconT-=dt)<0){ iconT=.16; const s=icons.reduce((m,n)=>m.userData.t>n.userData.t?m:n); s.userData={t:0,w:rnd(0,6)}; const at=G.phase==='over'?model(a).g.position:{x:a.x,y:0,z:a.y}; s.position.set(at.x+rnd(-.75,.75),at.y+rnd(1,1.6),at.z+rnd(-.2,.3)); }
   for(const s of icons){ const u=s.userData; u.t+=dt; s.visible=u.t<1.3; if(s.visible){ s.position.y+=dt*.75; s.position.x+=Math.sin(u.t*5+u.w)*dt*.35; s.scale.setScalar(.3*Math.min(1,u.t*6,(1.3-u.t)*4)); } }
 }
 // 머리 위 이름표. 화면에서 늘 같은 크기로 보인다
 const TAGC={me:'#ff4b3e',mate:'#ff8a3d',foe:'#2f8bff',bot:'#5a648ccc'};
 const labels=Array.from({length:4},()=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,sizeAttenuation:false})); s.renderOrder=5; s.visible=false; s.center.set(.5,0); dyn.add(s); return s; });
-function drawLabels(hide){
-  const C=crew(), px=(W<960?22:28), size=2*Math.tan(cam.fov*Math.PI/360)*px/H;
+function drawLabels(hide,fov=cam.fov){
+  const C=crew(), px=(W<960?22:28), size=2*Math.tan(fov*Math.PI/360)*px/H;
   labels.forEach((s,i)=>{ const a=C[i]; s.visible=!!a&&!hide; if(!s.visible) return;
     const text=(G.two&&a.me?(a===G.p?'1P ':'2P '):'')+tagName(a), color=a.me?(a===G.p?TAGC.me:TAGC.foe):!a.nick?TAGC.bot:a.team==='p'?TAGC.mate:TAGC.foe, sig=text+color;
     if(s.userData.sig!==sig){ s.userData.sig=sig; const font='44px Jua,"Noto Sans KR",sans-serif', m=document.createElement('canvas').getContext('2d'); m.font=font; const w=Math.ceil(m.measureText(text).width)+44; s.material.map?.dispose();
       s.material.map=paint(w,76,g=>{ g.fillStyle=color; g.beginPath(); g.roundRect(3,3,w-6,60,30); g.moveTo(w/2-11,62); g.lineTo(w/2,75); g.lineTo(w/2+11,62); g.fill(); g.fillStyle='#fff'; g.font=font; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,35); }); s.material.needsUpdate=true; s.userData.r=w/76; }
-    s.position.set(a.x,2.05*(a.team==='o'?1.3:1),a.y); s.scale.set(size*s.userData.r,size,1); });
+    if(award.on){ const p=model(a).g.position; s.position.set(p.x,p.y+(a.look[4]>3?2.3:2),p.z); } else s.position.set(a.x,2.05*(a.team==='o'?1.3:1),a.y); s.scale.set(size*s.userData.r,size,1); });
 }
 const mark=mesh(new THREE.CircleGeometry(.05,28),new THREE.MeshBasicMaterial({color:'#2a1408',transparent:true,opacity:.8,depthWrite:false}),0,.032,0,false); mark.rotation.x=-Math.PI/2; dyn.add(mark);
 const twins=[-1,1].map(s=>{ const m=blob(new THREE.MeshBasicMaterial({color:'#fff6a0',transparent:true,opacity:.75}),0,-9,0,.12); m.castShadow=false; dyn.add(m); return m; });
@@ -318,11 +328,12 @@ let sceneNow=null;
 function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s.add(dyn); return s; }
 function placePeople(){ clearBodies(); for(const a of crew()){ const q=model(a); q.setRacket(a.racket); q.holder.visible=true; dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
-  const b=G.ball, over=G.phase==='over', rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
+  if(G.phase==='over') return drawAward(dt,t);
+  const b=G.ball, rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, size=G.special==='giant'?3.4:1;
   for(const a of crew()){ const near=a.team==='p';
     const q=model(a); if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
-    const face=(over&&G.games.p>G.games.o)||(party&&hero===G.p); q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
-    const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||over||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
+    const face=party&&hero===G.p; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
+    const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     q.pose(G.phase==='intro'?{...a,mood:'pose'}:a,t,lk);
   }
   ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
@@ -336,13 +347,12 @@ function drawMatch(dt,t,snap){
     const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
     if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
   }else if(party){ const s=innerWidth<760?0:1.3; camTo.set(hero.x-s,1.5,hero.y+5.2); lookTo.set(hero.x-s,innerWidth<760?1.6:1.35,hero.y);
-  }else if(over){ const a=G.games.p>G.games.o?G.p:G.o, s=(innerWidth<760?0:1.15)-(G.duo?.5:0); camTo.set(a.x+s+Math.sin(t*.4)*.4,1.6,a.y+(G.duo?6:5.2)); lookTo.set(a.x+s,innerWidth<760?.2:1.1,a.y); }
-  else { chase(G.p,camTo,lookTo); }
+  }else chase(G.p,camTo,lookTo);
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
-  const split=G.versus&&!rev&&!party&&!over&&G.phase!=='intro'; $('split').hidden=!split;
-  aspect(cam,split?W/2/H:W/H); eyes[1].on=split; drawLabels(!!rev||G.phase==='intro'||party||over);
+  const split=G.versus&&!rev&&!party&&G.phase!=='intro'; $('split').hidden=!split;
+  aspect(cam,split?W/2/H:W/H); eyes[1].on=split; drawLabels(!!rev||G.phase==='intro'||party);
   if(!split){ renderer.render(sceneNow,cam); return; }
   // 대결: 같은 경기장에서 선수들만 반 바퀴 돌려 2P 시점을 만든다
   chase(G.o,camTo,lookTo); const e=eyes[1], k2=e.was?k:1; e.was=true; e.cam.position.lerp(camTo,k2); e.look.lerp(lookTo,k2); e.cam.lookAt(e.look); aspect(e.cam,W/2/H);

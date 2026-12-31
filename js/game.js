@@ -479,8 +479,8 @@ function step(dt){
 function finish(){
   G.phase='over'; G.ball.live=false; const win=G.games.p>G.games.o;
   for(const a of crew()) a.mood=(a.team==='p')===win?'cheer':'sad'; G.hype=6;
-  if(G.duo){ const [a,m]=team(win?'p':'o'); m.x=a.x-1.45; m.y=a.y; } G.fx.push({k:'confetti'}); if(win||G.versus) sound('cheer');
+  G.fx.push({k:'confetti'}); if(win||G.versus) sound('cheer');
   $('endT').textContent=G.versus?(win?'1P 승리!':'2P 승리!'):win?'승리!':'아쉬운 패배';
   $('endS').textContent=`${MODES[PICK.mode].name}${rival()?'':', '+L().name+' 난이도'}, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
-  saveMatch(); showResult(); $('end').hidden=false; $('hud').hidden=true; $('call').classList.remove('show');
+  saveMatch(); showResult(); $('end').hidden=false; $('hud').hidden=$('pause').hidden=true; $('call').classList.remove('show');
 }
