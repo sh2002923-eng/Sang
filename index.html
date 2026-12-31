@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>스매시 테니스</title>
-<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Pick one of six characters, one of five rackets, one of three courts, solo, two players on one keyboard (same team or split-screen versus), or online between computers (1v1, or 2v2 with a waiting room for up to four), and one of four difficulties, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
+<meta name="claude:search" content="A colourful 3D arcade tennis game in Korean with rounded, console-style characters. Build your own character (gender, skin, hair, colours, accessories), spend 20 ability points, choose one of six special shots, one of five rackets, one of three courts, solo, two players on one keyboard (same team or split-screen versus), or online between computers (1v1, or 2v2 with a waiting room for up to four), and one of four difficulties, then move with WASD, press Space for a forehand, Shift for a backhand, Q or E for slices, volley and smash at the net, and fill a gauge for a special shot with a cut-in animation. Close line calls get a slow-motion review. Similar to family sports games and Virtua Tennis.">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -48,8 +48,8 @@
 <section id="menu">
   <header><h1 id="mT">스매시 테니스</h1><ol id="steps"></ol></header>
   <div id="side">
-    <p id="roomI" hidden></p><div id="wearT" hidden><button data-w="hat">모자</button><button data-w="face">얼굴</button><button data-w="tint">옷 색</button></div><div id="cards"></div>
-    <div id="info"><div id="infoH"><h2 id="iN"></h2><button id="dressB" hidden>꾸미기</button><div id="nickBox"><label for="nick1">닉네임</label><input id="nick1" maxlength="8" autocomplete="off" spellcheck="false"><input id="nick2" maxlength="8" autocomplete="off" spellcheck="false" aria-label="2P 닉네임"></div></div><p id="iT"></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> <span id="k1t"></span></p><p id="k2"><b>2P</b> <span id="k2t"></span></p></div><div id="opts"><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div><div id="sets"><button data-n="3">3게임</button><button data-n="4">4게임</button><button data-n="6">6게임</button></div></div></div>
+    <p id="roomI" hidden></p><div id="wearT" hidden></div><div id="cards"></div>
+    <div id="info"><div id="infoH"><h2 id="iN"></h2><button id="randB" hidden>아무거나</button><div id="nickBox"><label for="nick1">닉네임</label><input id="nick1" maxlength="8" autocomplete="off" spellcheck="false"><input id="nick2" maxlength="8" autocomplete="off" spellcheck="false" aria-label="2P 닉네임"></div></div><p id="iT"></p><p id="ptsRow"><b id="left20" hidden></b><button id="evenB" hidden>골고루</button></p><div id="bars"></div><div id="solo"><button data-s="1">이 노트북에 한 명</button><button data-s="2">이 노트북에 두 명</button></div><div id="far"><button data-f="0">노트북 1대 (키보드 같이 쓰기)</button><button data-f="1">노트북 2대 (방 만들기)</button></div><div id="keysInfo"><p><b id="k1">1P</b> <span id="k1t"></span></p><p id="k2"><b>2P</b> <span id="k2t"></span></p></div><div id="opts"><div id="levels"><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button><button data-d="3">최강</button></div><div id="sets"><button data-n="3">3게임</button><button data-n="4">4게임</button><button data-n="6">6게임</button></div></div></div>
     <div id="nav"><button id="back">뒤로</button><button id="join" hidden>방 번호로 들어가기</button><button id="next" class="go">결정</button></div>
     <p id="help">WASD나 화살표로 고르고 Space로 결정, Esc로 뒤로</p>
   </div>
@@ -97,7 +97,7 @@
 <p id="note" role="status" hidden></p><p id="ping" hidden></p>
 <section class="panel win" id="end" hidden><div>
   <h2 id="endT"></h2><p id="endS"></p><div id="stats" class="tb"></div><p id="endR"></p>
-  <button class="go" id="again">한 번 더</button><button class="plain" id="change">캐릭터, 라켓 바꾸기</button>
+  <button class="go" id="again">한 번 더</button><button class="plain" id="change">캐릭터, 능력치, 라켓 바꾸기</button>
 </div></section>
 
 <script src="js/three.min.js"></script>

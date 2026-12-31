@@ -9,8 +9,8 @@ const saveNicks=()=>{ try{ NICK.forEach((v,i)=>localStorage.setItem(['tennis-nic
   e.onchange=()=>{ NICK[i]=cleanNick(e.value)||NICK[i]; if(NICK[1]===NICK[0]) NICK[1]=cleanNick([...NICK[0]].slice(0,NICK_MAX-1).join('')+'2'); saveNicks(); $('nick1').value=NICK[0]; $('nick2').value=NICK[1]; LINK.sent=0; };
   e.onkeydown=k=>{ k.stopPropagation(); if(k.key==='Enter'&&!k.isComposing) e.blur(); }; });
 const flushNick=()=>{ if(document.activeElement?.closest?.('#nickBox')) document.activeElement.blur(); };
-// 머리 위와 점수판에 쓰는 이름. 컴퓨터는 캐릭터 이름
-const tagName=a=>a.nick||CHARS[a.look].name;
+// 머리 위와 점수판에 쓰는 이름. 컴퓨터는 정해 둔 이름
+const tagName=a=>a.nick||botName(a.look);
 
 // ───────── 경기 안의 성적 ─────────
 // 점수를 따낸 마지막 공은 결정구, 아웃이나 네트로 준 점수는 실수

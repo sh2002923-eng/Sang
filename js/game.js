@@ -7,21 +7,23 @@ const CONTACT = .13;      // 키를 누른 뒤 라켓이 공을 맞히는 이상
 const SWING = .5;         // 스윙 동작 길이
 const TOSS_V = 6.4, TOSS_PEAK = TOSS_V/GRAV;
 const SIDE = 1.12;        // 몸에서 라켓 중심까지의 거리
-// 능력치는 1~5. 라켓의 값은 캐릭터 능력치에 더해진다
+// 능력치: 20칸을 네 가지에 나눠 넣는다. 한 가지에 10칸까지. 라켓의 값은 칸 수에 더해진다
 const STATS = [['spd','속도'],['pow','파워'],['tec','정확도'],['rng','범위']];
-const CHARS = [
-  {id:'haru', ult:'불꽃 스트라이크', fx:'fire', name:'하루', type:'만능형',   spd:3,pow:3,tec:3,rng:3, skin:'#ffd0a8', hair:'#4a2c1f', style:'short', shirt:'#ff4b3e', trim:'#ffffff', short:'#27406e', bulk:1},
-  {id:'mina', ult:'회오리 커브', fx:'curve', name:'미나', type:'스피드형', spd:5,pow:2,tec:3,rng:2, skin:'#f3b98c', hair:'#e2662c', style:'pony',  shirt:'#17b6a7', trim:'#ffe14d', short:'#ffffff', bulk:.9, skirt:true},
-  {id:'dan', ult:'대지 강타', fx:'quake',  name:'단',   type:'파워형',   spd:2,pow:5,tec:2,rng:3, skin:'#a86a44', hair:'#20202b', style:'spiky', shirt:'#ffb300', trim:'#2b2b3a', short:'#2b2b3a', bulk:1.18},
-  {id:'sora', ult:'별똥별 분신', fx:'clone', name:'소라', type:'기술형',   spd:3,pow:2,tec:5,rng:2, skin:'#ffdcc2', hair:'#3d4fc4', style:'bob',   shirt:'#ffffff', trim:'#ff7fb0', short:'#ff7fb0', bulk:.92, skirt:true},
-  {id:'gom', ult:'왕곰 발바닥', fx:'giant',  name:'곰곰', type:'철벽형',   spd:1,pow:4,tec:3,rng:5, skin:'#a56a3c', hair:'#a56a3c', style:'bear',  shirt:'#3b82f0', trim:'#ffffff', short:'#ffffff', bulk:1.3},
-  {id:'tori', ult:'깡총 당근샷', fx:'hop', name:'토리', type:'질주형',   spd:5,pow:1,tec:4,rng:3, skin:'#fff4f4', hair:'#fff4f4', style:'rabbit',shirt:'#8c5bea', trim:'#ffe14d', short:'#ffe14d', bulk:.95}];
+const CELLS = 20, CELLMAX = 10, CELLTOP = 12;
+// 필살샷. 능력치와 상관없이 마음대로 고른다
+const ULTS = [
+  {fx:'fire',  name:'불꽃 스트라이크', note:'불붙은 공이 곧게 꽂혀요'},
+  {fx:'curve', name:'회오리 커브',     note:'날아가면서 옆으로 크게 휘어요'},
+  {fx:'quake', name:'대지 강타',       note:'땅을 울리며 높이 튀어요'},
+  {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 보여서 헷갈려요'},
+  {fx:'giant', name:'왕공 폭탄',       note:'공이 엄청나게 커져요'},
+  {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿으면 옆으로 튀어요'}];
 const RACKETS = [
-  {id:'basic',   name:'올라운더', note:'어떤 캐릭터와도 잘 맞는 기본 라켓', spd:0,pow:0,tec:0,rng:0,  a:'#ff4b3e',b:'#ffffff', w:.165,h:.215, gauge:1},
-  {id:'thunder', name:'썬더',     note:'공이 아주 빨라져요. 타이밍은 까다로워요', spd:0,pow:2,tec:-1,rng:0, a:'#ffc400',b:'#25253a', w:.155,h:.22, gauge:1},
-  {id:'focus',   name:'포커스',   note:'타이밍이 조금 어긋나도 정확해요', spd:0,pow:-1,tec:2,rng:0, a:'#2f8bff',b:'#c9f1ff', w:.15,h:.2, gauge:1},
-  {id:'wide',    name:'빅 헤드',  note:'머리가 커서 먼 공도 닿아요', spd:-1,pow:0,tec:0,rng:2, a:'#19b56b',b:'#eaff6b', w:.215,h:.255, gauge:1},
-  {id:'feather', name:'깃털',     note:'가벼워서 빨리 뛰고, 필살 게이지가 빨리 차요', spd:1,pow:-1,tec:0,rng:0, a:'#ff7fc4',b:'#ffffff', w:.16,h:.21, gauge:1.6}];
+  {id:'basic',   name:'올라운더', note:'누구에게나 잘 맞는 기본 라켓', spd:0,pow:0,tec:0,rng:0,  a:'#ff4b3e',b:'#ffffff', w:.165,h:.215, gauge:1},
+  {id:'thunder', name:'썬더',     note:'공이 아주 빨라져요. 타이밍은 까다로워요', spd:0,pow:5,tec:-2,rng:0, a:'#ffc400',b:'#25253a', w:.155,h:.22, gauge:1},
+  {id:'focus',   name:'포커스',   note:'타이밍이 조금 어긋나도 정확해요', spd:0,pow:-2,tec:5,rng:0, a:'#2f8bff',b:'#c9f1ff', w:.15,h:.2, gauge:1},
+  {id:'wide',    name:'빅 헤드',  note:'머리가 커서 먼 공도 닿아요', spd:-2,pow:0,tec:0,rng:5, a:'#19b56b',b:'#eaff6b', w:.215,h:.255, gauge:1},
+  {id:'feather', name:'깃털',     note:'가벼워서 빨리 뛰고, 필살 게이지가 빨리 차요', spd:3,pow:-2,tec:0,rng:0, a:'#ff7fc4',b:'#ffffff', w:.16,h:.21, gauge:1.6}];
 const COURTS = [
   {name:'클레이 스타디움', note:'햇살 좋은 낮'},
   {name:'바닷가 코트', note:'야자수와 파도'},
@@ -36,9 +38,10 @@ const MODES = [
 // 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
-const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1, games:6, hat:0, face:0, tint:0, hat2:0, face2:0, tint2:0};
-const stat = (k,c,r) => clamp(CHARS[c][k]+RACKETS[r][k],1,6);
-const total = (k,a) => stat(k,a.look,a.racket);
+const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0];             // 처음 차림. 순서는 wear.js의 PARTS
+const PICK = {mode:0, racket:0, racket2:0, court:0, here:1, games:6, look:PICK0, look2:[1,2,8,'#f07a28',0,0,0,'#36b3ff',1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
+const cells = (pts,r) => STATS.map(([k],i)=>clamp(pts[i]+RACKETS[r][k],0,CELLTOP));
+const total = (k,a) => 1+.4*cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)];
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
 const SPIN = {
   top:   {g:11,  up:.76, go:.8,  name:'스트로크'},
@@ -58,7 +61,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t;
 const rnd = (a,b) => a+Math.random()*(b-a);
 
 // ───────── 상태 ─────────
-const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:0, racket:0, dir:0, yaw:0, ready:null, prep:0, gauge:0, stam:1, dash:false, tap:''});
+const person = (team,me=false) => ({me, team, x:0, y:0, r:team==='p'?1:-1, f:team==='p'?-1:1, home:1, net:false, vx:0, vy:0, run:0, swing:null, toss:false, mood:'', look:PICK0, racket:0, pts:PICK.pts, ult:0, dir:0, yaw:0, ready:null, prep:0, gauge:0, stam:1, dash:false, tap:''});
 const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   duo:false, sv:0, recv:null, weak:false,
   p:person('p',true), o:person('o'), q:person('p'), u:person('o'),   // 나, 상대, 파트너, 상대 2
@@ -67,6 +70,7 @@ const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   last:null, bounces:0, isServe:false, netHit:false, rally:0, best:0, land:null, plan:null, fx:[],
   two:false, versus:false, special:false, slow:0, shake:0, hype:0,
   cine:null, review:null, close:null, hist:[], winner:'', dead:false, wait:null};
+for(const k of ['p','o','q','u']) G[k].slot=k;                    // 3D 몸을 넣어 둘 자리
 const isMe = a => a.me;
 // 같은 방향을 빠르게 두 번 누르면 대시. 누르고 있는 동안, 힘이 남은 만큼 달린다
 const DASH={gap:280, speed:1.65, use:1.1, rest:2.2, min:.3};
@@ -104,16 +108,14 @@ function drawBoard(){
 // ───────── 경기 진행 ─────────
 function newMatch(){
   G.duo=[1,2,5].includes(PICK.mode); G.two=pair(); G.versus=PICK.mode===3; G.sv=0; G.cine=null;
-  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{to:null,swSeen:0,alt:0,me:false,remote:false}); G.p.me=true; G.q.me=G.duo&&G.two; G.o.me=G.versus; G.o.remote=G.u.remote=netOn(); for(const a of [G.p,G.o,G.q,G.u]) a.gauge=0;
-  G.p.look=PICK.char; G.p.racket=PICK.racket;
-  const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(G.two&&i===PICK.char2)).sort(()=>Math.random()-.5);
-  for(const a of [G.o,G.q,G.u]){ a.look=rest.pop(); a.racket=Math.floor(Math.random()*RACKETS.length); }
-  if(G.two) Object.assign(G.versus?G.o:G.q,{look:PICK.char2,racket:PICK.racket2});
-  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',wear:0,won:0,lost:0}); G.by=null; Object.assign(G.p,{nick:NICK[0],wear:wearOf('')}); if(G.two) Object.assign(G.versus?G.o:G.q,{nick:NICK[1],wear:wearOf(2)});
+  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{to:null,swSeen:0,me:false,remote:false}); G.p.me=true; G.q.me=G.duo&&G.two; G.o.me=G.versus; G.o.remote=G.u.remote=netOn(); for(const a of [G.p,G.o,G.q,G.u]) a.gauge=0;
+  const rest=[...BOTS].sort(()=>Math.random()-.5);
+  for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',won:0,lost:0,look:rest.pop().look,racket:Math.floor(Math.random()*RACKETS.length),pts:[5,5,5,5],ult:Math.floor(Math.random()*ULTS.length)});
+  const mine=(a,n,i)=>Object.assign(a,{look:PICK['look'+n],racket:PICK['racket'+n],pts:PICK['pts'+n],ult:PICK['ult'+n],nick:NICK[i]}); G.by=null; mine(G.p,'',0); if(G.two) mine(G.versus?G.o:G.q,2,1);
   if(hubOn()) castHub();
   else if(netOn()){
-    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.wear]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } [G.q.look,G.q.racket]=LINK.mate; G.sv=LINK.host?0:1;
-    for(const a of team('o')) a.alt=team('p').some(m=>m.look===a.look)?1:0;        // 상대와 같은 캐릭터를 골랐으면 옷 색을 바꾼다
+    [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.ult]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } G.sv=LINK.host?0:1;
+    if(!G.two) [G.q.look,G.q.racket]=LINK.mate;
   }
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
   if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
@@ -190,7 +192,7 @@ function hitServe(a){
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
-const power = a => 1.12-.04*total('pow',a);
+const power = a => 1.15-.05*total('pow',a);
 function charge(a,n){
   const was=a.gauge; a.gauge=Math.min(100,a.gauge+n*RACKETS[a.racket].gauge);
   if(was<100&&a.gauge>=100) sound('full');
@@ -238,10 +240,10 @@ function trySwing(a){
   if(on<(over?-1.1:-.35)){ s.why=s.kind==='fore'?'공이 왼쪽이에요. 백핸드로 치세요':'공이 오른쪽이에요. 포핸드로 치세요'; return; }
   if(on>1.72+.11*total('rng',a)||b.z>(over?3.2:2.7)){ s.why='공이 너무 멀어요'; return; }
   // err > 0: 일찍 휘두름, err < 0: 늦게 휘두름
-  const err=s.t-CONTACT-dy/v, e=Math.abs(err), k=(rival()?.88:L().win)*(.76+.08*total('tec',a))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim(a);
+  const err=s.t-CONTACT-dy/v, e=Math.abs(err), k=(rival()?.88:L().win)*(.88+.04*total('tec',a))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim(a);
   G.by=a; s.hit=true; s.style=style; G.isServe=false;
   const pull=err*10/k*(s.kind==='fore'?-1:1);                    // 빠르면 당겨지고 늦으면 밀린다
-  const sp=a.gauge>=100&&q<2, ult=CHARS[a.look], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
+  const sp=a.gauge>=100&&q<2, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:RACKETS[a.racket].a,...pos()});
   if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); }
   G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
@@ -255,7 +257,7 @@ function trySwing(a){
   if(!sp&&(G.level||rival())&&e>.15*k&&by>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
   sound(sp?'charge':q&&!over?'hit':'good');
   const nm=SPIN[spin].name;
-  tag(sp?ult.ult+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):style==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
+  tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):style==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
 }
 // 공이 날아가는 동안 누가 어디서 받을지 미리 정한다 (t: 받는 팀)
 const brain = a => a.team==='o'&&PICK.mode!==5?L():MATE;

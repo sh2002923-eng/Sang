@@ -13,15 +13,14 @@ const flipSv = i => i^1;
 const r2 = v => Math.round(v*1000)/1000;
 // 상대가 보낸 값은 믿지 않고 범위를 확인해서 쓴다
 const num = (v,a,b,d=0) => typeof v==='number'&&isFinite(v)?clamp(v,a,b):d;
+const cleanUlt = v => Math.round(num(v,0,ULTS.length-1));
 const oneOf = (v,list) => list.includes(v)?v:list[0];
 
 // ───────── 상대 찾기 ─────────
 function lobbyText(title,text){ $('lobT').textContent=title; $('lobS').textContent=text; }
 async function enterLobby(){
   flushNick();
-  const rest=CHARS.map((_,i)=>i).filter(i=>i!==PICK.char&&!(pair()&&i===PICK.char2));
-  LINK.mate=pair()?[PICK.char2,PICK.racket2]:[rest[Math.floor(Math.random()*rest.length)],Math.floor(Math.random()*RACKETS.length)];
-  LINK.bots=CHARS.map((_,i)=>[i,Math.floor(Math.random()*RACKETS.length)]).sort(()=>Math.random()-.5);
+  LINK.bots=BOTS.map(b=>[b.look,Math.floor(Math.random()*RACKETS.length)]).sort(()=>Math.random()-.5); LINK.mate=pair()?[PICK.look2,PICK.racket2]:LINK.bots[0];
   Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();
   $('codeBox').hidden=$('room4').hidden=true; LINK.drew=''; lobbyText('연결하는 중','잠시만 기다려 주세요');
   if(!LINK.room){
@@ -39,7 +38,7 @@ const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼거나 이미 경기 중�
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
 function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
-const team2 = () => [[PICK.char,PICK.racket,NICK[0],wearOf('')],[...(LINK.mate||[0,0]).slice(0,2),pair()?NICK[1]:'',pair()?wearOf(2):0]];
+const team2 = () => [[PICK.look,PICK.racket,NICK[0],PICK.ult],pair()?[PICK.look2,PICK.racket2,NICK[1],PICK.ult2]:[...(LINK.mate||[PICK0,0]),'',0]];
 function matchUp(all){
   const me=all.find(p=>p.sameTab); if(!me) return; LINK.id=me.peer; if(useCode()) for(const p of all) if(!p.sameTab) hearLog(p.peer,p.presence.g);
   // 상대가 한발 먼저 시작했으면 바로 따라 들어간다
@@ -51,7 +50,7 @@ function matchUp(all){
     LINK.peer=''; LINK.key='';
     const code=LINK.room.code; if(code){
       if(LINK.guest) lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.');
-      else if(all.some(p=>!p.sameTab&&p.presence.g?.st==='pick')) lobbyText('친구가 들어왔어요','캐릭터와 라켓을 고르고 있어요. 다 고르면 바로 시작해요.');
+      else if(all.some(p=>!p.sameTab&&p.presence.g?.st==='pick')) lobbyText('친구가 들어왔어요','캐릭터, 능력치, 라켓을 고르고 있어요. 다 고르면 바로 시작해요.');
       else lobbyText(`방 번호 ${code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.');
       return;
     }
@@ -65,8 +64,8 @@ function matchUp(all){
   if(g.w===me.peer&&LINK.key&&g.k===LINK.key) startNet(g);
 }
 function startNet(g){
-  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2]),cleanWear(e?.[3])];
-  LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||=CHARS[LINK.foe[0][0]].name; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
+  const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2]),cleanUlt(e?.[3])];
+  LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||='상대';
   Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
@@ -127,7 +126,7 @@ const HEAR={
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
     a.ready=null; a.dir=heading(a,-num(d.l?.[0],-20,20),-num(d.l?.[1],-20,20),b.x,b.y);
     Object.assign(G,{last:'o',bounces:0,netHit:false,land:{x:-num(d.l?.[0],-20,20),y:-num(d.l?.[1],-20,20)},rally:Math.round(num(d.n,1,999,1)),phase:'rally',isServe:!!d.v,review:null,close:null,hist:[],missWhy:'',weak:false}); G.best=Math.max(G.best,G.rally);
-    G.special=CHARS.some(c=>c.fx===d.f)?d.f:false;
+    G.special=ULTS.some(c=>c.fx===d.f)?d.f:false;
     LINK.late=Math.min(.4,LINK.rtt/2+.02); LINK.hold=0;
     if(G.special){ G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } G.fx.push({k:G.special?'special':'hit',c:RACKETS[a.racket].a,...pos()}); sound(G.special?'charge':'hit');
     makePlan('p'); if(G.plan){ G.plan.at-=LINK.late; G.plan.go-=LINK.late; }

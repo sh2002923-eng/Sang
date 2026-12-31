@@ -3,55 +3,68 @@ let step3=0, pics={modes:[],chars:[],rackets:[],courts:[]};
 const BGC=['#ffd3cf','#c9f3ec','#ffe9a8','#dfe3ff','#cfe3ff','#e6d9ff'], BGR=['#ffe0dc','#fff0b8','#d6e9ff','#d5f5e2','#ffe0f1'];
 const STEPS={
   mode:   {key:'mode',   tab:'모드',   title:'누구와 할까요?', list:MODES, pic:'modes', bg:['#ffd3cf','#cfe3ff','#ffe9a8','#e6d9ff','#c9f3ec','#ffd9ea'], cols:3},
-  char:   {key:'char',   tab:'캐릭터', title:'캐릭터 고르기', list:CHARS,   pic:'chars',   bg:BGC, cols:3, who:1},
-  racket: {key:'racket', tab:'라켓',   title:'라켓 고르기',   list:RACKETS, pic:'rackets', bg:BGR, cols:3, who:1},
-  char2:  {key:'char2',  tab:'2P 캐릭터', title:'2P 캐릭터 고르기', list:CHARS,   pic:'chars',   bg:BGC, cols:3, who:2},
-  racket2:{key:'racket2',tab:'2P 라켓',   title:'2P 라켓 고르기',   list:RACKETS, pic:'rackets', bg:BGR, cols:3, who:2},
   court:  {key:'court',  tab:'코트',   title:'코트 고르기',   list:COURTS,  pic:'courts',  bg:['#fff','#fff','#fff'], cols:3}};
-// 꾸미기는 캐릭터 단계 안에서 열고 닫는다. 2P는 이름 뒤에 2가 붙는다
-for(const n of ['','2']) for(const [k,title,list] of [['hat','모자 고르기',HATS],['face','얼굴 꾸미기',FACES],['tint','옷 색 고르기',TINTS]]) STEPS[k+n]={key:k+n,title,list,wear:k,bg:list.map((_,i)=>BGC[i%6]),cols:4,who:n?2:1};
-let dressing='';
+// 선수마다 고르는 것. 2P는 이름 뒤에 2가 붙는다. 캐릭터 단계는 꾸미기 탭(PARTS) 하나하나가 목록이다
+for(const n of ['','2']){
+  const p=n?'2P ':'', who=n?2:1;
+  STEPS['look'+n]={tab:p+'캐릭터'};
+  STEPS['ult'+n]={key:'ult'+n,tab:p+'능력치',title:p+'능력치와 필살샷',list:ULTS,pic:'ults',bg:['#ffe0c2','#c9f3ec','#f0dcc8','#e6d9ff','#d3efdc','#e3f5cf'],cols:3,who,skill:true};
+  STEPS['racket'+n]={key:'racket'+n,tab:p+'라켓',title:p+'라켓 고르기',list:RACKETS,pic:'rackets',bg:BGR,cols:3,who};
+  for(const q of PARTS) STEPS[q.k+n]={key:q.k+n,title:p+'캐릭터 꾸미기',list:q.list,part:q,bg:BGC,cols:q.k==='skin'||q.free?8:6,who};
+}
+let partTab='sex', homeStop=false;                                // 열려 있는 꾸미기 탭, 홈에서 바로 꾸미기를 열었는지
+const looking=()=>flow()[step3].startsWith('look');
+const picked=s=>s.part?partIndex(s.part,PICK[s.who===2?'look2':'look']):PICK[s.key];
+const savePick=()=>{ try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} };
 const staying=()=>LINK.state==='pick';                            // 방에 들어가 있는 채로 캐릭터를 고르는 중
-const flow=()=>staying()?(pair()?['char','racket','char2','racket2']:['char','racket']):pair()?['mode','char','racket','char2','racket2','court']:['mode','char','racket','court'];
-const now=()=>STEPS[dressing||flow()[step3]];
-function openDress(k){ audioOn(); sound('move'); const n=now().who===2?'2':''; openStep(step3,k+n); }
-const cardPic=(s,i)=>!s.wear?pics[s.pic][i]||'':s.wear==='tint'?swatch(i):facePic(PICK[s.who===2?'char2':'char'],s.wear==='face'?i*10:i);
-const taken=(s,i)=>s.key==='char2'?i===PICK.char:s.key==='mode'&&i===3&&TOUCH;               // 2P는 1P와 다른 캐릭터를 고른다
+const MINE=['look','ult','racket'], YOURS=MINE.map(k=>k+'2');
+const flow=()=>[...staying()?[]:['mode'],...MINE,...pair()?YOURS:[],...staying()?[]:['court']];
+const now=()=>{ const k=flow()[step3]; return STEPS[k.startsWith('look')?partTab+k.slice(4):k]; };
+function openPart(k){ audioOn(); sound('move'); partTab=k; openStep(step3); }
+const cardPic=(s,i)=>s.part?partPic(s.part,PICK[s.who===2?'look2':'look'],i):pics[s.pic]?.[i]||'';
+const taken=(s,i)=>s.key==='mode'&&i===3&&TOUCH;
 const idle=()=>['menu','over'].includes(G.phase);
 
+const ptsOf=s=>PICK[s.who===2?'pts2':'pts'], spare=p=>CELLS-p.reduce((a,b)=>a+b,0);
 function drawBars(s){
-  const c=s.who===2?PICK.char2:PICK.char, r=s.who===2?PICK.racket2:PICK.racket, withR=s.list===RACKETS;
-  $('bars').innerHTML=STATS.map(([k,n])=>{
-    const base=CHARS[c][k], v=withR?stat(k,c,r):base;
-    return `<div class="bar" aria-label="${n} ${v}"><span>${n}</span><div>${[1,2,3,4,5,6].map(i=>`<i class="${i<=Math.min(base,v)?'f':i<=v?'up':i<=base?'down':''}"></i>`).join('')}</div></div>`;
+  const p=ptsOf(s), left=spare(p), all=cells(p,PICK[s.who===2?'racket2':'racket']), top=s.skill?CELLMAX:CELLTOP;
+  $('bars').className=s.skill?'edit':''; $('left20').hidden=!s.skill; $('left20').textContent=left?`${left}칸 남았어요`:'20칸 모두 썼어요'; $('left20').classList.toggle('some',!!left);
+  $('bars').innerHTML=STATS.map(([k,n],i)=>{
+    const base=p[i], v=s.skill?base:all[i], bar=Array.from({length:top},(_,j)=>`<i class="${j<Math.min(base,v)?'f':j<v?'up':j<base?'down':''}"></i>`).join('');
+    return `<div class="bar" aria-label="${n} ${v}칸"><span>${n}</span>${s.skill?`<button data-p="${i}" data-d="-1" aria-label="${n} 줄이기" ${base?'':'disabled'}>−</button>`:''}<div style="--n:${top}">${bar}</div>${s.skill?`<button data-p="${i}" data-d="1" aria-label="${n} 늘리기" ${left&&base<CELLMAX?'':'disabled'}>+</button>`:''}<b>${v}</b></div>`;
   }).join('');
 }
+// 능력치 한 칸을 넣거나 뺀다
+function spend(i,d){
+  const s=now(), k=s.who===2?'pts2':'pts', p=[...PICK[k]]; if(!s.skill) return; if(d>0?!spare(p)||p[i]>=CELLMAX:!p[i]){ sound('back'); return; }
+  p[i]+=d; PICK[k]=p; sound('move'); savePick(); drawBars(s);
+}
 function showInfo(){
-  const s=now(), it=s.list[PICK[s.key]];
-  $('iN').textContent=it.name; $('iT').textContent=s.list===CHARS?`${it.type}, 필살샷 「${it.ult}」`:it.note;
-  $('bars').hidden=!s.who||!!s.wear; $('dressB').hidden=s.list!==CHARS; $('wearT').hidden=!s.wear; document.querySelectorAll('#wearT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===s.wear)); $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('sets').hidden=s.key!=='court'; document.querySelectorAll('#sets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===PICK.games)); $('solo').hidden=TOUCH||PICK.mode!==5||(staying()?step3>0:s.key!=='mode');  $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=TOUCH||s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who&&!s.wear) drawBars(s);
+  const s=now(), at=picked(s), it=s.list[at]||{name:'직접 고른 색',note:'마음에 드는 색으로 바꿔 보세요'}, look=looking();
+  $('iN').textContent=it.name; $('iT').textContent=it.note;
+  $('bars').hidden=!s.who||look; $('randB').hidden=$('wearT').hidden=!look; $('evenB').hidden=!s.skill; $('left20').hidden=!s.skill; document.querySelectorAll('#wearT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===partTab)); $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('sets').hidden=s.key!=='court'; document.querySelectorAll('#sets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===PICK.games)); $('solo').hidden=TOUCH||PICK.mode!==5||(staying()?step3>0:s.key!=='mode');  $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=TOUCH||s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who&&!look) drawBars(s);
   $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair(); $('nickBox').hidden=!(s.key==='mode'||(staying()&&step3===0)); $('nick2').hidden=!pair(); labelKeys();
-  document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===PICK[s.key]));
-  $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&STEPS[k].who===1?'1P ':''}${STEPS[k].tab}</li>`).join('');
+  document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===(at<0?s.list.length:at)));
+  $('steps').hidden=homeStop; $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&MINE.includes(k)?'1P ':''}${STEPS[k].tab}</li>`).join('');
   $('mT').textContent=(pair()&&s.who===1?'1P ':'')+s.title;
 }
-function openStep(n,dress=''){
-  step3=n; dressing=dress; $('menu').classList.toggle('dress',!!dress); const s=now(); demoP=s.who||1;
-  if(PICK.char2===PICK.char) PICK.char2=(PICK.char+1)%CHARS.length;
+function openStep(n){
+  step3=n; const look=looking(), s=now(), dots=s.part&&(s.part.free||s.part.k==='skin'); $('menu').classList.toggle('dress',look); $('menu').classList.toggle('skill',!!s.skill); demoP=s.who||1;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
-  $('cards').innerHTML=s.list.map((it,i)=>`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i]}" ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}"><span>${it.name}${taken(s,i)?s.who?' (1P)':' (키보드용)':''}</span></button>`).join('');
-  $('back').textContent=n===0&&!dress?staying()?'나가기':'홈':'뒤로'; $('next').textContent=dress?'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
+  $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${it.c}" aria-label="${it.name}"></button>`:`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
+    +(s.part?.free?`<label class="card dot any" aria-label="색 직접 고르기"><input type="color" id="anyC" value="${PICK[s.who===2?'look2':'look'][s.part.at]}">직접</label>`:'');
+  $('back').textContent=homeStop||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
+function setPart(s,v){ const k=s.who===2?'look2':'look'; PICK[k]=partSet(s.part,PICK[k],v); showInfo(); showDemo(); savePick(); }
 function choose(i,dir=1){
-  const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n;
-  const same=PICK[s.key]===i; PICK[s.key]=i; showInfo();
-  if(!same) sound('move'); if(s.wear) showDemo(); else if(s.who) showDemo(s.list===CHARS&&i%2?'back':'fore');
-  try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{}
+  const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n; if(picked(s)!==i) sound('move');
+  if(s.part){ setPart(s,partValue(s.part,i)); return; }
+  PICK[s.key]=i; showInfo(); if(s.who) showDemo(i%2?'back':'fore'); savePick();
 }
-function confirmStep(){ flushNick(); audioOn(); sound('ok'); if(dressing) homeDress?goHome():openStep(step3); else if(step3<flow().length-1) openStep(step3+1); else if(online()) enterLobby(); else begin(); }
-function goBack(){ if(dressing){ sound('back'); homeDress?goHome():openStep(step3); } else if(step3===0&&staying()){ sound('back'); openMenu(0); } else if(step3>0){ sound('back'); openStep(step3-1); } else{ sound('back'); goHome(); } }
+function confirmStep(){ flushNick(); audioOn(); sound('ok'); if(homeStop) goHome(); else if(step3<flow().length-1) openStep(step3+1); else if(online()) enterLobby(); else begin(); }
+function goBack(){ sound('back'); if(homeStop) goHome(); else if(step3===0&&staying()) openMenu(0); else if(step3>0) openStep(step3-1); else goHome(); }
 function openMenu(n=0,stay=false){
-  leaveHome(); homeDress=false;
+  leaveHome(); homeStop=false;
   if(!stay) leaveNet();
   G.phase='menu'; G.paused=false; G.cine=G.review=null; $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
   $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
@@ -68,7 +81,7 @@ function dressMatch(){
   const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b'][court]);   // 화면 밖 띠도 코트 바닥색으로
   shown=null; placePeople(); P.length=0;
   document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
-  $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look,G.p.wear); $('fO').src=facePic(G.o.look,G.o.wear); drawMatch(0,G.time,true);
+  $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look); $('fO').src=facePic(G.o.look); drawMatch(0,G.time,true);
 }
 function setPause(on){
   if(idle()) return;
@@ -79,7 +92,7 @@ function setPause(on){
 let prev=0, acc=0, clock=0; const pv=new V3();
 function hud(){
   const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
-  $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild, c=CHARS[a.look]; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=tagName(a)+(G.duo?', '+tagName(m):''); w.children[1].textContent=G.duo?(!mine?'상대 팀':G.two?'1P와 2P':'나와 파트너'):`${c.name}, ${c.type}, ${RACKETS[a.racket].name} 라켓`; }
+  $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=tagName(a)+(G.duo?', '+tagName(m):''); w.children[1].textContent=G.duo?(!mine?'상대 팀':G.two?'1P와 2P':'나와 파트너'):`${a.nick?`필살샷 「${ULTS[a.ult].name}」, `:''}${RACKETS[a.racket].name} 라켓`; }
   const p2=G.versus?G.o:G.q, all=G.two?[G.p,p2]:[G.p];
   all.forEach((a,i)=>{
     const n=i?'2':'';
@@ -104,8 +117,8 @@ function frame(now){
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
   else if(G.cine){
-    if(!halted()) G.cine.t+=dt; const c=CHARS[G.cine.who.look], k=G.cine.t/CINE;
-    $('ult').hidden=k<.2; $('ult').firstElementChild.textContent=(G.two?nameOf(G.cine.who)+' ':'')+c.name; $('ult').lastElementChild.textContent=c.ult; $('ult').style.setProperty('--u',c.shirt==='#ffffff'?c.trim:c.shirt);
+    if(!halted()) G.cine.t+=dt; const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
+    $('ult').hidden=k<.2; $('ult').firstElementChild.textContent=tagName(G.cine.who); $('ult').lastElementChild.textContent=c.name; $('ult').style.setProperty('--u',ULTC[c.fx][0]);
     $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0;
     hud(); if(k>=1){ G.cine=null; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock); } else drawCine(clock);
   }else{
@@ -128,7 +141,9 @@ addEventListener('keydown',e=>{
   if(!$('lobby').hidden){ if(c==='Escape') cancelLobby(); else if(!$('room4').hidden){ const t={KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1}[c]; if(t!==undefined&&!e.repeat) askTeam(t); } return; }
   if(atHome){ if((c==='Space'||c==='Enter')&&!onButton()&&!e.repeat){ e.preventDefault(); $('homeGo').onclick(); } return; }
   if(G.phase==='menu'){
-    const s=now(), n=PICK[s.key], w=s.cols, go={KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1,KeyW:-w,ArrowUp:-w,KeyS:w,ArrowDown:w}[c];
+    const s=now(), n=picked(s), w=s.cols, num=/^Digit([1-4])$/.exec(c); if(num&&s.skill){ spend(num[1]-1,e.shiftKey?-1:1); return; }
+    if(c==='Tab'&&looking()){ e.preventDefault(); const i=PARTS.findIndex(p=>p.k===partTab); openPart(PARTS[(i+(e.shiftKey?PARTS.length-1:1))%PARTS.length].k); return; }
+    const go={KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1,KeyW:-w,ArrowUp:-w,KeyS:w,ArrowDown:w}[c];
     if(go){ e.preventDefault(); const t=n+go; if(Math.abs(go)===1||(t>=0&&t<s.list.length)) choose(t,Math.sign(go)); document.activeElement.blur(); }
     else if((c==='Space'||c==='Enter'||c==='PageUp')&&!onButton()){ e.preventDefault(); if(!e.repeat) confirmStep(); }
     else if(c==='Escape') goBack();
@@ -144,13 +159,17 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPause(
 // 크기가 정말 바뀌었을 때만 맞춘다. 눕힌 뒤 늦게 바뀌는 폰이 있어서 조금 뒤에 한 번씩 더 본다
 const refit=()=>{ if(innerHeight!==seenH||(innerWidth!==seenW&&!strip.on)) resize(); };
 addEventListener('resize',refit); addEventListener('orientationchange',()=>{ setTimeout(()=>{ stripEnd(); setTimeout(resize,150); },300); for(const t of [100,1000,1600]) setTimeout(refit,t); });
-$('cards').onclick=e=>{ const b=e.target.closest('.card'); if(b){ audioOn(); choose(+b.dataset.i); b.blur(); } };
+$('cards').onclick=e=>{ const b=e.target.closest('button.card'); if(b){ audioOn(); choose(+b.dataset.i); b.blur(); } };
 $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').onclick=e=>{ e.currentTarget.blur(); goBack(); };
 $('homeGo').onclick=()=>{ audioOn(); sound('ok'); openMenu(0); document.activeElement.blur(); };
 $('homeJoin').hidden=!useCode(); $('homeJoin').onclick=()=>$('join').onclick();
-$('homeDress').onclick=()=>{ openMenu(flow().indexOf('char')); homeDress=true; openDress('hat'); };
+$('homeDress').onclick=()=>{ audioOn(); sound('ok'); openMenu(flow().indexOf('look')); homeStop=true; openStep(step3); };
 $('toHome').onclick=()=>{ sound('back'); goHome(); };
-$('dressB').onclick=e=>{ e.currentTarget.blur(); openDress('hat'); }; $('wearT').onclick=e=>{ if(e.target.dataset.w){ e.target.blur(); openDress(e.target.dataset.w); } };
+$('wearT').innerHTML=PARTS.map(p=>`<button data-w="${p.k}">${p.tab}</button>`).join(''); $('wearT').onclick=e=>{ if(e.target.dataset.w){ e.target.blur(); openPart(e.target.dataset.w); } };
+$('randB').onclick=e=>{ e.currentTarget.blur(); sound('ok'); PICK[now().who===2?'look2':'look']=anyLook(); savePick(); openStep(step3); };
+$('evenB').onclick=e=>{ e.currentTarget.blur(); const s=now(); PICK[s.who===2?'pts2':'pts']=STATS.map(()=>CELLS/STATS.length); sound('ok'); savePick(); drawBars(s); };
+$('bars').onclick=e=>{ const b=e.target.closest('button'); if(b){ const {p,d}=b.dataset; spend(+p,+d); $('bars').querySelector(`[data-p="${p}"][data-d="${d}"]`)?.blur(); } };
+$('cards').oninput=e=>{ if(e.target.id==='anyC') setPart(now(),e.target.value.toLowerCase()); };
 $('levels').onclick=e=>{ if(e.target.dataset.d){ pickLevel(+e.target.dataset.d); sound('move'); e.target.blur(); } };
 $('sets').onclick=e=>{ if(e.target.dataset.n){ PICK.games=+e.target.dataset.n; sound('move'); showInfo(); try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} e.target.blur(); } };
 $('again').onclick=()=>online()?enterLobby():begin();
@@ -183,7 +202,7 @@ $('c').onpointerup=$('c').onpointercancel=$('c').onlostpointercapture=e=>{ if(e.
 
 // ───────── 시작 ─────────
 let level=1;
-try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list} of Object.values(STEPS)) if(list[s[key]]) PICK[key]=s[key]; PICK.here=s.here===2?2:1; if(SETS.includes(s.games)) PICK.games=s.games; PICK.far=s.far===1?1:0; }catch{}
+try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list,part} of Object.values(STEPS)) if(key&&!part&&list[s[key]]) PICK[key]=s[key]; for(const n of ['','2']){ if(Array.isArray(s['look'+n])) PICK['look'+n]=cleanLook(s['look'+n]); const p=s['pts'+n]; if(Array.isArray(p)&&p.length===4&&p.every(v=>Number.isInteger(v)&&v>=0&&v<=CELLMAX)&&spare(p)>=0) PICK['pts'+n]=p; } PICK.here=s.here===2?2:1; if(SETS.includes(s.games)) PICK.games=s.games; PICK.far=s.far===1?1:0; }catch{}
 if(TOUCH){ PICK.here=1; PICK.far=1; if(PICK.mode===3) PICK.mode=0; }
 pickLevel(LEVELS[level]?level:1); goHome(); resize(); 
 const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
@@ -192,5 +211,5 @@ font.then(()=>{                                                  // 광고판 �
   // 페이지가 새 버전으로 바뀌어도 점수를 이어 간다
   const hot=window.claude?.hot;
   hot?.snapshot?.(()=>['menu','over','final'].includes(G.phase)||netOn()?{}:{pts:G.pts,games:G.games,server:G.server,level:G.level,best:G.best,pick:PICK,sv:G.sv,looks:[G.o,G.q,G.u].map(a=>[a.look,a.racket])});
-  hot?.ready?.(d=>{ if(!d?.pts||!d.pick) return; Object.assign(PICK,d.pick); pickLevel(d.level); begin(); d.looks?.forEach(([l,r],i)=>Object.assign([G.o,G.q,G.u][i],{look:l,racket:r})); Object.assign(G,{pts:d.pts,games:d.games,sv:d.sv||0,best:d.best}); setupServe(); dressMatch(); setPause(true); });
+  hot?.ready?.(d=>{ if(!d?.pts||!d.pick) return; Object.assign(PICK,d.pick); pickLevel(d.level); begin(); d.looks?.forEach(([l,r],i)=>Array.isArray(l)&&Object.assign([G.o,G.q,G.u][i],{look:l,racket:r})); Object.assign(G,{pts:d.pts,games:d.games,sv:d.sv||0,best:d.best}); setupServe(); dressMatch(); setPause(true); });
 });
