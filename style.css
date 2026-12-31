@@ -33,8 +33,9 @@ h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
 .bar .f{background:var(--sky)}.bar .up{background:#22c17a}.bar .down{background:#ffb8b1}
 #levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 #solo,#far{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-#solo button,#far button,#levels button{background:#eaf1ff;border-radius:14px}
-#solo [aria-pressed=true],#far [aria-pressed=true],#levels [aria-pressed=true]{background:var(--ink);color:#fff}
+#sets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#solo button,#far button,#levels button,#sets button{background:#eaf1ff;border-radius:14px}
+#solo [aria-pressed=true],#far [aria-pressed=true],#levels [aria-pressed=true],#sets [aria-pressed=true]{background:var(--ink);color:#fff}
 #nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
 #nav #back,#nav #join{background:#fff;border-radius:18px;padding:0 24px;box-shadow:0 5px 0 var(--shade)}
 .go{background:var(--red);color:#fff;border-radius:18px;font-size:25px;min-height:58px;width:100%;box-shadow:0 5px 0 #c42c22;text-shadow:0 1px 2px #8f1a12}
@@ -212,3 +213,10 @@ header{padding-right:330px}.touch header{padding-right:260px}
 @media(max-height:480px) and (max-width:640px){#steps{display:none}}
 .touch .panel{box-shadow:-80px 0 #25305a99,80px 0 #25305a99}.touch .win{box-shadow:none}#flash{box-shadow:0 0 0 80px #fff}
 html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action:pan-y}#viewI{font-size:13px;color:#5a648c}
+/* 경기 화면의 판과 버튼은 코트가 비치게 */
+#board div,.gauge,.key,body:not(.menu) #tools button{background:#ffffffb8}#board img{background:#dff3ffb0}#board b+b{background:#ff4b3ed9}#board div+div b+b{background:#36b3ffd9}
+.gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}.key.lit{background:#ffd23cd9}
+@media(pointer:coarse){#right .key{display:grid;place-items:center;padding:0;width:72px;height:112px;border-radius:36px}#right .key small{font-size:16px}#right .key.lit{transform:none}}
+@media(max-height:480px){#opts{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr);gap:16px}#opts:has(#levels[hidden]){grid-template-columns:1fr}#sets{margin-top:6px}}
+@media(pointer:coarse) and (max-height:480px){#right{gap:8px}#right .key{width:90px;height:124px;border-radius:45px}#right .key small{font-size:18px}}
+@media(pointer:coarse) and (max-height:480px) and (max-width:640px){#right{gap:6px}#right .key{width:76px;height:108px}#right .key small{font-size:16px}}

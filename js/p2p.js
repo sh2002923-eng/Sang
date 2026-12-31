@@ -76,9 +76,9 @@ function follow(all){
   const g=all.find(p=>!p.sameTab)?.presence.g; if(!g||![2,4,5].includes(g.m)) return;
   PICK.mode=g.m; if(g.m===2) PICK.far=1; LINK.info=roomInfo(g); pickAgain();
 }
-const roomInfo=g=>[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
+const roomInfo=g=>[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,oneOf(g.gm,SETS)+'게임',...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
 function pickAgain(){
-  if(LINK.room.host) LINK.info=roomInfo({m:PICK.mode,ct:PICK.court,lv:G.level});
+  if(LINK.room.host) LINK.info=roomInfo({m:PICK.mode,ct:PICK.court,gm:PICK.games,lv:G.level});
   LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
 $('go4').onclick=startHub; $('mix').onclick=shuffleTeams; $('re4').onclick=()=>pickAgain();

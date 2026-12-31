@@ -55,7 +55,7 @@ function startHub(){
 function beginHub(){
   Object.assign(LINK,{state:'play',out:[],eid:0,late:0,hold:0,err:null,hit:null,stop:false,plan:null,lg:[]}); LINK.sw.clear();
   for(const l of Object.values(LINK.links)) Object.assign(l,{seen:0,ack:0,lost:0,got:netNow(),stop:false});
-  LINK.court=LINK.host?PICK.court:LINK.court; $('lobby').hidden=true; $('ping').hidden=LINK.host&&!Object.keys(LINK.links).length; begin(); LINK.sent=0; netTick();
+  LINK.court=LINK.host?PICK.court:LINK.court; if(LINK.host) LINK.games=PICK.games; $('lobby').hidden=true; $('ping').hidden=LINK.host&&!Object.keys(LINK.links).length; begin(); LINK.sent=0; netTick();
 }
 // 자리표를 보고 이 노트북의 선수(p), 파트너(q), 상대(o, u)를 정한다
 function castHub(){
@@ -68,7 +68,7 @@ function castHub(){
 // ───────── 주고받기 ─────────
 function hubPacket(now){
   const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
-  if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
+  if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,gm:PICK.games,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
   else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want});
   if(!netOn()){ g.rk=shareLog(); return g; }
   // 모두 받았다고 한 사건은 다시 보내지 않는다
@@ -97,7 +97,7 @@ function hubTick(all,now){
   const g=others[0]?.presence.g; if(!g) return;
   if(LINK.state==='wait'){
     const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map(s=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play']),cleanNick(s?.[5])]):null;
-    LINK.court=Math.round(num(g.ct,0,COURTS.length-1));
+    LINK.court=Math.round(num(g.ct,0,COURTS.length-1)); if(!netOn()) LINK.games=oneOf(g.gm,SETS);
     if(g.st==='play'&&seats&&typeof g.k==='string'&&g.k!==LINK.key&&seats.some(s=>s[0]===LINK.id)){ LINK.seats=seats; LINK.key=g.k; if(PICK.mode===2){ LINK.lv??=G.level; G.level=Math.round(num(g.lv,0,LEVELS.length-1,1)); } beginHub(); return; }
     if(PICK.mode===5&&seats&&seats.some(s=>s[0]===LINK.id)) drawRoom(seats,Array.isArray(g.as)?g.as:[],LINK.court); else{ $('room4').hidden=true; lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.'); }
   }else if(netOn()&&!['over','final'].includes(G.phase)){

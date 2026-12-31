@@ -67,7 +67,7 @@ function matchUp(all){
 function startNet(g){
   const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[Math.round(num(e?.[0],0,CHARS.length-1)),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2])];
   LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||=CHARS[LINK.foe[0][0]].name; if(LINK.foe[0][0]===LINK.foe[1][0]) LINK.foe[1][0]=(LINK.foe[0][0]+1)%CHARS.length;
-  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
+  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
 
@@ -78,7 +78,7 @@ function setScore(s){ if(!Array.isArray(s)) return; const n=(i,m)=>Math.round(nu
 function packet(now){
   if(hub()) return hubPacket(now);
   const g={st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
-  if(!netOn()) return {...g,lo:team2(),ct:PICK.court,...useCode()&&{rk:shareLog()}};
+  if(!netOn()) return {...g,lo:team2(),ct:PICK.court,gm:PICK.games,...useCode()&&{rk:shareLog()}};
   g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0]; });
   return g;

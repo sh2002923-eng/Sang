@@ -1,7 +1,8 @@
 // 게임 규칙과 물리. 화면(view.js)과 메뉴, 입력(ui.js)은 여기 있는 G를 읽는다
 // ───────── 상수. 단위는 m, s. x: 좌우, y: 앞뒤(네트 0, 내 쪽 +), z: 높이 ─────────
 const HALF_W = 4.115, HALF_L = 11.885, BOX = 6.4, NET = .95, GRAV = 11, STEP = 1/120;
-const WIN_GAMES = 3;
+const SETS = [3,4,6];                                           // 고를 수 있는 판 수. 먼저 이만큼 따면 승리
+const winGames = () => netOn()?LINK.games:PICK.games;             // 온라인은 방을 만든 사람의 설정
 const CONTACT = .13;      // 키를 누른 뒤 라켓이 공을 맞히는 이상적인 시점
 const SWING = .5;         // 스윙 동작 길이
 const TOSS_V = 6.4, TOSS_PEAK = TOSS_V/GRAV;
@@ -35,7 +36,7 @@ const MODES = [
 // 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
-const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1};
+const PICK = {mode:0, char:0, racket:0, char2:1, racket2:0, court:0, here:1, games:6};
 const stat = (k,c,r) => clamp(CHARS[c][k]+RACKETS[r][k],1,6);
 const total = (k,a) => stat(k,a.look,a.racket);
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
@@ -364,7 +365,7 @@ function endPoint(winner,why){
   if(w[winner]>=4&&w[winner]-w[other(winner)]>=2){
     G.games[winner]++; G.pts={p:0,o:0}; { const n=crew().length, f=netOn()&&!hubOn()&&!LINK.host; G.sv=f?flipSv((flipSv(G.sv)+1)%n):(G.sv+1)%n; }
     big=vs?vs+'게임 획득':winner==='p'?'게임 획득':'게임 내줌';
-    if(G.games[winner]>=WIN_GAMES) G.phase='final';
+    if(G.games[winner]>=winGames()) G.phase='final';
   }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
   call(big,small,1.7); sound(vs||winner==='p'?'cheer':'aww'); drawBoard();
   if((vs||winner==='p')&&!big.endsWith('득점')) G.fx.push({k:'confetti'});
