@@ -1,5 +1,5 @@
 // 메뉴, 화면 표시, 키보드와 터치 입력, 게임 루프
-let step3=0, pics={modes:[],chars:[],rackets:[],courts:[]};
+let step3=0, pics={modes:[],ults:[],courts:[]};
 const BGC=['#ffd3cf','#c9f3ec','#ffe9a8','#dfe3ff','#cfe3ff','#e6d9ff'], BGR=['#ffe0dc','#fff0b8','#d6e9ff','#d5f5e2','#ffe0f1'];
 const STEPS={
   mode:   {key:'mode',   tab:'모드',   title:'누구와 할까요?', list:MODES, pic:'modes', bg:['#ffd3cf','#cfe3ff','#ffe9a8','#e6d9ff','#c9f3ec','#ffd9ea'], cols:3},
@@ -9,19 +9,24 @@ for(const n of ['','2']){
   const p=n?'2P ':'', who=n?2:1;
   STEPS['look'+n]={tab:p+'캐릭터'};
   STEPS['ult'+n]={key:'ult'+n,tab:p+'능력치',title:p+'능력치와 필살샷',list:ULTS,pic:'ults',bg:['#ffe0c2','#c9f3ec','#f0dcc8','#e6d9ff','#d3efdc','#e3f5cf'],cols:3,who,skill:true};
-  STEPS['racket'+n]={key:'racket'+n,tab:p+'라켓',title:p+'라켓 고르기',list:RACKETS,pic:'rackets',bg:BGR,cols:3,who};
-  for(const q of PARTS) STEPS[q.k+n]={key:q.k+n,title:p+'캐릭터 꾸미기',list:q.list,part:q,bg:BGC,cols:q.k==='skin'||q.free?8:6,who};
+  STEPS['racket'+n]={key:'racket'+n,tab:p+'라켓',title:p+'라켓 고르기',list:RACKETS,kind:true,bg:BGR,cols:5,who};
+  for(const q of PARTS) STEPS[q.k+n]={key:q.k+n,title:p+(q.rack?'라켓 꾸미기':'캐릭터 꾸미기'),list:q.list,part:q,bg:BGC,cols:q.k==='skin'||q.free?8:6,who};
 }
-let partTab='sex', homeStop=false;                                // 열려 있는 꾸미기 탭, 홈에서 바로 꾸미기를 열었는지
+let partTab='sex', rackTab='racket', homeStop=false;                                // 열려 있는 꾸미기 탭, 홈에서 바로 꾸미기를 열었는지
 const looking=()=>flow()[step3].startsWith('look');
+// 지금 단계의 탭. 라켓은 첫 탭에서 종류를 고르고 나머지에서 꾸민다
+const tabs=()=>looking()?PARTS.filter(p=>!p.rack):flow()[step3].startsWith('racket')?[{k:'racket',tab:'종류'},...PARTS.filter(p=>p.rack)]:[];
 const picked=s=>s.part?partIndex(s.part,PICK[s.who===2?'look2':'look']):PICK[s.key];
 const savePick=()=>{ try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} };
 const staying=()=>LINK.state==='pick';                            // 방에 들어가 있는 채로 캐릭터를 고르는 중
 const MINE=['look','ult','racket'], YOURS=MINE.map(k=>k+'2');
 const flow=()=>[...staying()?[]:['mode'],...MINE,...pair()?YOURS:[],...staying()?[]:['court']];
-const now=()=>{ const k=flow()[step3]; return STEPS[k.startsWith('look')?partTab+k.slice(4):k]; };
-function openPart(k){ audioOn(); sound('move'); partTab=k; openStep(step3); }
-const cardPic=(s,i)=>s.part?partPic(s.part,PICK[s.who===2?'look2':'look'],i):pics[s.pic]?.[i]||'';
+const now=()=>{ const k=flow()[step3]; return STEPS[k.startsWith('look')?partTab+k.slice(4):k.startsWith('racket')?rackTab+k.slice(6):k]; };
+function openPart(k){ audioOn(); sound('move'); if(looking()) partTab=k; else rackTab=k; openStep(step3); }
+const myLook=s=>PICK[s.who===2?'look2':'look'], myRacket=s=>PICK[s.who===2?'racket2':'racket'];
+// 색 칸의 색. 라켓 원래 색은 고른 라켓에 따라 다르다
+const hueOf=(s,c)=>c||{rframe:(k)=>k.a,rpoint:k=>k.b,rstr:k=>k.str,rgrip:k=>k.grip,rlogoc:k=>k.logoc}[s.part.k](racketSkin(partSet(s.part,myLook(s),''),RACKETS[myRacket(s)]));
+const cardPic=(s,i)=>s.kind?racketPic(myLook(s),i):s.part?partPic(s.part,myLook(s),i,myRacket(s)):pics[s.pic]?.[i]||'';
 const taken=(s,i)=>s.key==='mode'&&i===3&&TOUCH;
 const idle=()=>['menu','over'].includes(G.phase);
 
@@ -40,20 +45,20 @@ function spend(i,d){
   p[i]+=d; PICK[k]=p; sound('move'); savePick(); drawBars(s);
 }
 function showInfo(){
-  const s=now(), at=picked(s), it=s.list[at]||{name:'직접 고른 색',note:'마음에 드는 색으로 바꿔 보세요'}, look=looking();
+  const s=now(), at=picked(s), it=s.list[at]||{name:'직접 고른 색',note:'마음에 드는 색으로 바꿔 보세요'}, look=!!s.part, tab=looking()?partTab:rackTab;
   $('iN').textContent=it.name; $('iT').textContent=it.note;
-  $('bars').hidden=!s.who||look; $('randB').hidden=$('wearT').hidden=!look; $('evenB').hidden=!s.skill; $('left20').hidden=!s.skill; document.querySelectorAll('#wearT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===partTab)); $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('sets').hidden=s.key!=='court'; document.querySelectorAll('#sets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===PICK.games)); $('solo').hidden=TOUCH||PICK.mode!==5||(staying()?step3>0:s.key!=='mode');  $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=TOUCH||s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who&&!look) drawBars(s);
+  $('bars').hidden=!s.who||look; $('randB').hidden=$('wearT').hidden=!tabs().length; $('evenB').hidden=!s.skill; $('left20').hidden=!s.skill; document.querySelectorAll('#wearT button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===tab)); $('levels').hidden=s.key!=='court'||PICK.mode>=3; $('sets').hidden=s.key!=='court'; document.querySelectorAll('#sets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===PICK.games)); $('solo').hidden=TOUCH||PICK.mode!==5||(staying()?step3>0:s.key!=='mode');  $('roomI').hidden=!staying(); $('roomI').textContent=staying()?`${LINK.guest?'친구 방':'내 방'}: ${LINK.info}`:''; $('far').hidden=TOUCH||s.key!=='mode'||PICK.mode!==2; document.querySelectorAll('#far button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===(PICK.far||0))); document.querySelectorAll('#solo button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===PICK.here)); if(s.who&&!look) drawBars(s);
   $('keysInfo').hidden=s.key!=='mode'; $('k2').hidden=!pair(); $('nickBox').hidden=!(s.key==='mode'||(staying()&&step3===0)); $('nick2').hidden=!pair(); labelKeys();
   document.querySelectorAll('.card').forEach((c,i)=>c.setAttribute('aria-pressed',i===(at<0?s.list.length:at)));
   $('steps').hidden=homeStop; $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&MINE.includes(k)?'1P ':''}${STEPS[k].tab}</li>`).join('');
   $('mT').textContent=(pair()&&s.who===1?'1P ':'')+s.title;
 }
 function openStep(n){
-  step3=n; const look=looking(), s=now(), dots=s.part&&(s.part.free||s.part.k==='skin'); $('menu').classList.toggle('dress',look); $('menu').classList.toggle('skill',!!s.skill); demoP=s.who||1;
+  step3=n; const s=now(), look=!!s.part, dots=s.part&&(s.part.free||s.part.k==='skin'); $('menu').classList.toggle('dress',look); $('menu').classList.toggle('skill',!!s.skill); $('menu').classList.toggle('kind',!!s.kind); $('wearT').innerHTML=tabs().map(p=>`<button data-w="${p.k}">${p.tab}</button>`).join(''); demoP=s.who||1;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
-  $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${it.c}" aria-label="${it.name}"></button>`:`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
-    +(s.part?.free?`<label class="card dot any" aria-label="색 직접 고르기"><input type="color" id="anyC" value="${PICK[s.who===2?'look2':'look'][s.part.at]}">직접</label>`:'');
-  $('back').textContent=homeStop||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
+  $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${hueOf(s,it.c)}" aria-label="${it.name}">${it.c?'':'원래'}</button>`:`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
+    +(s.part?.free?`<label class="card dot any" aria-label="색 직접 고르기"><input type="color" id="anyC" value="${hueOf(s,myLook(s)[s.part.at])}">직접</label>`:'');
+  $('back').textContent=homeStop&&looking()||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?looking()?'다음: 라켓 꾸미기':'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
 function setPart(s,v){ const k=s.who===2?'look2':'look'; PICK[k]=partSet(s.part,PICK[k],v); showInfo(); showDemo(); savePick(); }
 function choose(i,dir=1){
@@ -61,10 +66,10 @@ function choose(i,dir=1){
   if(s.part){ setPart(s,partValue(s.part,i)); return; }
   PICK[s.key]=i; showInfo(); if(s.who) showDemo(i%2?'back':'fore'); savePick();
 }
-function confirmStep(){ flushNick(); audioOn(); sound('ok'); if(homeStop) goHome(); else if(step3<flow().length-1) openStep(step3+1); else if(online()) enterLobby(); else begin(); }
-function goBack(){ sound('back'); if(homeStop) goHome(); else if(step3===0&&staying()) openMenu(0); else if(step3>0) openStep(step3-1); else goHome(); }
+function confirmStep(){ flushNick(); audioOn(); sound('ok'); if(homeStop&&looking()){ rackTab='rframe'; openStep(flow().indexOf('racket')); } else if(homeStop) goHome(); else if(step3<flow().length-1) openStep(step3+1); else if(online()) enterLobby(); else begin(); }
+function goBack(){ sound('back'); if(homeStop) looking()?goHome():openStep(flow().indexOf('look')); else if(step3===0&&staying()) openMenu(0); else if(step3>0) openStep(step3-1); else goHome(); }
 function openMenu(n=0,stay=false){
-  leaveHome(); homeStop=false;
+  leaveHome(); homeStop=false; rackTab='racket';
   if(!stay) leaveNet();
   G.phase='menu'; G.paused=false; G.cine=G.review=null; $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
   $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
@@ -142,7 +147,7 @@ addEventListener('keydown',e=>{
   if(atHome){ if((c==='Space'||c==='Enter')&&!onButton()&&!e.repeat){ e.preventDefault(); $('homeGo').onclick(); } return; }
   if(G.phase==='menu'){
     const s=now(), n=picked(s), w=s.cols, num=/^Digit([1-4])$/.exec(c); if(num&&s.skill){ spend(num[1]-1,e.shiftKey?-1:1); return; }
-    if(c==='Tab'&&looking()){ e.preventDefault(); const i=PARTS.findIndex(p=>p.k===partTab); openPart(PARTS[(i+(e.shiftKey?PARTS.length-1:1))%PARTS.length].k); return; }
+    if(c==='Tab'&&tabs().length){ e.preventDefault(); const l=tabs(), i=l.findIndex(p=>p.k===(looking()?partTab:rackTab)); openPart(l[(i+(e.shiftKey?l.length-1:1))%l.length].k); return; }
     const go={KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1,KeyW:-w,ArrowUp:-w,KeyS:w,ArrowDown:w}[c];
     if(go){ e.preventDefault(); const t=n+go; if(Math.abs(go)===1||(t>=0&&t<s.list.length)) choose(t,Math.sign(go)); document.activeElement.blur(); }
     else if((c==='Space'||c==='Enter'||c==='PageUp')&&!onButton()){ e.preventDefault(); if(!e.repeat) confirmStep(); }
@@ -165,8 +170,8 @@ $('homeGo').onclick=()=>{ audioOn(); sound('ok'); openMenu(0); document.activeEl
 $('homeJoin').hidden=!useCode(); $('homeJoin').onclick=()=>$('join').onclick();
 $('homeDress').onclick=()=>{ audioOn(); sound('ok'); openMenu(flow().indexOf('look')); homeStop=true; openStep(step3); };
 $('toHome').onclick=()=>{ sound('back'); goHome(); };
-$('wearT').innerHTML=PARTS.map(p=>`<button data-w="${p.k}">${p.tab}</button>`).join(''); $('wearT').onclick=e=>{ if(e.target.dataset.w){ e.target.blur(); openPart(e.target.dataset.w); } };
-$('randB').onclick=e=>{ e.currentTarget.blur(); sound('ok'); PICK[now().who===2?'look2':'look']=anyLook(); savePick(); openStep(step3); };
+$('wearT').onclick=e=>{ if(e.target.dataset.w){ e.target.blur(); openPart(e.target.dataset.w); } };
+$('randB').onclick=e=>{ e.currentTarget.blur(); sound('ok'); const s=now(); PICK[s.who===2?'look2':'look']=anyLook(myLook(s),!looking()); savePick(); openStep(step3); };
 $('evenB').onclick=e=>{ e.currentTarget.blur(); const s=now(); PICK[s.who===2?'pts2':'pts']=STATS.map(()=>CELLS/STATS.length); sound('ok'); savePick(); drawBars(s); };
 $('bars').onclick=e=>{ const b=e.target.closest('button'); if(b){ const {p,d}=b.dataset; spend(+p,+d); $('bars').querySelector(`[data-p="${p}"][data-d="${d}"]`)?.blur(); } };
 $('cards').oninput=e=>{ if(e.target.id==='anyC') setPart(now(),e.target.value.toLowerCase()); };

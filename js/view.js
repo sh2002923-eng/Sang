@@ -12,15 +12,18 @@ const lerpA=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t)), ease=t=>t*t*(3-2*t);
 
 // ───────── 라켓 ─────────
 const STRINGS=paint(128,128,(g,w)=>{ g.strokeStyle='#fff'; g.lineWidth=3; for(let i=6;i<w;i+=12){ g.beginPath(); g.moveTo(i,0); g.lineTo(i,w); g.moveTo(0,i); g.lineTo(w,i); g.stroke(); } });
-function buildRacket(r){
-  const g=new THREE.Group(), A=M(r.a,{roughness:.3}), B=M(r.b,{roughness:.3}), top=.3, cy=top+r.h;
-  const rod=(x1,y1,x2,y2,w,m)=>{ const t=mesh(TUBE,m,(x1+x2)/2,(y1+y2)/2,0); t.scale.set(w,Math.hypot(x2-x1,y2-y1),w); t.rotation.z=-Math.atan2(x2-x1,y2-y1); g.add(t); };
-  rod(0,-.1,0,.16,.028,M('#2b2b3a')); rod(0,-.12,0,-.09,.036,B); rod(0,.15,-r.w*.62,cy-r.h*.72,.016,B); rod(0,.15,r.w*.62,cy-r.h*.72,.016,B);
-  const ring=(arc,rot,m)=>{ const t=mesh(new THREE.TorusGeometry(1,.13,10,40,arc),m,0,cy,0); t.scale.set(r.w,r.h,.17); t.rotation.z=0; t.geometry.rotateZ(rot); g.add(t); };
-  ring(Math.PI*2,0,A); const t2=mesh(new THREE.TorusGeometry(1,.145,10,24,Math.PI*.5),B,0,cy,0); t2.geometry.rotateZ(Math.PI*.25); t2.scale.set(r.w,r.h,.18); g.add(t2);
-  const s=mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({map:STRINGS,transparent:true,side:THREE.DoubleSide,depthWrite:false}),0,cy,0,false); s.scale.set(r.w*.95,r.h*.95,1); g.add(s);
-  return g;
+function buildRacket(r,look){
+  const k=racketSkin(look,r), tex=k.pat>1?framePaint(k.pat,k.a,k.b):null, g=new THREE.Group(), A=M(tex?'#ffffff':k.a,{roughness:.3,map:tex}), B=M(k.b,{roughness:.3}), top=.3, cy=top+r.h; if(tex) A.userData.own=tex;
+  const rod=(x1,y1,x2,y2,w,m)=>{ const t=mesh(TUBE,m,(x1+x2)/2,(y1+y2)/2,0); t.scale.set(w,Math.hypot(x2-x1,y2-y1),w); t.rotation.z=-Math.atan2(x2-x1,y2-y1); g.add(t); }, arm=k.pat===1?M(k.a,{roughness:.3}):B;
+  rod(0,-.1,0,.16,.028,M(k.grip)); rod(0,-.12,0,-.09,.036,B); rod(0,.15,-r.w*.62,cy-r.h*.72,.016,arm); rod(0,.15,r.w*.62,cy-r.h*.72,.016,arm);
+  const ring=mesh(new THREE.TorusGeometry(1,.13,12,64),A,0,cy,0); ring.scale.set(r.w,r.h,.17); g.add(ring);
+  if(!k.pat){ const t=mesh(new THREE.TorusGeometry(1,.145,10,24,Math.PI*.5),B,0,cy,0); t.geometry.rotateZ(Math.PI*.25); t.scale.set(r.w,r.h,.18); g.add(t); }
+  const flat=(map,color,w,h,n)=>{ const s=mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({map,color,transparent:true,side:THREE.DoubleSide,depthWrite:false}),0,cy,0,false); s.scale.set(w,h,1); s.renderOrder=n; g.add(s); };
+  flat(STRINGS,k.str,r.w*.95,r.h*.95,0); if(k.logo) flat(logoPaint(k.logo),k.logoc,r.w*.95,r.w*.95,1);
+  if(k.charm) g.add(buildCharm(k.charm,k)); return g;
 }
+// 버리는 모형의 메모리를 비운다. 같이 쓰는 도형과 그림은 남긴다
+function freeParts(g){ g.removeFromParent(); g.traverse(o=>{ if(o.isMesh){ if(!SHARED.has(o.geometry)) o.geometry.dispose(); o.material.userData.own?.dispose(); o.material.dispose(); } }); }
 
 // ───────── 캐릭터 ─────────
 const HIP=.6, SHO=1.04, HEAD=1.47;
@@ -58,7 +61,7 @@ function buildPerson(look3){
   const legs=[0,1].map(()=>({th:limb(.105*s,c.skirt?skin:short),sh:limb(.07*s*(c.pants?1.18:1),c.pants?short:skin),so:limb(.078*s,sock),foot:g.add(blob(shoe,0,0,0,.095,.075,.155))&&g.children.at(-1)}));
   const bands=c.acc===3?[0,1].map(()=>limb(.075*s,M(c.trim==='#ffffff'?c.shirt:c.trim))):null;
   let racket=null, rid=-1; const holder=new THREE.Group(); g.add(holder);
-  const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; holder.clear(); racket=buildRacket(RACKETS[i]); racket.scale.setScalar(1.25); holder.add(racket); },
+  const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; if(racket) freeParts(racket); racket=buildRacket(RACKETS[i],look3); racket.scale.setScalar(1.25); holder.add(racket); },
     // a: 게임의 선수 상태, look: 바라볼 방향(라디안), t: 시간
     pose(a,t,look=0){
       const po=poseOf(a,t); head.userData.face(!!po.glad);
@@ -210,7 +213,7 @@ const bodies={}, SHARED=new Set([BALL,BALL2,TUBE,BOX1]);
 function bodyFor(slot,look){
   const old=bodies[slot]; if(old&&(old.look===look||old.key===look.join())) return old;
   const q=buildPerson(look); q.look=look; q.key=look.join(); bodies[slot]=q;
-  if(old){ q.g.position.copy(old.g.position); q.g.rotation.copy(old.g.rotation); q.g.scale.copy(old.g.scale); q.holder.visible=old.holder.visible; old.g.parent?.add(q.g); old.g.removeFromParent(); old.g.traverse(o=>{ if(o.isMesh){ if(!SHARED.has(o.geometry)) o.geometry.dispose(); o.material.dispose(); } }); }
+  if(old){ q.g.position.copy(old.g.position); q.g.rotation.copy(old.g.rotation); q.g.scale.copy(old.g.scale); q.holder.visible=old.holder.visible; old.g.parent?.add(q.g); freeParts(old.g); }
   return q;
 }
 const model=a=>bodyFor(a.slot,a.look);
@@ -376,10 +379,13 @@ function drawCine(t){
   props.children.forEach((o,i)=>{ const a=i/9*6.283+t*(1.6+burst*3), r=.75+out*.35+burst*1.1; o.position.set(Math.cos(a)*r,1.05+Math.sin(a*2+i)*.35+burst*Math.sin(a)*.5,Math.sin(a)*r*.7-.1-burst*2.4); o.scale.setScalar(ease(clamp((k-.12-i*.02)/.15,0,1))*(1+burst*.35)); o.rotation.set(0,Math.sin(t*3+i)*.5,Math.sin(t*4+i)*.3); });
   renderer.render(cineScene,cineCam);
 }
-let demoP=1;                                                     // 메뉴에서 보여 줄 선수 (1P, 2P)
+let bigR=null, demoP=1;                                                     // 메뉴에서 보여 줄 선수 (1P, 2P)
 function showDemo(swing){
   const n=demoP===2?2:'', q=bodyFor('demo',PICK['look'+n]); if(shown!==q){ clearBodies(); menuScene.add(q.g); shown=q; q.g.position.set(0,0,0); q.g.scale.setScalar(1); q.g.visible=q.holder.visible=true; }
-  q.setRacket(PICK['racket'+n]); if(swing) demo.swing={kind:swing,t:-.12,z:1};
+  q.setRacket(PICK['racket'+n]); q.g.visible=true;
+  // 라켓을 꾸미는 동안에는 받침대 위에 라켓만 크게 세운다
+  const big=now().part?.rack&&G.phase==='menu'&&!atHome, k=big?PICK['racket'+n]+PICK['look'+n].slice(9).join():''; if((bigR?.k||'')!==k){ if(bigR) freeParts(bigR.g); bigR=big?{k,g:buildRacket(RACKETS[PICK['racket'+n]],PICK['look'+n])}:null; if(big){ bigR.g.scale.setScalar(1.8); bigR.g.position.set(0,.6,0); menuScene.add(bigR.g); } }
+  if(swing) demo.swing={kind:swing,t:-.12,z:1};
 }
 function drawMenu(dt,t){
   if(atHome) return drawHome(dt,t);
@@ -387,6 +393,7 @@ function drawMenu(dt,t){
   if(demo.swing&&(demo.swing.t+=dt*.8)>.62) demo.swing=null; demo.mood=demo.swing?'':'pose';
   const s=demo.swing; if(s&&s.t<0){ demo.swing={...s,t:0}; shown.pose(demo,t); demo.swing=s; } else shown.pose(demo,t);
   shown.g.rotation.y=Math.PI+Math.sin(t*.7)*.35; menuCam.position.set(0,1.35,5.6); menuCam.lookAt(0,.88,0);
+  if(bigR){ shown.g.visible=false; bigR.g.rotation.set(0,Math.sin(t*.8)*.75,-.12); }
   renderer.render(menuScene,menuCam);
 }
 // 선택 카드에 쓸 그림을 3D 모델에서 바로 찍는다
@@ -394,7 +401,6 @@ function shoot(sc,cm,w,h){ const c=document.createElement('canvas'); c.width=w; 
 function makePictures(){
   const s=new THREE.Scene(); s.add(new THREE.HemisphereLight('#fff','#ffd9b0',2.2)); const l=new THREE.DirectionalLight('#fff',2.2); l.position.set(-2,3,4); s.add(l);
   const pc=new THREE.PerspectiveCamera(24,1,.1,30), out={};
-  out.rackets=RACKETS.map(r=>{ const g=buildRacket(r); g.rotation.set(0,.5,-.6); s.add(g); pc.position.set(.2,.27,2); pc.lookAt(.2,.27,0); const u=shoot(s,pc,200,200); s.remove(g); return u; });
   // 모드 그림
   out.modes=[[[0,-.35,0]],[[0,-.55,.45],[4,-.1,-.5]],[[0,-.25,.5,'cheer'],[1,.25,-.5,'cheer']],[[0,-1.05,.62],[2,1.05,-.62]],[[0,-.9,.7],[3,.9,-.7]],[[0,-.8,1.15],[1,-.8,.45],[3,.8,-.45],[5,.8,-1.15]]].map(list=>{ for(const [i,ry,x,mood] of list){ const q=bodyFor('shot'+i,BOTS[i].look); q.holder.visible=true; q.pose({...demo,ult:i,mood:mood||'pose'},.45); q.g.position.set(-x,0,0); q.g.rotation.y=Math.PI+ry; s.add(q.g); } pc.aspect=1.6; pc.updateProjectionMatrix(); pc.position.set(0,1.35,6.2); pc.lookAt(0,1.22,0); const u=shoot(s,pc,320,200); clearBodies(); return u; });
   out.ults=ULTS.map(u=>{ const g=cineProp(u.fx); g.rotation.set(.15,-.3,0); s.add(g); pc.aspect=1; pc.updateProjectionMatrix(); pc.position.set(0,.05,2.1); pc.lookAt(0,.05,0); const p=shoot(s,pc,200,200); s.remove(g); return p; });

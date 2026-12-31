@@ -38,8 +38,9 @@ const MODES = [
 // 이 노트북에서 두 사람이 하는 모드인지. 온라인 2 대 2는 한 노트북에 한 명이나 두 명이 앉는다
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
-const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0];             // 처음 차림. 순서는 wear.js의 PARTS
-const PICK = {mode:0, racket:0, racket2:0, court:0, here:1, games:6, look:PICK0, look2:[1,2,8,'#f07a28',0,0,0,'#36b3ff',1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
+const RACK0 = ['','','','',0,0,'',0];                          // 라켓 꾸미기의 처음 값. 색이 ''이면 라켓 원래 색
+const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,...RACK0];   // 처음 차림. 순서는 wear.js의 PARTS
+const PICK = {mode:0, racket:0, racket2:0, court:0, here:1, games:6, look:PICK0, look2:[1,2,8,'#f07a28',0,0,0,'#36b3ff',1,...RACK0], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
 const cells = (pts,r) => STATS.map(([k],i)=>clamp(pts[i]+RACKETS[r][k],0,CELLTOP));
 const total = (k,a) => 1+.4*cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)];
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
@@ -244,7 +245,7 @@ function trySwing(a){
   G.by=a; s.hit=true; s.style=style; G.isServe=false;
   const pull=err*10/k*(s.kind==='fore'?-1:1);                    // 빠르면 당겨지고 늦으면 밀린다
   const sp=a.gauge>=100&&q<2, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
-  G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:RACKETS[a.racket].a,...pos()});
+  G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()});
   if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); }
   G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }

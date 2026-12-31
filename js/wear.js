@@ -1,5 +1,5 @@
 // 내 캐릭터 꾸미기. 능력치에는 영향이 없다
-// 한 사람의 차림은 배열 하나로 저장하고 주고받는다: [성별, 피부, 머리 모양, 머리색, 모자, 얼굴, 장신구, 옷 색, 하의]. 색은 '#rrggbb'
+// 한 사람의 차림은 배열 하나로 저장하고 주고받는다: [성별, 피부, 머리 모양, 머리색, 모자, 얼굴, 장신구, 옷 색, 하의, 그리고 라켓의 프레임 색, 포인트 색, 줄 색, 그립 색, 무늬, 줄 그림, 그림 색, 장식]. 색은 '#rrggbb'
 const named=l=>l.map(([name,note])=>({name,note}));
 const SEXES=named([['남자','성별은 겉모습만 바꿔요'],['여자','성별은 겉모습만 바꿔요']]);
 const SKINS=[['아주 밝은','#ffe6d6'],['밝은','#ffd0a8'],['살구빛','#f3b98c'],['황금빛','#dda06c'],['구릿빛','#c08050'],['갈색','#a86a44'],['짙은 갈색','#7c4a2e'],['아주 짙은','#54301f']].map(([n,c])=>({name:n+' 피부',note:'',c}));
@@ -10,8 +10,14 @@ const FACES=named([['장식 없음','맨얼굴'],['동그란 안경','똑똑해 
 const ACCS=named([['액세서리 없음','가볍게'],['귀걸이','반짝이는 금 귀걸이'],['목걸이','금빛 목걸이'],['손목 밴드','선수처럼 양쪽 손목에'],['헤드폰','노래를 들으면서'],['스카프','목에 두른 빨간 스카프'],['나비넥타이','멋쟁이 신사'],['망토','달릴 때 펄럭펄럭']]);
 const TINTS=[['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#9bd63a'],['초록','#1fae5f'],['청록','#17b6a7'],['하늘','#36b3ff'],['파랑','#2f6bff'],['남색','#27406e'],['보라','#8c5bea'],['분홍','#ff8fc4'],['갈색','#8a5a34'],['회색','#9aa3b5'],['검정','#2c2d3d'],['하양','#ffffff']].map(([n,c])=>({name:n+' 옷',note:'',c}));
 const LEGS=named([['반바지','가장 기본'],['치마','팔랑팔랑'],['긴바지','다리까지 따뜻하게']]);
+// 라켓 꾸미기. 색의 첫 칸은 고른 라켓의 원래 색
+const RACKC=[['라켓 원래 색',''],['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#a5d83a'],['민트','#7fe3c8'],['하늘','#4cc3ff'],['파랑','#2f6bff'],['보라','#8c5bea'],['연보라','#cdb4ff'],['분홍','#ff6fb1'],['연분홍','#ffc9de'],['금색','#d9a520'],['검정','#22232f'],['하양','#ffffff']].map(([name,c])=>({name,note:c?'':'고른 라켓에 어울리는 색',c}));
+const PATS=named([['위쪽 포인트','가장 기본'],['민무늬','한 가지 색으로 깔끔하게'],['반반','양쪽 색을 다르게'],['줄무늬','사탕처럼 알록달록'],['물방울','동글동글 점무늬'],['체크','바둑판처럼'],['무지개','일곱 빛깔'],['별가루','반짝반짝 하얀 별']]);
+const LOGOS=named([['그림 없음','줄만 깔끔하게'],['하트','줄 위에 커다란 하트'],['별','줄 위에 커다란 별'],['스마일','웃는 얼굴'],['번개','찌릿찌릿'],['꽃','활짝 핀 꽃'],['고양이','귀 쫑긋'],['왕관','챔피언의 라켓']]);
+const CHARMS=named([['장식 없음','가볍게'],['리본','목에 묶은 리본'],['하트','볼록한 하트'],['별','금빛 별'],['꽃','하얀 꽃 한 송이'],['날개','양쪽에 작은 날개'],['구슬 키링','손잡이 끝에 달랑달랑'],['방울','손잡이 끝에 금방울']]);
 // 꾸미기 탭. at: 배열에서의 자리, view: 카드 그림에서 볼 곳
-const PARTS=[{k:'sex',tab:'성별',list:SEXES,view:'body'},{k:'skin',tab:'피부',list:SKINS},{k:'hair',tab:'머리',list:HAIRS},{k:'hairc',tab:'머리색',list:HAIRC,free:true},{k:'hat',tab:'모자',list:HATS,view:'hat'},{k:'face',tab:'얼굴',list:FACES},{k:'acc',tab:'액세서리',list:ACCS,view:'bust'},{k:'tint',tab:'옷 색',list:TINTS,free:true},{k:'legs',tab:'하의',list:LEGS,view:'body'}];
+const PARTS=[{k:'sex',tab:'성별',list:SEXES,view:'body'},{k:'skin',tab:'피부',list:SKINS},{k:'hair',tab:'머리',list:HAIRS},{k:'hairc',tab:'머리색',list:HAIRC,free:true},{k:'hat',tab:'모자',list:HATS,view:'hat'},{k:'face',tab:'얼굴',list:FACES},{k:'acc',tab:'액세서리',list:ACCS,view:'bust'},{k:'tint',tab:'옷 색',list:TINTS,free:true},{k:'legs',tab:'하의',list:LEGS,view:'body'},
+  ...[['rframe','프레임',RACKC,1],['rpoint','포인트',RACKC,1],['rstr','줄 색',RACKC,1],['rgrip','그립',RACKC,1],['rpat','무늬',PATS],['rlogo','줄 그림',LOGOS],['rlogoc','그림 색',RACKC,1],['rcharm','장식',CHARMS]].map(([k,tab,list,free])=>({k,tab,list,free:!!free,rack:true}))];
 PARTS.forEach((p,i)=>p.at=i);
 const partIndex=(p,look)=>p.free?p.list.findIndex(t=>t.c===look[p.at]):look[p.at];
 const partSet=(p,look,v)=>look.map((o,i)=>i===p.at?v:o);
@@ -19,7 +25,10 @@ const partValue=(p,i)=>p.free?p.list[i].c:i;
 const okColor=(v,d)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 // 저장된 값과 상대가 보낸 값은 범위를 확인하고 쓴다
 const cleanLook=v=>PARTS.map((p,i)=>p.free?okColor(v?.[i],PICK0[i]):Math.round(num(v?.[i],0,p.list.length-1,PICK0[i])));
-const anyLook=()=>PARTS.map(p=>['hat','face','acc'].includes(p.k)&&Math.random()<.4?0:partValue(p,Math.floor(Math.random()*p.list.length)));
+// 캐릭터나 라켓 한쪽만 아무거나
+const anyLook=(look,rack=false)=>PARTS.map((p,i)=>!!p.rack!==rack?look[i]:['hat','face','acc'].includes(p.k)&&Math.random()<.4?0:partValue(p,Math.floor(Math.random()*p.list.length)));
+// 라켓에 실제로 칠할 색과 장식
+const racketSkin=(k,r)=>({a:k[9]||r.a,b:k[10]||r.b,str:k[11]||'#ffffff',grip:k[12]||'#2b2b3a',pat:k[13],logo:k[14],logoc:k[15]||k[9]||r.a,charm:k[16]});
 // 옷 색에 어울리는 줄무늬와 바지 색
 const lightOf=c=>{ const n=parseInt(c.slice(1),16); return ((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255; };
 const shade=(c,k)=>'#'+[16,8,0].map(s=>Math.round((parseInt(c.slice(1),16)>>s&255)*k).toString(16).padStart(2,'0')).join('');
@@ -27,7 +36,7 @@ const clothes=c=>{ const l=lightOf(c); return {shirt:c,trim:l>.9?'#36b3ff':l<.25
 const bodySpec=k=>({sex:k[0],skin:SKINS[k[1]].c,style:k[2],hair:k[3],hat:k[4],face:k[5],acc:k[6],...clothes(k[7]),skirt:k[8]===1,pants:k[8]===2,bulk:k[0]?.92:1.04});
 
 // 컴퓨터 선수들
-const BOTS=[['하루',[0,1,0,'#4a2c1f',3,0,0,'#1fae5f',0]],['미나',[1,2,8,'#f07a28',2,0,0,'#8c5bea',1]],['단',[0,5,1,'#20202b',0,0,3,'#ffc21a',0]],['소라',[1,0,6,'#2f6bff',5,0,0,'#ff8fc4',1]],['준',[0,3,3,'#20202b',0,1,0,'#36b3ff',2]],['유리',[1,1,9,'#f2c84b',6,6,0,'#17b6a7',1]],['태오',[0,4,2,'#7b4a2a',0,2,2,'#2c2d3d',0]],['루나',[1,6,4,'#20202b',0,0,1,'#ff8a2a',0]]].map(([name,look])=>({name,look}));
+const BOTS=[['하루',[0,1,0,'#4a2c1f',3,0,0,'#1fae5f',0]],['미나',[1,2,8,'#f07a28',2,0,0,'#8c5bea',1]],['단',[0,5,1,'#20202b',0,0,3,'#ffc21a',0]],['소라',[1,0,6,'#2f6bff',5,0,0,'#ff8fc4',1]],['준',[0,3,3,'#20202b',0,1,0,'#36b3ff',2]],['유리',[1,1,9,'#f2c84b',6,6,0,'#17b6a7',1]],['태오',[0,4,2,'#7b4a2a',0,2,2,'#2c2d3d',0]],['루나',[1,6,4,'#20202b',0,0,1,'#ff8a2a',0]]].map(([name,look])=>({name,look:[...look,...RACK0]}));
 const botName=look=>BOTS.find(b=>b.look===look||b.look.join()===look.join())?.name||'선수';
 
 // ───────── 모형 ─────────
@@ -104,4 +113,48 @@ function facePic(look,view='face',size=160){
   if(view==='hat'){ pc.position.set(0,1.75,3.7); pc.lookAt(0,1.62,0); } else if(view==='face'){ pc.position.set(0,1.6,2.9); pc.lookAt(0,1.44,0); } else if(bust){ pc.position.set(0,1.4,3.7); pc.lookAt(0,1.13,0); } else{ pc.position.set(0,1.25,4.6); pc.lookAt(0,.93,0); }
   const r=renderer.getPixelRatio(), w=renderer.getSize(new THREE.Vector2()), u=shoot(sc,pc,size,size); renderer.setPixelRatio(r); renderer.setSize(w.x,w.y,false); q.g.removeFromParent(); lookShots.set(k,u); return u;
 }
-const partPic=(p,look,i)=>facePic(partSet(p,look,partValue(p,i)),p.k==='acc'&&i===7?'back':p.view||'face',120);
+const partPic=(p,look,i,kind)=>p.rack?racketPic(partSet(p,look,partValue(p,i)),kind,p.k==='rcharm'?'neck':'head'):facePic(partSet(p,look,partValue(p,i)),p.k==='acc'&&i===7?'back':p.view||'face',120);
+// 라켓만 크게 찍은 그림
+// near: 'head'는 줄과 프레임, 'neck'은 목과 손잡이를 가까이
+function racketPic(look,kind,near=''){
+  const k='r'+kind+near+look.slice(9).join(); if(lookShots.has(k)) return lookShots.get(k); if(lookShots.size>150) lookShots.clear();
+  const sc=racketPic.sc||=(()=>{ const s=new THREE.Scene(); s.add(new THREE.HemisphereLight('#fff','#ffe9d0',2.4)); const l=new THREE.DirectionalLight('#fff',2); l.position.set(-2,3,4); s.add(l); return s; })(), pc=racketPic.pc||=new THREE.PerspectiveCamera(24,1,.1,30);
+  const g=buildRacket(RACKETS[kind],look); g.rotation.set(0,.3,-.5); sc.add(g); const [x,y,z]=near==='head'?[.24,.44,1.35]:near==='neck'?[.05,.1,1.4]:[.15,.27,2.05]; pc.position.set(x,y,z); pc.lookAt(x,y,0);
+  const r=renderer.getPixelRatio(), w=renderer.getSize(new THREE.Vector2()), u=shoot(sc,pc,160,160); renderer.setPixelRatio(r); renderer.setSize(w.x,w.y,false); freeParts(g); lookShots.set(k,u); return u;
+}
+
+// ───────── 라켓 무늬와 장식 ─────────
+const RAINBOW=['#ff4b3e','#ff9a2a','#ffd23c','#4fcf63','#36b3ff','#5a6bff','#b05bea'];
+// 프레임에 두르는 무늬. 가로가 둘레 한 바퀴, 세로가 굵기 한 바퀴
+const framePaint=(p,a,b)=>paint(1024,128,(g,w,h)=>{
+  const R=seedRand(7), dot=(x,y,r,c)=>{ g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }; g.fillStyle=a; g.fillRect(0,0,w,h); g.fillStyle=b;
+  if(p===2) g.fillRect(w/4,0,w/2,h);
+  if(p===3) for(let i=0;i<16;i++){ const x=i*64; g.beginPath(); g.moveTo(x,0); g.lineTo(x+32,0); g.lineTo(x+64,h); g.lineTo(x+32,h); g.fill(); }
+  if(p===4) for(let i=0;i<24;i++) for(let j=0;j<2;j++) dot(i*w/24+(j?21:0)+10,j*64+32,13,b);
+  if(p===5) for(let i=0;i<32;i++) for(let j=0;j<4;j++) if((i+j)%2) g.fillRect(i*32,j*32,32,32);
+  if(p===6) RAINBOW.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(i*w/7,0,w/7+1,h); });
+  if(p===7) for(let i=0;i<150;i++) dot(R()*w,R()*h,2+R()*5,i%4?'#ffffff':b);
+});
+// 줄 위에 찍는 그림. 흰색으로 그려 두고 색은 재질에서 입힌다
+const logoMaps=[];
+const logoPaint=i=>logoMaps[i]||=paint(256,256,g=>{
+  g.fillStyle='#fff'; g.translate(128,128); const cut=f=>{ g.globalCompositeOperation='destination-out'; f(); g.globalCompositeOperation='source-over'; }, dot=(x,y,r,q=r)=>{ g.beginPath(); g.ellipse(x,y,r,q,0,0,7); g.fill(); }, poly=l=>{ g.beginPath(); l.forEach(([x,y],k)=>g[k?'lineTo':'moveTo'](x,y)); g.closePath(); g.fill(); };
+  if(i===1){ g.beginPath(); g.moveTo(0,78); g.bezierCurveTo(-130,-10,-70,-100,0,-38); g.bezierCurveTo(70,-100,130,-10,0,78); g.fill(); }
+  if(i===2) poly(Array.from({length:10},(_,k)=>{ const r=k%2?38:88, q=k*Math.PI/5-Math.PI/2; return [Math.cos(q)*r,Math.sin(q)*r]; }));
+  if(i===3){ dot(0,0,82); cut(()=>{ dot(-28,-20,10,15); dot(28,-20,10,15); g.lineWidth=12; g.lineCap='round'; g.beginPath(); g.arc(0,8,42,.35,Math.PI-.35); g.stroke(); }); }
+  if(i===4) poly([[22,-92],[-52,12],[-6,12],[-24,92],[54,-22],[8,-22]]);
+  if(i===5){ for(let k=0;k<6;k++) dot(Math.cos(k*Math.PI/3)*50,Math.sin(k*Math.PI/3)*50,31); cut(()=>dot(0,0,24)); }
+  if(i===6){ dot(0,14,74,62); poly([[-72,8],[-66,-82],[-12,-42]]); poly([[72,8],[66,-82],[12,-42]]); cut(()=>{ dot(-28,6,8,13); dot(28,6,8,13); dot(0,32,8,6); }); }
+  if(i===7){ poly([[-78,54],[-88,-48],[-38,2],[0,-74],[38,2],[88,-48],[78,54]]); cut(()=>{ g.fillRect(-76,28,152,7); }); }
+});
+function buildCharm(i,k){
+  const g=new THREE.Group(), y=.215, pink=()=>M(k.b==='#ffffff'?'#ff5fa2':k.b);
+  if(i===1){ const m=pink(); for(const s of [-1,1]){ const w=blob(m,s*.052,y,0,.052,.036,.03); w.rotation.z=s*.35; g.add(w); const t=blob(m,s*.026,y-.055,0,.014,.04,.012); t.rotation.z=s*.35; g.add(t); } g.add(blob(M(k.a),0,y,0,.022,.022,.034)); }
+  if(i===2){ const m=M('#ff3f7a',{roughness:.25}), t=blob(m,0,y-.022,0,.036,.044,.03); g.add(t); for(const s of [-1,1]){ const w=blob(m,s*.024,y+.012,0,.034,.036,.03); w.rotation.z=s*.4; g.add(w); } }
+  if(i===3){ const h=thick(starShape(.07,.032),.03,goldM()); h.position.set(0,y,-.015); g.add(h); }
+  if(i===4){ const m=M('#ffffff'); for(let n=0;n<6;n++){ const q=n*Math.PI/3; g.add(blob(m,Math.cos(q)*.042,y+Math.sin(q)*.042,0,.028,.028,.018)); } g.add(blob(M('#ffc61a'),0,y,0,.024,.024,.03)); }
+  if(i===5){ const m=M('#ffffff'); for(const s of [-1,1]) for(let n=0;n<3;n++){ const w=blob(m,s*(.1+n*.012),y+.045-n*.032,0,.07-n*.014,.02,.014); w.rotation.z=s*(.6-n*.2); g.add(w); } }
+  if(i===6) for(let n=0;n<4;n++) g.add(blob(n===3?goldM():M(RAINBOW[(n*2+4)%7],{roughness:.2}),.006*n,-.15-n*.042,0,n===3?.03:.021));
+  if(i===7){ g.add(blob(goldM(),0,-.175,0,.045),blob(M('#4a3410'),0,-.2,0,.014)); const r=mesh(new THREE.TorusGeometry(.045,.007,8,24),goldM(),0,-.175,0); r.rotation.x=Math.PI/2; g.add(r); }
+  return g;
+}
