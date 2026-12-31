@@ -97,7 +97,6 @@ function between(f,draw){
 }
 function frame(now){
   const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); if(!halted()) clock+=dt;
-  if(innerWidth!==seenW||innerHeight!==seenH) resize();         // 눕힌 뒤 화면 크기가 늦게 바뀌는 폰이 있다
   tuneQ(now);
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
@@ -138,7 +137,9 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>freeKey(e.code));
 addEventListener('blur',()=>{ if(netOn()){ keys.clear(); held.clear(); } else setPause(true); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPause(true); });
-addEventListener('resize',resize);
+// 크기가 정말 바뀌었을 때만 맞춘다. 눕힌 뒤 늦게 바뀌는 폰이 있어서 조금 뒤에 한 번씩 더 본다
+const refit=()=>{ if(innerWidth!==seenW||innerHeight!==seenH) resize(); };
+addEventListener('resize',refit); addEventListener('orientationchange',()=>{ for(const t of [100,400,1000]) setTimeout(refit,t); });
 $('cards').onclick=e=>{ const b=e.target.closest('.card'); if(b){ audioOn(); choose(+b.dataset.i); b.blur(); } };
 $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').onclick=e=>{ e.currentTarget.blur(); goBack(); };
 $('levels').onclick=e=>{ if(e.target.dataset.d){ pickLevel(+e.target.dataset.d); sound('move'); e.target.blur(); } };
