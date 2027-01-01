@@ -81,6 +81,7 @@ function hubPacket(now){
   if(!netOn()){ g.rk=shareLog(); return g; }
   // 모두 받았다고 한 사건은 다시 보내지 않는다
   const L=LINK.host?[...new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))].map(linkOf):[linkOf(LINK.hostId)], ack=L.length?Math.min(...L.map(l=>l.ack)):1e9; LINK.out=LINK.out.filter(e=>e[0]>ack);
+  if(LINK.host){ const y=LINK.crew.map(talkOf); if(y.some(Boolean)) g.y=y; } else if(talkOf(G.p)) g.y=talkOf(G.p);
   g.a=LINK.host?Object.fromEntries(Object.entries(LINK.links).map(([id,l])=>[id,l.seen])):linkOf(LINK.hostId).seen; g.E=LINK.out; if(LINK.host) g.lg=LINK.crew.map(a=>r2(lagOf(a)));
   g.P=LINK.crew.map(a=>{ if(!LINK.host&&!a.me) return 0; const s=a.swing, S=LINK.S; if(s&&s!==LINK.sw.get(a)){ LINK.sw.set(a,s); a.swId=++LINK.sid; } return [r2(S*a.x),r2(S*a.y),r2(S*a.vx),r2(S*a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
   return g;
@@ -117,6 +118,7 @@ function hubHear(id,l,g){
   l.ack=num(LINK.host?g.a:g.a?.[LINK.id],0,1e9);
   if(LINK.host){ l.stop=!!g.z; $('ping').textContent=pingText(Math.max(...Object.values(LINK.links).map(q=>q.rtt))); } else{ holdOn(!!g.z&&!G.paused); if(Array.isArray(g.lg)) LINK.lg=g.lg.map(v=>num(v,0,.6)); $('ping').textContent=pingText(LINK.rtt); }
   for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>l.seen){ l.seen=num(e[0],0,1e9); LINK.apply=true; try{ HUB[e[1]]?.(e[2]||{},id,l); }finally{ LINK.apply=false; } }
+  if(LINK.host) hearWord(LINK.crew.find(a=>a.id===id),g.y); else if(Array.isArray(g.y)) LINK.crew.forEach((a,i)=>{ if(!a.me) hearWord(a,g.y[i]); });
   const S=LINK.S; LINK.crew.forEach((a,i)=>{
     const q=g.P?.[i]; if(!Array.isArray(q)||!a.remote||(LINK.host&&a.id!==id)) return;
     a.to=[S*num(q[0],-8,8),S*num(q[1],-18,18),S*num(q[2],-15,15),S*num(q[3],-15,15)]; a.got=l.got; a.lag=l.rtt/2; a.dash=!!q[6]&&G.phase==='rally';

@@ -96,13 +96,14 @@ function setPause(on){
 
 // ───────── 매 프레임 ─────────
 let prev=0, acc=0, clock=0; const pv=new V3();
+const hudWas=[];
 function hud(){
   const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
   $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=tagName(a)+(G.duo?', '+tagName(m):''); w.children[1].textContent=G.duo?[isPair([a,m])?'환상의 커플 팀':mine?'':'상대 팀',mine?[a,m].sort((x,y)=>x.ad-y.ad).map(x=>`${spotNames[x.ad]} ${nameOf(x)}`).join(', '):''].filter(Boolean).join(', '):`${a.nick?`필살샷 「${ULTS[a.ult].name}」, `:''}${RACKETS[a.racket].name} 라켓`; }
   const p2=G.versus?G.o:G.q, all=G.two?[G.p,p2]:[G.p];
   all.forEach((a,i)=>{
     const n=i?'2':'';
-    const full=a.gauge>=100; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
+    const full=a.gauge>=100, sig=[a.gauge,a.stam,G.two].join(); if(hudWas[i]===sig) return; hudWas[i]=sig; $('gaugeI'+n).style.width=a.gauge+'%'; $('gauge'+n).classList.toggle('full',full); $('gaugeT'+n).textContent=(G.two?`${i+1}P `:'')+(full?'필살샷 준비!':'필살 게이지'); $('stam'+n).style.transform=`scaleX(${a.stam})`;
   });
   const T=G.tag, e=$('tag'), age=T?(performance.now()-T.t)/900:2;
   if(age<1&&!intro&&!idle()&&!G.cine){ const right=eyes[1].on&&T.who===G.o, sx=eyes[1].on?W/2:W, x0=right?W/2:0; right?pv.set(-T.x,T.z+1,-T.y).project(eyes[1].cam):pv.set(T.x,T.z+1,T.y).project(cam); e.textContent=T.text; e.className='q'+T.q; e.style.visibility='visible'; const half=e.offsetWidth/2+8; e.style.opacity=Math.min(1,(1-age)*3); e.style.transform=`translate(${clamp(x0+(pv.x+1)/2*sx-bleed,x0+half,x0+sx-bleed*2-half)}px,${(1-pv.y)/2*H-age*46}px) translate(-50%,-100%) scale(${Math.min(1,.4+age*7)})`; } else e.style.visibility='hidden';
@@ -120,7 +121,7 @@ function between(f,draw){
 function frame(now){
   requestAnimationFrame(frame);                                  // 먼저 예약해 둔다. 한 번 오류가 나도 화면이 멈추지 않게
   const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
-  tuneQ(now);
+  tuneQ(now); talkTick();
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
   else if(G.cine){
@@ -156,6 +157,7 @@ addEventListener('keydown',e=>{
     return;
   }
   if((c==='Escape'||c==='KeyP')&&!e.repeat){ setPause(!G.paused); return; }
+  if(!e.repeat&&talkKey(c)) return;
   if(G.paused||idle()) return;                                   // 멈춤, 결과 창에서는 버튼의 기본 동작을 살린다
   gameKey(e);
 });

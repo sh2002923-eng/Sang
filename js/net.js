@@ -88,7 +88,7 @@ function packet(now){
   const F=LINK.fin?{F:LINK.fin}:{};
   const g={...F,st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
   if(!netOn()) return {...g,lo:team2(),ct:PICK.court,gm:PICK.games,...useCode()&&{rk:shareLog()}};
-  g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
+  g.z=G.paused?1:0; if(talkOf(G.p)) g.y=talkOf(G.p); g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
   return g;
 }
@@ -116,7 +116,7 @@ function hear(all,now){
     for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>LINK.seen){ LINK.seen=num(e[0],0,1e9); LINK.apply=true; try{ HEAR[e[1]]?.(e[2]||{}); }finally{ LINK.apply=false; } }
     team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,18),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
       if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q); });
-    $('ping').textContent=pingText(LINK.rtt);
+    hearWord(G.o,g.y); $('ping').textContent=pingText(LINK.rtt);
   }else if(now-LINK.got>20000&&!LINK.stop) netEnd('상대와 연결이 끊어졌어요');
 }
 // 내 팀이 공을 친 순간의 상태를 그대로 보낸다

@@ -300,3 +300,19 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-width:759px) and (min-height:481px){#cards:has(.court){gap:6px!important}.card.court{padding:5px}.card.court span{font-size:13px;padding:0}}
 @media(max-height:480px){.card.court{padding:5px}.card.court span{font-size:12px;padding-left:0;padding-right:0}}@media(max-height:480px) and (max-width:640px){.card.court span{font-size:11px;padding-top:2px}.card.court img,#side:has(#spot:not([hidden])) .card.court img{height:34px}}
 #end button{transition:opacity .25s}#end.wait button{pointer-events:none!important;opacity:.5}
+/* 경기 중 한마디 */
+#talks{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.talk{position:absolute;left:0;top:0;white-space:nowrap}
+.talk span{display:block;background:#fff;border-radius:16px;padding:5px 15px 6px;font-size:22px;line-height:1.2;box-shadow:0 3px 0 var(--shade);position:relative;transform-origin:50% 120%;animation:talk .26s var(--pop) both}
+.talk span::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
+.talk b{display:none}
+.talk.side{left:calc(16px + var(--sl));top:calc(184px + var(--st));display:flex;align-items:center;gap:6px}
+.talk.side b{display:block;font-weight:400;font-size:15px;color:#fff;background:#e0402f;border-radius:99px;padding:3px 11px}.talk.side.foe b{background:#1d6fd6}
+.talk.side span{font-size:19px;padding:4px 13px 5px;transform-origin:0 50%}.talk.side span::after{left:-7px;bottom:50%;margin:0 0 -7px;border:7px solid transparent;border-left:0;border-right-color:#fff}
+@keyframes talk{from{transform:scale(.3);opacity:0}}
+#talkP{position:fixed;z-index:3;top:calc(68px + var(--st));right:calc(16px + var(--sr));display:grid;grid-template-columns:repeat(4,auto);gap:8px}#talkP[hidden]{display:none}
+#talkP button{background:#fff;border-radius:14px;min-height:46px;padding:0 14px;font-size:18px;box-shadow:0 3px 0 var(--shade);touch-action:none}#talkP button:active{transform:translateY(2px)}
+#talkP kbd{font-size:13px;color:#5a648c;margin-right:7px}#talkB[aria-expanded=true]{background:var(--ink)!important;color:#fff}
+@media(pointer:coarse){#talkP kbd{display:none}}
+@media(max-height:480px){.talk.side{top:calc(148px + var(--st))}.talk span{font-size:19px;padding:4px 12px 5px}#talkP{top:calc(56px + var(--st));right:calc(14px + var(--sr));gap:6px}#talkP button{min-height:42px;padding:0 12px;font-size:17px}}
+@media(max-width:620px){#talkP{top:calc(210px + var(--st));grid-template-columns:repeat(2,auto)}.talk.side{top:calc(300px + var(--st))}}

@@ -5,10 +5,34 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.6,...o});
 const mesh=(geo,mat,x=0,y=0,z=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=cast; return m; };
-const BALL=new THREE.SphereGeometry(1,28,20), BALL2=new THREE.SphereGeometry(1,16,12), TUBE=new THREE.CylinderGeometry(1,1,1,14), BOX1=new THREE.BoxGeometry(1,1,1);
+const BALL=new THREE.SphereGeometry(1,28,20), BALL2=new THREE.SphereGeometry(1,16,12), BALL3=new THREE.SphereGeometry(1,22,14), TUBE=new THREE.CylinderGeometry(1,1,1,14), BOX1=new THREE.BoxGeometry(1,1,1);
 const blob=(mat,x,y,z,a,b=a,c=a)=>{ const m=mesh(BALL,mat,x,y,z); m.scale.set(a,b,c); return m; };
 function paint(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h; fn(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; }
 const lerpA=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t)), ease=t=>t*t*(3-2*t);
+
+// 서로 움직이지 않는 조각들을 한 덩어리로 합친다. 모양은 그대로고 폰이 그리는 횟수만 준다. skip에 든 것과 그 아래는 건드리지 않는다
+function fuse(root,skip=[],flat=false){
+  root.updateMatrixWorld(true); const inv=root.matrixWorld.clone().invert(), sets=new Map(), at=new V3();
+  const visit=o=>{ for(const c of o.children){ if(skip.includes(c)) continue; if(!flat) visit(c); const m=c.material;
+    if(!c.isMesh||c.isInstancedMesh||c.children.length||!c.visible||Array.isArray(m)) continue;
+    const k=[m.type,m.roughness,m.side,m.transparent,m.opacity,m.depthWrite,m.map?.uuid,m.emissive?.getHex(),m.emissiveIntensity,m.emissiveMap?.uuid,c.castShadow,c.receiveShadow,c.renderOrder].join(); sets.has(k)?sets.get(k).push(c):sets.set(k,[c]); } };
+  visit(root);
+  for(const L of sets.values()){
+    if(L.length<2) continue; const pos=[], nor=[], uv=[], col=[], idx=[], mx=new THREE.Matrix4(), nm=new THREE.Matrix3(), first=L[0].material, v=new V3();
+    for(const o of L){
+      const s=o.getWorldScale(at), g=o.geometry===BALL&&flat?BALL3:o.geometry===BALL&&Math.max(s.x,s.y,s.z)<.1?BALL2:o.geometry, P=g.attributes.position, N=g.attributes.normal, U=g.attributes.uv, base=pos.length/3, c=o.material.color, n=g.index?g.index.count:P.count;
+      mx.multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(mx); const back=mx.determinant()<0;
+      for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(mx); pos.push(v.x,v.y,v.z); v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); nor.push(v.x,v.y,v.z); col.push(c.r,c.g,c.b); if(first.map) uv.push(U.getX(i),U.getY(i)); }
+      for(let i=0;i<n;i+=3) for(const j of back?[0,2,1]:[0,1,2]) idx.push(base+(g.index?g.index.getX(i+j):i+j));
+    }
+    const g=new THREE.BufferGeometry(), set=(k,a,n)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,n)); set('position',pos,3); set('normal',nor,3); set('color',col,3); if(first.map) set('uv',uv,2); g.setIndex(idx);
+    const own=first.userData; first.userData={}; const m=first.clone(); first.userData=own; m.userData=own; m.color.set('#ffffff'); m.vertexColors=true;
+    const o=new THREE.Mesh(g,m), f=L[0]; o.castShadow=f.castShadow; o.receiveShadow=f.receiveShadow; o.renderOrder=f.renderOrder; for(const q of L) q.removeFromParent(); root.add(o);
+  }
+  return root;
+}
+// 그림자를 만들지 않아도 티가 안 나는 작은 조각
+function smallDark(g){ g.updateMatrixWorld(true); const at=new V3(); g.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh&&o.castShadow){ o.geometry.boundingSphere||o.geometry.computeBoundingSphere(); const v=o.getWorldScale(at); if(o.geometry.boundingSphere.radius*Math.max(v.x,v.y,v.z)<.12) o.castShadow=false; } }); }
 
 // ───────── 라켓 ─────────
 const STRINGS=paint(128,128,(g,w)=>{ g.strokeStyle='#fff'; g.lineWidth=3; for(let i=6;i<w;i+=12){ g.beginPath(); g.moveTo(i,0); g.lineTo(i,w); g.moveTo(0,i); g.lineTo(w,i); g.stroke(); } });
@@ -20,20 +44,20 @@ function buildRacket(r,look){
   if(!k.pat){ const t=mesh(new THREE.TorusGeometry(1,.145,10,24,Math.PI*.5),B,0,cy,0); t.geometry.rotateZ(Math.PI*.25); t.scale.set(r.w,r.h,.18); g.add(t); }
   const flat=(map,color,w,h,n)=>{ const s=mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({map,color,transparent:true,side:THREE.DoubleSide,depthWrite:false}),0,cy,0,false); s.scale.set(w,h,1); s.renderOrder=n; g.add(s); };
   flat(STRINGS,k.str,r.w*.95,r.h*.95,0); if(k.logo) flat(logoPaint(k.logo),k.logoc,r.w*.95,r.w*.95,1);
-  if(k.charm) g.add(buildCharm(k.charm,k)); return g;
+  if(k.charm) g.add(buildCharm(k.charm,k)); return fuse(g);
 }
 // 버리는 모형의 메모리를 비운다. 같이 쓰는 도형과 그림은 남긴다
-function freeParts(g){ g.removeFromParent(); g.traverse(o=>{ if(o.isMesh){ if(!SHARED.has(o.geometry)) o.geometry.dispose(); o.material.userData.own?.dispose(); o.material.dispose(); } }); }
+function freeParts(g){ g.removeFromParent(); g.traverse(o=>{ if(o.isMesh){ if(!SHARED.has(o.geometry)) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); o.material.userData.own?.dispose(); o.material.dispose(); } }); }
 
 // ───────── 캐릭터 ─────────
 const HIP=.6, SHO=1.04, HEAD=1.47;
 function buildHead(c){
   const h=new THREE.Group(), skin=M(c.skin), hair=M(c.hair,{roughness:.75}), dark=M('#1d1a26',{roughness:.2}), white=new THREE.MeshBasicMaterial({color:'#fff'}), deep=lightOf(c.skin)<.5;
-  h.add(blob(skin,0,0,0,.34,.325,.325)); const eyes=[];
+  h.add(blob(skin,0,0,0,.34,.325,.325)); const eyes=new THREE.Group(); h.add(eyes);
   for(const s of [-1,1]){
     const e=[blob(dark,s*.125,.0,-.298,.044,.068,.03),blob(white,s*.125-.014,.028,-.326,.014,.018,.008)];
     if(c.sex) for(const [x,y,r] of [[.045,.05,.75],[.055,.025,.35]]){ const l=blob(dark,s*(.125+x),y,-.292,.026,.009,.012); l.rotation.z=s*r; e.push(l); }   // 속눈썹
-    eyes.push(...e); h.add(...e);
+    eyes.add(...e);
     const bl=blob(M(deep?'#c9604e':'#ff9a8d',{transparent:true,opacity:c.sex?.8:.6}),s*.205,-.09,-.25,.05,.03,.02); bl.castShadow=false; h.add(bl);
     h.add(blob(skin,s*.335,-.02,.01,.06,.075,.045)); const br=blob(c.style===11||lightOf(c.hair)>.95?M('#6b5140'):hair,s*.125,.112,-.3,.055,c.sex?.01:.016,.014); br.rotation.z=-s*.15; h.add(br);
   }
@@ -46,11 +70,11 @@ function buildHead(c){
   const weep=()=>{ cry=new THREE.Group(); h.add(cry); const wet=M('#62c8ff',{transparent:true,opacity:.9,roughness:.15});
     for(const s of [-1,1]){ const e=mesh(new THREE.TorusGeometry(.055,.016,8,16,Math.PI),dark,s*.125,.02,-.315); e.rotation.z=Math.PI; const f=blob(wet,s*.14,-.12,-.3,.03,.1,.02); f.rotation.z=s*.12; cry.add(e,f); for(let k=0;k<4;k++){ const d=blob(wet,0,0,0,.03,.042,.03); d.userData={s,k}; tears.push(d); cry.add(d); } }
     cry.add(blob(M('#7a1f2b'),0,-.15,-.295,.062,.055,.02),blob(M('#ff8a8a'),0,-.178,-.302,.036,.02,.014)); };
-  h.userData.face=(on,sob,t=0)=>{ glad.visible=on; eyes.forEach(o=>o.visible=!on&&!sob); mouth.visible=!on&&!sob; if(sob&&!cry) weep(); if(cry) cry.visible=!!sob;
+  h.userData.face=(on,sob,t=0)=>{ glad.visible=on; eyes.visible=!on&&!sob; if(sob&&!cry) weep(); if(cry) cry.visible=!!sob;
     if(sob) for(const d of tears){ const {s,k}=d.userData, u=(t*1.3+k/4+(s>0?.12:0))%1; d.position.set(s*(.17+u*.42),.05+u*.75-u*u*1.5,-.33-u*.12); d.scale.setScalar(.034*Math.min(1,(1-u)*4)); } };
-  const mouth=mesh(new THREE.TorusGeometry(.055,c.sex?.015:.012,8,16,Math.PI),lip,0,-.09,-.318); mouth.rotation.z=Math.PI; h.add(mouth,blob(skin,0,-.035,-.33,.03,.026,.03));
+  const mouth=mesh(new THREE.TorusGeometry(.055,c.sex?.015:.012,8,16,Math.PI),lip,0,-.09,-.318); mouth.rotation.z=Math.PI; eyes.add(mouth); h.add(blob(skin,0,-.035,-.33,.03,.026,.03));
   const hat=buildHat(c.hat,c.trim==='#ffffff'?c.shirt:c.trim); if(c.hat>3&&[2,4,5,10].includes(c.style)) hat.position.y+=.09;   // 풍성한 머리 위에는 조금 높게 얹는다
-  h.add(buildHair(c.style,hair,c.hat),hat,buildFace(c.face,c),buildEar(c.acc)); return h;
+  h.add(buildHair(c.style,hair,c.hat),hat,buildFace(c.face,c),buildEar(c.acc)); h.userData.parts=[eyes,glad]; return h;
 }
 const UP=new V3(0,1,0), tmpA=new V3(), tmpB=new V3(), tmpM=new THREE.Matrix4();
 function buildPerson(look3){
@@ -64,10 +88,13 @@ function buildPerson(look3){
   const neck=buildNeck(c.acc,b); body.add(neck);
   body.add(blob(skin,0,.5,0,.085,.1,.085));
   const head=buildHead(c); body.add(head); head.position.y=HEAD-HIP;
-  const limb=(r,m)=>{ const o=new THREE.Group(), t=mesh(TUBE,m), k=mesh(BALL2,m,0,0,0,false); o.add(t,k); g.add(o); return (p,q)=>{ tmpA.set(p[0],p[2],-p[1]); tmpB.set(q[0],q[2],-q[1]); k.position.copy(tmpB); k.scale.setScalar(r); t.position.copy(tmpA).add(tmpB).multiplyScalar(.5); tmpB.sub(tmpA); const l=tmpB.length()||.001; t.scale.set(r,l,r); t.quaternion.setFromUnitVectors(UP,tmpB.divideScalar(l)); }; };
+  // 팔다리는 통과 공 두 가지 모양뿐이라 한 번에 모아 그린다. 무늬 있는 소매만 따로 둔다
+  const sticks=[], limb=(r,m)=>{ const t=mesh(TUBE,m), k=mesh(BALL2,m,0,0,0,false); if(m.map) g.add(t,k); else sticks.push([t,k]); return (p,q)=>{ tmpA.set(p[0],p[2],-p[1]); tmpB.set(q[0],q[2],-q[1]); k.position.copy(tmpB); k.scale.setScalar(r); t.position.copy(tmpA).add(tmpB).multiplyScalar(.5); tmpB.sub(tmpA); const l=tmpB.length()||.001; t.scale.set(r,l,r); t.quaternion.setFromUnitVectors(UP,tmpB.divideScalar(l)); }; };
   const s=.9+.1*b, arms=[0,1].map(()=>({slv:limb(.088*s,shirt),up:limb((c.top?.074:.062)*s,c.top?shirt:skin),lo:limb((c.top?.068:.058)*s,c.top?shirt:skin),hand:g.add(blob(skin,0,0,0,.082*s))&&g.children.at(-1)}));
   const legs=[0,1].map(()=>({th:limb(.105*s,c.skirt?skin:short),sh:limb(.07*s*(c.pants?1.18:1),c.pants?short:skin),so:limb(.078*s,sock),foot:g.add(blob(shoe,0,0,0,.095,.075,.155))&&g.children.at(-1)}));
   const bands=c.acc===3?[0,1].map(()=>limb(.075*s,M(c.trim==='#ffffff'?c.shirt:c.trim))):null;
+  const bunch=(geo,l,cast)=>{ const im=new THREE.InstancedMesh(geo,M('#ffffff'),l.length); l.forEach((o,i)=>im.setColorAt(i,o.material.color)); im.castShadow=cast; im.frustumCulled=false; g.add(im); return ()=>{ l.forEach((o,i)=>{ o.updateMatrix(); im.setMatrixAt(i,o.matrix); }); im.instanceMatrix.needsUpdate=true; }; };
+  const gather=[bunch(TUBE,sticks.map(s=>s[0]),true),bunch(BALL2,sticks.map(s=>s[1]),false)];
   let racket=null, rid=-1; const holder=new THREE.Group(); g.add(holder);
   const api={g,head,holder,setRacket(i){ if(i===rid) return; rid=i; if(racket) freeParts(racket); racket=buildRacket(RACKETS[i],look3); racket.scale.setScalar(1.25); holder.add(racket); },
     // a: 게임의 선수 상태, look: 바라볼 방향(라디안), t: 시간
@@ -85,11 +112,10 @@ function buildPerson(look3){
         const foot=[k*wide*b+w*sm*.38,w*fm*.42+step,.075+up+(po.jump||0)], hip=[k*.105*b,0,HIP-.03+bob], kn=[(hip[0]+foot[0])/2+k*.03,(hip[1]+foot[1])/2+.09,(hip[2]+foot[2])/2+.02], L=legs[i];
         L.th(hip,lerpA(hip,kn,c.skirt?1:.85)); L.sh(kn,foot); L.so(lerpA(foot,kn,.45),foot); L.foot.position.set(foot[0],foot[2],-foot[1]-.045); });
       const y=tmpA.set(po.dir[0],po.dir[2],-po.dir[1]).normalize().clone(), z=new V3(0,0,-1); z.addScaledVector(y,-z.dot(y)); if(z.length()<.35){ z.set(0,1,0); z.addScaledVector(y,-z.dot(y)); } z.normalize();
-      holder.quaternion.setFromRotationMatrix(tmpM.makeBasis(new V3().crossVectors(y,z),y,z)); holder.position.set(po.hand[0],po.hand[2],-po.hand[1]);
+      holder.quaternion.setFromRotationMatrix(tmpM.makeBasis(new V3().crossVectors(y,z),y,z)); holder.position.set(po.hand[0],po.hand[2],-po.hand[1]); gather.forEach(f=>f());
     }};
-  api.setRacket(0);
-  // 눈, 머리띠처럼 작은 조각은 그림자를 만들지 않아도 티가 안 난다
-  g.updateMatrixWorld(true); const at=new V3(); g.traverse(o=>{ if(o.isMesh&&o.castShadow){ o.geometry.boundingSphere||o.geometry.computeBoundingSphere(); const v=o.getWorldScale(at); if(o.geometry.boundingSphere.radius*Math.max(v.x,v.y,v.z)<.12) o.castShadow=false; } });
+  smallDark(g); { const [eyes,glad]=head.userData.parts; fuse(eyes); fuse(glad); fuse(head,[eyes,glad]); const cape=neck.userData.cape; fuse(body,[head,cape]); if(cape) fuse(cape); }
+  api.setRacket(0); smallDark(holder);
   return api;
 }
 // 자세: 라켓 손, 라켓 방향, 반대 손 [옆, 앞, 높이]
@@ -205,7 +231,7 @@ function buildCourt(i){
   const mt=new THREE.Matrix4(); sc.userData.crowd=(t,hype)=>{ spots.forEach((s,k)=>{ const h=Math.min(1,hype), y=s[1]+Math.abs(Math.sin(t*(3+4*h)+s[4]))*(.03+.4*h*s[5]); mt.makeTranslation(s[0],y,s[2]); bodies.setMatrixAt(k,mt); mt.makeTranslation(s[0],y+.52,s[2]); heads.setMatrixAt(k,mt); mt.makeTranslation(s[0],y+.56,s[2]); hats.setMatrixAt(k,mt); }); for(const m of [bodies,heads,hats]) m.instanceMatrix.needsUpdate=true; }; sc.userData.crowd(0,0);
   // 배경
   sc.userData.move=[];
-  const cloud=(x,y,z,s,c='#ffffff')=>{ const g=add(new THREE.Group()), m=new THREE.MeshBasicMaterial({color:c}); for(const [a,b,r] of [[0,0,1.5],[1.6,-.2,1.1],[-1.6,-.3,1.2],[.7,.7,1],[-.7,.5,1]]) g.add(blob(m,a,b,0,r,r*.8,r*.6)); g.children.forEach(o=>o.castShadow=false); g.position.set(x,y,z); g.scale.setScalar(s); sc.userData.move.push(t=>g.position.x=x+Math.sin(t*.05+x)*4); };
+  const cloud=(x,y,z,s,c='#ffffff')=>{ const g=add(new THREE.Group()), m=new THREE.MeshBasicMaterial({color:c}); for(const [a,b,r] of [[0,0,1.5],[1.6,-.2,1.1],[-1.6,-.3,1.2],[.7,.7,1],[-.7,.5,1]]) g.add(blob(m,a,b,0,r,r*.8,r*.6)); g.children.forEach(o=>o.castShadow=false); fuse(g); g.position.set(x,y,z); g.scale.setScalar(s); sc.userData.move.push(t=>g.position.x=x+Math.sin(t*.05+x)*4); };
   const tree=(x,z,s,c)=>{ const m=M(c); const t=add(mesh(TUBE,M('#8a5a34'),x,1.5*s,z,false)); t.scale.set(.35*s,3*s,.35*s); for(const [a,b,r] of [[0,4.2,2],[-1.1,3.4,1.4],[1.1,3.5,1.4]]) add(blob(m,x+a*s,b*s,z,r*s)).castShadow=false; };
   // 작은 둥근 모양은 모아 두었다가 한 번에 그린다 (폰에서 느려지지 않게)
   const puffs=[], puff=(...a)=>puffs.push(a);
@@ -255,7 +281,7 @@ function buildCourt(i){
     for(const x of [-19,19]) for(const z of [-23,4]){ const p=box(.35,11,.35,'#cfc6ff',x,5.5,z); p.castShadow=false; const l=box(3.4,1.6,.4,new THREE.MeshBasicMaterial({color:'#fffbe2'}),x,11.3,z); l.castShadow=false; l.rotation.y=-Math.sign(x)*.4; }
   }
   if(puffs.length){ const im=add(new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,7),M('#ffffff'),puffs.length)), m4=new THREE.Matrix4(); puffs.forEach(([c,x,y,z,a,b2,d],k)=>{ im.setMatrixAt(k,m4.makeScale(a,b2,d).setPosition(x,y,z)); im.setColorAt(k,col.set(c)); }); im.frustumCulled=false; }
-  return scenes[i]=sc;
+  return scenes[i]=fuse(sc,[],true);
 }
 
 // ───────── 움직이는 것들 ─────────

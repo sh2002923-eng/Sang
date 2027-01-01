@@ -59,6 +59,7 @@ function sound(kind){
     cheer(){ noise(t,1.6,1000,.28,.5,true); [784,988,1175,1568].forEach((f,i)=>tone(f,t+i*.09,.35,.1)); },
     aww(){ noise(t,.9,500,.16,.6,true); tone(392,t,.3,.1,'triangle',370); tone(311,t+.25,.5,.1,'triangle',290); },
     dash(){ noise(t,.22,1500,.9,.8); tone(300,t,.16,.12,'sine',760); },
+    word(){ tone(620,t,.07,.13,'sine',900); tone(930,t+.07,.1,.1,'sine',1180); },
     move(){ tone(740,t,.07,.09,'square',880); }, ok(){ tone(660,t,.09,.1,'square'); tone(990,t+.08,.18,.1,'square'); }, back(){ tone(520,t,.12,.09,'square',330); }
   })[kind]?.();
 }
