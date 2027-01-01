@@ -285,3 +285,10 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-height:480px){#menu #cards:has(.hair){grid-template-columns:repeat(7,minmax(0,1fr))!important}}
 #baseB{background:#eaf1ff}@media(max-height:480px){#baseB{margin-left:6px}}
 @media(max-width:620px) and (max-height:480px){#info:has(#baseB:not([hidden])) #iT{display:none}#randB,#baseB{padding:0 10px;font-size:14px}}
+/* 복식 자리 */
+#spot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#spot[hidden]{display:none}
+#spot button{background:#eaf1ff;border-radius:14px}#spot [aria-pressed=true]{background:var(--ink);color:#fff}
+.seat em{margin-left:auto;font-style:normal;background:var(--ink);color:#fff;border-radius:10px;padding:2px 9px}.seat.bot em{opacity:.45}
+@media(max-height:480px){#spot{grid-column:1/-1;margin-top:0;gap:5px}#opts{row-gap:5px!important}#spot button{padding:0 2px;font-size:15px;border-radius:11px}}
+@media(max-height:480px){#info:has(#spot:not([hidden])) #iT{display:none}#opts:has(#spot:not([hidden])) button{min-height:36px}}@media(max-width:620px) and (max-height:480px){#spot button{font-size:14px}}
+@media(max-height:480px){.card.court span{padding-top:3px}#side:has(#spot:not([hidden])) .card.court img{height:42px}}

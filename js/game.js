@@ -42,7 +42,8 @@ const RACK0 = ['','','','',0,0,'',0];                          // 라켓 꾸미�
 const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,...RACK0,0]; // 값이 빠졌을 때 쓰는 차림. 순서는 wear.js의 PARTS
 // 남자와 여자의 기본 캐릭터. 둘이 한 팀이 되면 숨은 연출이 나온다 (isPair)
 const HOSTS = [[0,1,12,'#1d1b22',0,0,0,'#ffffff',2,...RACK0,1],[1,0,13,'#5b3526',0,0,0,'#ffffff',1,...RACK0,2]];
-const PICK = {mode:0, racket:0, racket2:0, court:0, here:1, games:6, look:HOSTS[0], look2:HOSTS[1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
+// side: 복식에서 내(1P) 자리. 0 오른쪽(포), 1 왼쪽(백)
+const PICK = {mode:0, side:0, racket:0, racket2:0, court:0, here:1, games:6, look:HOSTS[0], look2:HOSTS[1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
 const cells = (pts,r) => STATS.map(([k],i)=>clamp(pts[i]+RACKETS[r][k],0,CELLTOP));
 const total = (k,a) => 1+.4*cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)];
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
@@ -114,7 +115,7 @@ function newMatch(){
   for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{to:null,swSeen:0,me:false,remote:false}); G.p.me=true; G.q.me=G.duo&&G.two; G.o.me=G.versus; G.o.remote=G.u.remote=netOn(); for(const a of [G.p,G.o,G.q,G.u]) a.gauge=0;
   const rest=[...BOTS].sort(()=>Math.random()-.5);
   for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',won:0,lost:0,look:rest.pop().look,racket:Math.floor(Math.random()*RACKETS.length),pts:[5,5,5,5],ult:Math.floor(Math.random()*ULTS.length)});
-  const mine=(a,n,i)=>Object.assign(a,{look:PICK['look'+n],racket:PICK['racket'+n],pts:PICK['pts'+n],ult:PICK['ult'+n],nick:NICK[i]}); G.by=null; mine(G.p,'',0); if(G.two) mine(G.versus?G.o:G.q,2,1);
+  const mine=(a,n,i)=>Object.assign(a,{look:PICK['look'+n],racket:PICK['racket'+n],pts:PICK['pts'+n],ult:PICK['ult'+n],nick:NICK[i]}); G.by=null; G.p.ad=PICK.side; G.q.ad=1-PICK.side; G.o.ad=0; G.u.ad=1; mine(G.p,'',0); if(G.two) mine(G.versus?G.o:G.q,2,1);
   if(hubOn()) castHub();
   else if(netOn()){
     [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.ult]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } G.sv=LINK.host?0:1;
@@ -124,6 +125,7 @@ function newMatch(){
   if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
   G.phase='intro'; $('call').classList.remove('show');
 }
+const spotNames = ['오른쪽 (포)','왼쪽 (백)'];
 // 복식은 네 명이 게임마다 돌아가며 서브한다
 // 방장이 잇는 온라인에서는 모든 화면이 같은 순서(자리표)를 쓴다. 나는 어느 화면에서나 G.p
 const crew = () => hubOn()?LINK.crew:G.duo?[G.p,G.o,G.q,G.u]:[G.p,G.o];
@@ -135,7 +137,7 @@ function setupServe(){
   G.ball.live=false; G.ball.trail=[]; G.special=false; G.review=G.close=G.wait=null; G.dead=false; G.hist=[];
   G.server=server().team;
   const s=serveSign(), sv=server(), foes=team(other(G.server));
-  G.recv=foes[G.duo&&side()<0?1:0];                            // 복식: 듀스 코트는 첫째, 애드 코트는 둘째가 받는다
+  G.recv=G.duo?foes.find(a=>a.ad===(side()<0?1:0)):foes[0];     // 복식: 듀스 코트는 포 자리, 애드 코트는 백 자리 사람이 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
     Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6});

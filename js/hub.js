@@ -4,7 +4,7 @@
 const hub = () => useCode()&&(apart()||PICK.mode===5);
 const hubOn = () => netOn()&&hub();
 const TEAMS=['빨강 팀','파랑 팀'];
-Object.assign(LINK,{links:{}, seats:[], crew:[], S:1, lg:[], plan:null, teams:{}, wants:{}, want:[-1,0], drew:''});
+Object.assign(LINK,{links:{}, seats:[], crew:[], S:1, lg:[], plan:null, teams:{}, wants:{}, want:[-1,0], spotN:0, spotAt:0, drew:''});
 const teamNo = t => (t==='p')===(LINK.S>0)?0:1, teamOf = i => (i===0)===(LINK.S>0)?'p':'o';
 const linkOf = id => LINK.links[id]||={seen:0,rtt:.12,echo:[0,0],got:netNow(),last:null,lost:0,stop:false,ack:0};
 const okPick = e => [cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1))];
@@ -12,10 +12,11 @@ const okPick = e => [cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1)
 // ───────── 대기실 ─────────
 // 각자 바라는 팀을 보내면 방장이 자리를 정한다. 꽉 찬 팀은 그쪽에서도 바꾸고 싶어 할 때 서로 바뀐다
 function seatUp(all){
-  const me=all.find(p=>p.sameTab), list=all.map(p=>{ const mine=p===me, g=mine?null:p.presence.g||{}; return {id:p.peer,st:mine?LINK.state:oneOf(g.st,['pick','wait','play']),two:mine?pair():g.tw===1&&g.st!=='pick',lo:(mine?team2():Array.isArray(g.lo)?g.lo:[]).slice(0,2),w:mine?LINK.want:g.w4}; });
+  const me=all.find(p=>p.sameTab), list=all.map(p=>{ const mine=p===me, g=mine?null:p.presence.g||{}; return {id:p.peer,st:mine?LINK.state:oneOf(g.st,['pick','wait','play']),two:mine?pair():g.tw===1&&g.st!=='pick',lo:(mine?team2():Array.isArray(g.lo)?g.lo:[]).slice(0,2),w:mine?LINK.want:g.w4, sp:mine?[PICK.side,LINK.spotN]:g.sp}; });
   for(let n=list.reduce((s,p)=>s+(p.two?2:1),0),i=list.length-1;n>4&&i>=0;i--) if(list[i].two){ list[i].two=false; n--; }   // 자리가 모자라면 늦게 온 노트북은 1P만 앉는다
   for(const id of Object.keys(LINK.teams)) if(!list.some(p=>p.id===id)) delete LINK.teams[id];
-  for(const p of list){ const w=LINK.wants[p.id]||={t:-1,n:0}, n=num(p.w?.[1],0,1e9); if(n>w.n){ w.n=n; w.t=oneOf(p.w[0],[-1,0,1]); } if(w.t===LINK.teams[p.id]) w.t=-1; }
+  for(const p of list){ const w=LINK.wants[p.id]||={t:-1,n:0}, n=num(p.w?.[1],0,1e9); if(n>w.n){ w.n=n; w.t=oneOf(p.w[0],[-1,0,1]); } if(w.t===LINK.teams[p.id]) w.t=-1;
+    const m=num(p.sp?.[1],0,1e9); w.side=p.sp?.[0]===1?1:0; if(m>(w.m||0)){ w.m=m; w.at=++LINK.spotAt; } }
   if(PICK.mode===2) list.forEach(p=>LINK.teams[p.id]=0);
   else{
     let best=null, top=-99;
@@ -30,21 +31,28 @@ function seatUp(all){
   const used=new Set(); for(const s of seats) if(s){ let n=s[5]; for(let i=2;used.has(n);i++) n=[...s[5]].slice(0,NICK_MAX-1).join('')+i; used.add(s[5]=n); }
   const spare=[...LINK.bots];                // 빈자리는 컴퓨터
   LINK.seats=seats.map(s=>s||['',0,...spare.shift(),'wait','',0]);
+  // 포, 백 자리는 한 팀에서 가장 나중에 바꾼 사람의 뜻대로. 아무도 안 바꿨으면 방장, 먼저 온 사람 순서
+  for(const t of [0,1]){
+    const w=list.filter(p=>LINK.teams[p.id]===t).sort((a,b)=>(LINK.wants[b.id].at||0)-(LINK.wants[a.id].at||0)||(b.id===me.peer)-(a.id===me.peer))[0], i=w?[t,t+2].find(k=>LINK.seats[k][0]===w.id&&!LINK.seats[k][1]):t, s=w?LINK.wants[w.id].side:0;
+    for(const k of [t,t+2]) LINK.seats[k][7]=k===i?s:1-s;
+  }
   LINK.ready=list.every(p=>p.id===me.peer||p.st==='wait'); LINK.people=list.length;
 }
 function askTeam(t){ if(LINK.state!=='wait'||PICK.mode!==5||!hub()) return; LINK.want=[t,LINK.want[1]+1]; LINK.sent=0; sound('move'); netTick(); }
+// 우리 팀의 포, 백 자리를 서로 바꾼다
+function swapSpot(now){ if(LINK.state!=='wait'||PICK.mode!==5||!hub()) return; PICK.side=1-now; LINK.spotN++; savePick(); LINK.sent=0; sound('move'); netTick(); }
 function shuffleTeams(){
   const ids=Object.keys(LINK.teams).sort(()=>Math.random()-.5), size=id=>LINK.seats.filter(s=>s[0]===id).length, load=[0,0];
   ids.sort((a,b)=>size(b)-size(a)).forEach(id=>{ const n=size(id), t=load[0]===load[1]?Math.random()<.5?0:1:load[0]<load[1]?0:1; load[t]+=n; LINK.teams[id]=t; if(LINK.wants[id]) LINK.wants[id].t=-1; }); sound('ok'); LINK.sent=0; netTick();
 }
 function drawRoom(seats,asks,ct){
   const host=LINK.host, mine=seats.filter(s=>s[0]===LINK.id), ready=LINK.ready, sig=JSON.stringify([seats,asks,host,ready,LINK.people]); if(LINK.drew===sig&&!$('room4').hidden) return; LINK.drew=sig;
-  const my=seats.findIndex(s=>s[0]===LINK.id)%2, name=LINK.room.code;
+  const my=seats.findIndex(s=>s[0]===LINK.id)%2, spot=seats.find(s=>s[0]===LINK.id)?.[7]||0, name=LINK.room.code;
   lobbyText(`방 번호 ${name}`,`친구가 「방 번호로 들어가기」를 누르고 입력해요. ${COURTS[ct].name}`);
   if($('room4').hidden&&document.activeElement===$('lobX')) $('lobX').blur();   // Space를 눌러 방에서 나가지 않게
   $('room4').hidden=false;
   $('teams').innerHTML=[0,1].map(t=>`<div class="team t${t}"><h3>${TEAMS[t]}</h3>${[seats[t],seats[t+2]].map(s=>{ const me=s[0]===LINK.id, two=seats.filter(q=>q[0]&&q[0]===s[0]).length>1;
-    return `<div class="seat${s[0]?'':' bot'}${me?' me':''}"><img alt="" src="${facePic(s[2])}"><span>${s[0]?s[5]:'빈자리'}<small>${!s[0]?'컴퓨터가 채워요':[me?'나':'',s[0]===LINK.hostId?'방장':'',two?`${s[1]+1}P`:'',s[4]==='pick'?'고르는 중':s[4]==='play'?'결과 보는 중':'',asks.includes(s[0])?'팀 바꾸고 싶어요':''].filter(Boolean).join(', ')||'준비 완료'}</small></span></div>`; }).join('')}<button data-t="${t}" ${my===t&&!asks.includes(LINK.id)?'disabled':''}>${my===t?(asks.includes(LINK.id)?'그냥 있을게요':'우리 팀'):asks.includes(LINK.id)?'기다리는 중':'이 팀으로'}</button></div>`).join('');
+    return `<div class="seat${s[0]?'':' bot'}${me?' me':''}"><img alt="" src="${facePic(s[2])}"><span>${s[0]?s[5]:'빈자리'}<small>${!s[0]?'컴퓨터가 채워요':[me?'나':'',s[0]===LINK.hostId?'방장':'',two?`${s[1]+1}P`:'',s[4]==='pick'?'고르는 중':s[4]==='play'?'결과 보는 중':'',asks.includes(s[0])?'팀 바꾸고 싶어요':''].filter(Boolean).join(', ')||'준비 완료'}</small></span><em>${s[7]?'백':'포'}</em></div>`; }).join('')}<button data-t="${t}" ${my===t&&!asks.includes(LINK.id)?`data-s="${spot}"`:''}>${my===t?(asks.includes(LINK.id)?'그냥 있을게요':'포, 백 바꾸기'):asks.includes(LINK.id)?'기다리는 중':'이 팀으로'}</button></div>`).join('');
   $('go4').hidden=$('mix').hidden=!host; $('go4').disabled=!ready;
   $('tip4').textContent=PICK.here===2&&mine.length===1?'자리가 모자라서 1P만 들어가요.':host?(LINK.people<2?'친구가 들어오면 여기에 나타나요. 지금 시작하면 컴퓨터와 해요.':ready?'모두 준비됐어요.':'아직 준비하지 않은 친구가 있어요.'):'방장이 시작하면 바로 경기가 열려요.';
 }
@@ -61,7 +69,7 @@ function beginHub(){
 function castHub(){
   const s=LINK.seats, i=Math.max(0,s.findIndex(q=>q[0]===LINK.id)), t=i%2; LINK.S=t?-1:1;
   LINK.crew=[]; LINK.crew[i]=G.p; LINK.crew[(i+2)%4]=G.q; LINK.crew[1-t]=G.o; LINK.crew[3-t]=G.u;
-  LINK.crew.forEach((a,k)=>{ const [id,n,look,r,,nick,ult]=s[k], me=id===LINK.id; Object.assign(a,{id,seat:k,me,remote:!me&&(!LINK.host||!!id),look,racket:r,nick:id?nick:'',ult,...me&&{pts:PICK[n?'pts2':'pts']},lag:0,got:netNow()}); });
+  LINK.crew.forEach((a,k)=>{ const [id,n,look,r,,nick,ult]=s[k], me=id===LINK.id; Object.assign(a,{id,seat:k,me,remote:!me&&(!LINK.host||!!id),look,racket:r,nick:id?nick:'',ult,ad:s[k][7]?1:0,...me&&{pts:PICK[n?'pts2':'pts']},lag:0,got:netNow()}); });
   G.two=G.q.me;
 }
 
@@ -69,7 +77,7 @@ function castHub(){
 function hubPacket(now){
   const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
   if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,gm:PICK.games,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
-  else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want});
+  else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want,sp:[PICK.side,LINK.spotN]});
   if(!netOn()){ g.rk=shareLog(); return g; }
   // 모두 받았다고 한 사건은 다시 보내지 않는다
   const L=LINK.host?[...new Set(LINK.crew.filter(a=>a.remote).map(a=>a.id))].map(linkOf):[linkOf(LINK.hostId)], ack=L.length?Math.min(...L.map(l=>l.ack)):1e9; LINK.out=LINK.out.filter(e=>e[0]>ack);
@@ -96,7 +104,7 @@ function hubTick(all,now){
   }
   const g=others[0]?.presence.g; if(!g) return;
   if(LINK.state==='wait'){
-    const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map(s=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play']),cleanNick(s?.[5]),cleanUlt(s?.[6])]):null;
+    const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map((s,k)=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play']),cleanNick(s?.[5]),cleanUlt(s?.[6]),(s?.[7]??(k>1?1:0))?1:0]):null;
     LINK.court=Math.round(num(g.ct,0,COURTS.length-1)); if(!netOn()) LINK.games=oneOf(g.gm,SETS);
     if(g.st==='play'&&seats&&typeof g.k==='string'&&g.k!==LINK.key&&seats.some(s=>s[0]===LINK.id)){ LINK.seats=seats; LINK.key=g.k; if(PICK.mode===2){ LINK.lv??=G.level; G.level=Math.round(num(g.lv,0,LEVELS.length-1,1)); } beginHub(); return; }
     if(PICK.mode===5&&seats&&seats.some(s=>s[0]===LINK.id)) drawRoom(seats,Array.isArray(g.as)?g.as:[],LINK.court); else{ $('room4').hidden=true; lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.'); }

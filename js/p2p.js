@@ -82,6 +82,6 @@ function pickAgain(){
   LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
 $('go4').onclick=startHub; $('mix').onclick=shuffleTeams; $('re4').onclick=()=>pickAgain();
-$('teams').onclick=e=>{ const t=e.target.dataset.t; if(t) askTeam(+t); };
+$('teams').onclick=e=>{ const {t,s}=e.target.dataset; if(s) swapSpot(+s); else if(t) askTeam(+t); };
 $('join').onclick=()=>{ audioOn(); sound('ok'); askCode(); };
 $('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('방 번호로 들어가기','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };
