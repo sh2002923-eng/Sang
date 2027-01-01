@@ -40,6 +40,7 @@ function tryRoom(code,host){
     // 다른 앱에 갔다 돌아온 방장은 서버 연결이 겉만 살아 있을 수 있어 새로 잇는다. 이미 이어진 친구와의 연결은 그대로다
     let hid=0; const back=()=>{ if(document.hidden){ hid=Date.now(); return; } if(room.open) stayOn(true); if(host&&hid&&Date.now()-hid>4000&&!peer.destroyed&&!peer.disconnected) peer.disconnect(); hid=0; };
     document.addEventListener('visibilitychange',back);
+    const wake=host&&(relayWake(),setInterval(()=>{ if(peer.destroyed) clearInterval(wake); else if(room.open&&!document.hidden) relayWake(); },20000));
     const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); } };
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
