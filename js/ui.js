@@ -81,7 +81,7 @@ function pickLevel(d){
 }
 function begin(){
   leaveHome(); audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
-  newMatch(); dressMatch(); labelKeys(); freshQ();
+  newMatch(); dressMatch(); labelKeys(); freshQ(); counted=''; count('play');
 }
 function dressMatch(){
   const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#32278b','#8ea56c','#5b9560'][court]);   // 화면 밖 띠도 코트 바닥색으로
