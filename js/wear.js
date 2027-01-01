@@ -133,7 +133,7 @@ function clubPaint(){
     // 옆구리의 은색 줄 두 가닥씩
     g.strokeStyle='#c3c7d2'; g.lineWidth=9; for(const s of [-1,1]) for(const [a,b2,y] of [[400,330,420],[545,600,470]]){ g.beginPath(); g.moveTo(w/2+s*470,y); g.bezierCurveTo(w/2+s*a,y+150,w/2+s*b2,y+300,w/2+s*b2,h); g.stroke(); }
     // 앞: 지퍼와 왼쪽 가슴의 학교 마크
-    for(const x of [0,w]){ g.fillStyle='#0c0d12'; g.fillRect(x-9,0,18,h); g.fillStyle='#5b5f6e'; for(let y=0;y<h;y+=14) g.fillRect(x-3,y,6,7); }
+    for(const x of [0,w]){ g.fillStyle='#0b0c11'; g.fillRect(x-20,0,40,h); g.fillStyle='#aeb3c0'; for(let y=0;y<h;y+=12) g.fillRect(x-8,y,16,8); }
     const cx=212, cy=345, R=78; g.fillStyle='#ffffff'; g.beginPath(); g.arc(cx,cy,R,0,7); g.fill(); g.strokeStyle='#1f3f8f'; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R-4,0,7); g.stroke(); g.beginPath(); g.arc(cx,cy,R-29,0,7); g.stroke();
     g.fillStyle='#16306f'; const ring=(s,a,step,f,up)=>{ g.font=f; [...s].forEach((c,i)=>{ const q=a+(i-(s.length-1)/2)*step; g.save(); g.translate(cx+Math.cos(q)*(R-16),cy+Math.sin(q)*(R-16)); g.rotate(q+(up?1:-1)*Math.PI/2); g.fillText(c,0,0); g.restore(); }); };
     ring('인하대학교',-Math.PI/2,.42,'700 21px sans-serif',true); ring('INHA UNIVERSITY',Math.PI/2,-.19,'700 15px Georgia,serif',false);
@@ -153,9 +153,9 @@ function buildTop(top,c,cloth,b){
   if(top===1){ const m=M(c.shirt); for(const s of [-1,1]){ const f=blob(m,s*.08,.415,-.16*b,.085,.032,.05); f.rotation.set(.5,s*.3,-s*.55); g.add(f); } for(let i=0;i<4;i++) g.add(blob(M('#8c98b0'),0,.33-i*.095,-(.178+(i&&i<3?.004:0))*b,.013,.013,.007)); }
   if(top===2){ const m=M(lightOf(c.shirt)>.6?'#ffffff':'#f6efe6',{roughness:1}); for(let i=0;i<13;i++){ const a=i/13*Math.PI*2; g.add(blob(m,Math.sin(a)*.17*b,.425+Math.cos(a)*.02,Math.cos(a)*.145,.082,.07,.078)); } }
   if(top===3){ const h=blob(cloth,0,.4,.13,.19*b,.13,.12), p=blob(cloth,0,.12,-.155*b,.12,.07,.045); g.add(h,p); for(const s of [-1,1]){ g.add(blob(cloth,s*.09,.44,-.08,.09,.05,.07)); const l=mesh(TUBE,M(c.trim),s*.05,.33,-.185*b); l.scale.set(.009,.12,.009); g.add(l); } }
-  if(top===4){ const V=(l,m,z,d)=>{ const q=new THREE.Shape(); l.forEach(([x,y],i)=>q[i?'lineTo':'moveTo'](x,y)); const o=mesh(new THREE.ExtrudeGeometry(q,{depth:d,bevelSize:.005,bevelThickness:.005,bevelSegments:2}),m,0,.462,z); o.rotation.x=.4; g.add(o); return o; }, z=-.142*b;
-    V([[-.07,0],[.07,0],[0,-.135]],M('#ffffff'),z-.002,.004); const k=M('#343744'); for(const s of [-1,1]) V([[s*.05,.02],[s*.125,-.005],[s*.1,-.1],[s*.028,-.075]],k,z-.022,.012);
-    const r=mesh(new THREE.TorusGeometry(.118,.026,10,28),k,0,.462,.012); r.rotation.x=Math.PI/2; r.scale.set(b,.86,1); g.add(r,blob(M('#c3c7d2',{roughness:.3}),0,.33,-.183*b,.011,.02,.009)); }
+  if(top===4){   // 목까지 올라오는 깃과 끝까지 잠근 지퍼
+    const k=mesh(new THREE.LatheGeometry([[.168,.405],[.158,.44],[.143,.475],[.136,.505],[.128,.514],[.118,.508],[.114,.47]].map(([x,y])=>new THREE.Vector2(x,y)),32),M('#262832',{side:THREE.DoubleSide})); k.scale.set(b,1,b*.86); g.add(k);
+    const zip=M('#aeb3c0',{roughness:.3}), up=mesh(BOX1,zip,0,.462,-.132*b); up.scale.set(.011,.095,.012); up.rotation.x=.3; g.add(up); g.add(blob(zip,0,.4,-.166*b,.014,.03,.011)); }
   return g;
 }
 const goldM=()=>M('#ffc61a',{roughness:.22,metalness:.3});
