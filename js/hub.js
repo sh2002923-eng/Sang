@@ -48,7 +48,7 @@ function shuffleTeams(){
 function drawRoom(seats,asks,ct){
   const host=LINK.host, mine=seats.filter(s=>s[0]===LINK.id), ready=LINK.ready, sig=JSON.stringify([seats,asks,host,ready,LINK.people]); if(LINK.drew===sig&&!$('room4').hidden) return; LINK.drew=sig;
   const my=seats.findIndex(s=>s[0]===LINK.id)%2, spot=seats.find(s=>s[0]===LINK.id)?.[7]||0, name=LINK.room.code;
-  lobbyText(`방 번호 ${name}`,`친구가 「방 번호로 들어가기」를 누르고 입력해요. ${COURTS[ct].name}`);
+  lobbyText(`방 번호 ${name}`,`친구가 「방 번호로 들어가기」를 누르고 입력해요. 번호를 보낸 뒤 이 화면을 켜 두세요. ${COURTS[ct].name}`);
   if($('room4').hidden&&document.activeElement===$('lobX')) $('lobX').blur();   // Space를 눌러 방에서 나가지 않게
   $('room4').hidden=false;
   $('teams').innerHTML=[0,1].map(t=>`<div class="team t${t}"><h3>${TEAMS[t]}</h3>${[seats[t],seats[t+2]].map(s=>{ const me=s[0]===LINK.id, two=seats.filter(q=>q[0]&&q[0]===s[0]).length>1;

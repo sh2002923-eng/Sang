@@ -1,15 +1,19 @@
 // 방 번호로 노트북들을 바로 잇는다. 여러 대면 모두 방장과만 이어진다 (로그인이 필요 없는 웹사이트용).
 // 처음 서로를 찾을 때만 PeerJS 공개 서버를 거치고, 그 뒤에는 WebRTC로 직접 주고받는다.
 // net.js가 쓰는 claude.ai의 room과 같은 모양(peers, presence, onPeers)으로 만든다.
-const P2P={prefix:'sang-smash-tennis-', options:{}};
+const P2P={prefix:'sang-smash-tennis-', options:{config:{sdpSemantics:'unified-plan',iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+  // 직접 이어지지 않을 때 거쳐 가는 PeerJS 공개 중계. UDP를 막는 인터넷을 위해 TCP 길도 같이 찾는다
+  {urls:['eu-0','us-0'].flatMap(h=>['','?transport=tcp'].map(t=>`turn:${h}.turn.peerjs.com:3478${t}`)),username:'peerjs',credential:'peerjsp'}]}}};
 const useCode = () => !window.claude?.use;
 let peerLib=null;
 const loadPeer = () => peerLib||=new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='js/peerjs.min.js'; s.onload=ok; s.onerror=()=>{ peerLib=null; no(new Error('load')); }; document.head.append(s); });
 
 // code가 없으면 새 방을 만들고, 있으면 그 방에 들어간다. 실패하면 이유를 담아 거절한다
-async function openRoom(code){
+// 들어가는 쪽은 잠시 계속 다시 찾는다. 방장이 번호를 보내러 다른 앱에 가 있으면 그동안 방장 쪽이 멈춰 있기 때문이다
+async function openRoom(code,gone=()=>false,tell=()=>{}){
   await loadPeer();
-  const host=!code;
+  const host=!code, until=Date.now()+45000;
+  while(!host) try{ return await tryRoom(code,false); }catch(e){ if(gone()||!['peer-unavailable','direct'].includes(e.message)||Date.now()>until) throw e; tell(e.message); await new Promise(r=>setTimeout(r,2000)); if(gone()) throw e; }
   for(let tries=0;tries<6;tries++){
     const num4=code||String(1000+Math.floor(Math.random()*9000));
     try{ return await tryRoom(num4,host); }catch(e){ if(!(host&&e.message==='unavailable-id')) throw e; }
@@ -23,19 +27,23 @@ function tryRoom(code,host){
     const FAST={negotiated:true,id:100,ordered:false,maxRetransmits:0};
     let conn=null, mine={}, sent=0, done=false, lost=()=>{}; const links=new Map();   // 이어진 노트북들
     const me={peer:'',sameTab:true,kind:'viewer',presence:mine,updatedAt:0};
-    const fail=why=>{ if(done) return; done=true; clearTimeout(timer); peer.destroy(); no(new Error(why)); };
-    const timer=setTimeout(()=>fail(conn?'direct':'network'),15000);
+    const fail=why=>{ if(done) return; done=true; clearTimeout(timer); document.removeEventListener('visibilitychange',back); peer.destroy(); no(new Error(why)); };
+    const timer=setTimeout(()=>fail(conn?'direct':'network'),host?15000:10000);
     const room={code, host, open:true,
       peers:()=>[me,...[...links.values()].filter(l=>l.on).map(l=>l.p)],
       presence(q){ Object.assign(mine,q); sent++; const text=JSON.stringify({n:sent,p:mine}); for(const [c,l] of links){ if(!c.open) continue; if(l.fast?.readyState==='open'){ if(l.fast.bufferedAmount<6000) l.fast.send(text); } else if(!(c.dataChannel?.bufferedAmount>6000)) c.send({n:sent,p:mine}); } return Promise.resolve(); },
       onPeers(_,err){ lost=err||lost; },
-      close(){ lost=()=>{}; setTimeout(()=>peer.destroy(),150); }};
-    const ready=()=>{ if(!done){ done=true; clearTimeout(timer); ok(room); } };
+      close(){ lost=()=>{}; document.removeEventListener('visibilitychange',back); stayOn(false); setTimeout(()=>peer.destroy(),150); }};
+    // 다른 앱에 갔다 돌아온 방장은 서버 연결이 겉만 살아 있을 수 있어 새로 잇는다. 이미 이어진 친구와의 연결은 그대로다
+    let hid=0; const back=()=>{ if(document.hidden){ hid=Date.now(); return; } if(room.open) stayOn(true); if(host&&hid&&Date.now()-hid>4000&&!peer.destroyed&&!peer.disconnected) peer.disconnect(); hid=0; };
+    document.addEventListener('visibilitychange',back);
+    const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); } };
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
       const take=d=>{ if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(LINK.room===room&&netOn()) netTick(); };
       c.on('data',take);
       c.on('open',()=>{
+        if(host&&seated()>=room4()-1){ links.delete(c); c.close(); return; }
         l.on=true; try{ l.fast=c.peerConnection.createDataChannel('fast',FAST); l.fast.onmessage=e=>{ try{ take(JSON.parse(e.data)); }catch{} }; }catch{ l.fast=null; }
         if(!host) ready(); const look=()=>{ if(links.has(c)){ route(c,l); setTimeout(look,4000); } }; setTimeout(look,1500);
       });
@@ -44,14 +52,19 @@ function tryRoom(code,host){
     };
     // 직접 이어졌는지, 다른 나라의 중계 서버를 거치는지 알아낸다. 거치면 핑이 높다
     const route=async(c,l)=>{ try{ const s=await c.peerConnection.getStats(); let t; s.forEach(r=>{ if(r.type==='transport'&&r.selectedCandidatePairId) t=s.get(r.selectedCandidatePairId); }); if(t) l.far=[t.localCandidateId,t.remoteCandidateId].some(i=>s.get(i)?.candidateType==='relay'); room.far=[...links.values()].some(l=>l.far); }catch{} };
+    const seated=()=>[...links.values()].filter(l=>l.on).length;  // 들어오다 만 연결은 자리로 치지 않는다
     const room4=()=>PICK.mode===5?4:2;                            // 온라인 2 대 2만 네 대까지
     peer.on('open',id=>{ me.peer=id; if(host) ready(); else attach(conn=peer.connect(P2P.prefix+code,{serialization:'json',reliable:false})); });
-    peer.on('connection',c=>{ if(!host||!room.open||links.size>=room4()-1) c.on('open',()=>c.close()); else attach(c); });
-    peer.on('disconnected',()=>{ if(host) setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },1500); });
+    peer.on('connection',c=>{ if(!host||!room.open||seated()>=room4()-1) c.on('open',()=>c.close()); else attach(c); });
+    peer.on('disconnected',()=>{ if(host) setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },600); });
     peer.on('error',e=>fail(e.type||'network'));
     addEventListener('pagehide',()=>peer.destroy(),{once:true});
   });
 }
+
+// 친구를 기다리거나 경기하는 동안 폰 화면이 저절로 꺼지지 않게 한다. 안 되는 기기에서는 아무 일도 없다
+let awake=null, wantOn=false;
+async function stayOn(on){ wantOn=on; try{ if(!on){ awake?.release(); awake=null; } else if(!awake||awake.released){ const w=await navigator.wakeLock?.request('screen'); if(wantOn) awake=w; else w?.release(); } }catch{} }
 
 // ───────── 방 만들기, 들어가기 화면 ─────────
 // 방을 만드는 쪽은 모드부터 코트까지 고른 뒤에 번호를 받고, 들어가는 쪽은 번호부터 넣고 캐릭터와 라켓만 고른다
@@ -63,12 +76,12 @@ async function joinCode(code){
   const turn=LINK.nonce, st=LINK.state, gone=()=>LINK.state!==st||turn!==LINK.nonce;
   $('codeBox').hidden=$('room4').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요'); $('lobX').focus();
   try{
-    const room=await openRoom(code); if(gone()){ room.close(); return; }
+    const room=await openRoom(code,gone,why=>lobbyText('계속 찾는 중',why==='direct'?`${code}번 방은 있는데 아직 이어지지 않아요. 방장이 게임 화면을 켜 두면 바로 들어가져요.`:`${code}번 방이 아직 안 보여요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`)); if(gone()){ room.close(); return; }
     LINK.guest=!!code; LINK.room=room; listenRoom(); netTick();
   }catch(e){
     if(gone()) return; const bad='연결하지 못했어요', net='인터넷 연결을 확인하고 다시 해주세요.';
     if(!code){ lobbyText(bad,net); codeBox(false); return; }
-    askCode(bad,e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호를 다시 확인해 주세요.`:e.message==='direct'?'이 와이파이가 직접 연결을 막는 것 같아요. 둘 다 휴대폰 핫스팟으로 해보세요.':net);
+    askCode(bad,e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`:e.message==='direct'?'방장이 게임 화면을 켜 두었는데도 안 되면 인터넷이 직접 연결을 막는 거예요. 한 명이 와이파이와 데이터를 바꿔서 다시 해보세요.':net);
   }
 }
 // 들어간 방의 모드를 받으면 캐릭터 고르기로 넘어간다

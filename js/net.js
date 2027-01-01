@@ -51,7 +51,7 @@ function matchUp(all){
     const code=LINK.room.code; if(code){
       if(LINK.guest) lobbyText('준비 완료','방을 만든 친구를 기다리고 있어요.');
       else if(all.some(p=>!p.sameTab&&p.presence.g?.st==='pick')) lobbyText('친구가 들어왔어요','캐릭터, 능력치, 라켓을 고르고 있어요. 다 고르면 바로 시작해요.');
-      else lobbyText(`방 번호 ${code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.');
+      else lobbyText(`방 번호 ${code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요. 번호를 보낸 뒤에는 이 화면으로 돌아와 켜 두세요.');
       return;
     }
     const eul=modeName, wrong=others.find(p=>p.presence.g.m!==PICK.mode&&MODES[p.presence.g.m]);
