@@ -1,6 +1,6 @@
 // 게임 규칙과 물리. 화면(view.js)과 메뉴, 입력(ui.js)은 여기 있는 G를 읽는다
 // ───────── 상수. 단위는 m, s. x: 좌우, y: 앞뒤(네트 0, 내 쪽 +), z: 높이 ─────────
-const HALF_W = 4.115, HALF_L = 11.885, BOX = 6.4, NET = .95, GRAV = 11, STEP = 1/120;
+const HALF_W = 4.115, HALF_L = 11.885, BOX = 6.4, NET = .95, GRAV = 11, BACK = 17.4, STEP = 1/120;
 const SETS = [3,4,6];                                           // 고를 수 있는 판 수. 먼저 이만큼 따면 승리
 const winGames = () => netOn()?LINK.games:PICK.games;             // 온라인은 방을 만든 사람의 설정
 const CONTACT = .13;      // 키를 누른 뒤 라켓이 공을 맞히는 이상적인 시점
@@ -49,6 +49,7 @@ const total = (k,a) => 1+.4*cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)];
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
 const SPIN = {
   top:   {g:11,  up:.76, go:.8,  name:'스트로크'},
+  moon:  {g:11,  up:.8,  go:.8,  name:'문볼'},                  // 높이 띄워 깊게 떨어뜨리는 공
   slice: {g:7.4, up:.5,  go:.8,  name:'슬라이스'},
   drop:  {g:8,   up:.5,  go:.42, name:'드롭샷'},
   volley:{g:11,  up:.62, go:.74, name:'발리'},
@@ -251,7 +252,8 @@ function trySwing(a){
   const sp=a.gauge>=100&&q<2, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()});
   if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); }
-  G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:m.y>.3?4.2:8.8, T=m.y>.3?1.15:[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
+  G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:8.8, T=[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
+  if(style==='top'&&m.y>.5){ spin='moon'; depth=[10.6,9.9,7.6][q]; T=[1.95,1.9,1.75][q]; }   // 뒤로 누른 채 치면 문볼. 타이밍이 나쁘면 짧아서 스매시를 맞는다
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }
   if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]*pw; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
   if(over){ depth=8.8; T=[.5,.58,.85][q]*pw; margin=.08; }
@@ -262,7 +264,7 @@ function trySwing(a){
   if(!sp&&(G.level||rival())&&e>.15*k&&by>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
   sound(sp?'charge':q&&!over?'hit':'good');
   const nm=SPIN[spin].name;
-  tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):style==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
+  tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):spin==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
 }
 // 공이 날아가는 동안 누가 어디서 받을지 미리 정한다 (t: 받는 팀)
 const brain = a => a.team==='o'&&PICK.mode!==5?L():MATE;
@@ -359,7 +361,7 @@ function movePlayer(a,dt){
   a.vx=lerp(a.vx,m.x*a.r/n*v,k); a.vy=lerp(a.vy,serving?0:m.y*sg/n*v,k);
   a.x+=a.vx*dt; a.y+=a.vy*dt;
   if(serving){ const s=serveSign(); a.x=s>0?clamp(a.x,.3,3.9):clamp(a.x,-3.9,-.3); }
-  a.x=clamp(a.x,-7.6,7.6); a.y=sg*clamp(a.y*sg,1.2,15.3);
+  a.x=clamp(a.x,-7.6,7.6); a.y=sg*clamp(a.y*sg,1.2,BACK);
   // 스윙 중에는 공 쪽으로 살짝 발을 뻗어 준다
   const s=a.swing;
   // 누르고 있는 방향으로 몸을 튼다. 친 뒤에는 공이 실제로 간 쪽을 본다

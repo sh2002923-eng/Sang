@@ -119,7 +119,7 @@ function hubHear(id,l,g){
   for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>l.seen){ l.seen=num(e[0],0,1e9); LINK.apply=true; try{ HUB[e[1]]?.(e[2]||{},id,l); }finally{ LINK.apply=false; } }
   const S=LINK.S; LINK.crew.forEach((a,i)=>{
     const q=g.P?.[i]; if(!Array.isArray(q)||!a.remote||(LINK.host&&a.id!==id)) return;
-    a.to=[S*num(q[0],-8,8),S*num(q[1],-16,16),S*num(q[2],-15,15),S*num(q[3],-15,15)]; a.got=l.got; a.lag=l.rtt/2; a.dash=!!q[6]&&G.phase==='rally';
+    a.to=[S*num(q[0],-8,8),S*num(q[1],-18,18),S*num(q[2],-15,15),S*num(q[3],-15,15)]; a.got=l.got; a.lag=l.rtt/2; a.dash=!!q[6]&&G.phase==='rally';
     if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q);
   });
 }

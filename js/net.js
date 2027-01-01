@@ -104,7 +104,7 @@ function hear(all,now){
     if(g.r?.[0]>0){ const t=(now-num(g.r[0],0,1e15)-num(g.r[1],0,1e6))/1000; if(t>=0&&t<3) LINK.rtt+=(Math.min(t,.6)-LINK.rtt)*.1; }
     const stop=!!g.z; if(stop!==LINK.stop){ LINK.stop=stop; if(stop) call('상대가 멈췄어요','다시 시작하면 이어져요',99); else $('call').classList.remove('show'); }
     for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>LINK.seen){ LINK.seen=num(e[0],0,1e9); LINK.apply=true; try{ HEAR[e[1]]?.(e[2]||{}); }finally{ LINK.apply=false; } }
-    team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,16),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
+    team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,18),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
       if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q); });
     $('ping').textContent=pingText(LINK.rtt);
   }else if(now-LINK.got>20000&&!LINK.stop) netEnd('상대와 연결이 끊어졌어요');
@@ -151,7 +151,7 @@ function hearPose(a,q){
   if(a.swing?a.swing.live:a.ready||a.toss) a.dir=num(q[7],-1,1);
 }
 function movePuppet(a,dt){
-  const q=a.to; if(!q) return; const age=Math.min(.25,(netNow()-(hubOn()?a.got:LINK.got))/1000+(hubOn()?a.lag:LINK.rtt/2)), k=1-Math.exp(-14*dt), x=clamp(q[0]+q[2]*age,-7.6,7.6), y=a.team==='p'?clamp(q[1]+q[3]*age,1,15.3):clamp(q[1]+q[3]*age,-15.3,-1);
+  const q=a.to; if(!q) return; const age=Math.min(.25,(netNow()-(hubOn()?a.got:LINK.got))/1000+(hubOn()?a.lag:LINK.rtt/2)), k=1-Math.exp(-14*dt), x=clamp(q[0]+q[2]*age,-7.6,7.6), y=a.team==='p'?clamp(q[1]+q[3]*age,1,BACK):clamp(q[1]+q[3]*age,-BACK,-1);
   if(G.phase==='serve'||G.phase==='toss'||G.phase==='rally'){ if(Math.hypot(x-a.x,y-a.y)>4&&G.phase!=='rally') return; a.x=lerp(a.x,x,k); a.y=lerp(a.y,y,k); }
   a.vx=lerp(a.vx,q[2],k); a.vy=lerp(a.vy,q[3],k);
 }
