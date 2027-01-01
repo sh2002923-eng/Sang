@@ -1,6 +1,6 @@
 // 경기 중 한마디. 멀리 있는 사람끼리 정해진 말을 말풍선으로 주고받는다.
 // 마지막으로 한 말을 [번호, 말]로 잠깐 동안 계속 실어 보낸다. 소식이 몇 번 빠져도 닿고, 공 소식을 밀어내지 않는다
-const WORDS=['나이스!','까비~','굿샷!','미안!','가자!','ㅋㅋㅋ','내가 칠게!','부탁해!'];
+const WORDS=['나이스!','까비~','굿샷!','미안!','가자!','ㅋㅋㅋ','내가 칠게!','부탁해!','흥!','나 삐짐'];
 const TALK={n:0,at:-1e9,k:0,keep:2600,gap:700,on:[]};
 const talkable=()=>netOn()&&!$('hud').hidden||netOn()&&['over','final'].includes(G.phase);
 // 보낼 것: 내가 방금 한 말. 방장은 모두의 말을 자리 순서대로 전한다
@@ -16,7 +16,7 @@ function hearWord(a,q){
 const talkBox=document.createElement('div'); talkBox.id='talks'; document.body.append(talkBox);
 function popWord(a){
   TALK.on=TALK.on.filter(q=>q.a!==a||(q.e.remove(),false)); const e=document.createElement('div'), b=document.createElement('b'), s=document.createElement('span');
-  e.className='talk '+(a.team==='p'?'mine':'foe'); b.textContent=tagName(a); s.textContent=WORDS[a.say.k]; e.append(b,s); talkBox.append(e); TALK.on.push({a,e,at:netNow()}); sound('word');
+  e.className='talk '+(a.team==='p'?'mine':'foe')+(a.say.k>7?' huff':''); b.textContent=tagName(a); s.textContent=WORDS[a.say.k]; e.append(b,s); talkBox.append(e); TALK.on.push({a,e,at:netNow()}); sound('word');
 }
 // 말한 사람이 화면에 보이면 머리 위에, 안 보이거나(득점 장면, 시상식) 안내 문구와 겹치면 왼쪽에 이름과 함께 띄운다
 const talkAt=new V3();
@@ -32,8 +32,8 @@ function talkTick(){
   }
 }
 function openTalk(on){ $('talkP').hidden=!on; $('talkB').setAttribute('aria-expanded',on); }
-$('talkP').innerHTML=WORDS.map((w,i)=>`<button data-k="${i}"><kbd>${i+1}</kbd>${w}</button>`).join('');
+$('talkP').innerHTML=WORDS.map((w,i)=>`<button data-k="${i}"><kbd>${(i+1)%10}</kbd>${w}</button>`).join('');
 $('talkB').onclick=()=>{ openTalk($('talkP').hidden); document.activeElement.blur(); };
 $('talkP').onpointerdown=e=>{ const k=e.target.closest('button')?.dataset.k; if(k===undefined) return; e.preventDefault(); sayWord(+k); };
-// 노트북에서는 숫자 키 1~8로 바로 말한다. 그 숫자를 조작키로 쓰고 있으면 조작이 먼저다
-function talkKey(c){ const m=/^(?:Digit|Numpad)([1-8])$/.exec(c); if(!m||!talkable()||G.paused||readKey(c)) return false; sayWord(m[1]-1); return true; }
+// 노트북에서는 숫자 키 1~9, 0으로 바로 말한다. 그 숫자를 조작키로 쓰고 있으면 조작이 먼저다
+function talkKey(c){ const m=/^(?:Digit|Numpad)([0-9])$/.exec(c); if(!m||!talkable()||G.paused||readKey(c)) return false; sayWord((+m[1]+9)%10); return true; }

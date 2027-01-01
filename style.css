@@ -323,3 +323,15 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-width:759px) and (min-height:481px){#diaB{top:calc(66px + var(--st));left:18px;max-width:calc(100vw - 36px)}#home{padding-top:calc(132px + var(--st))}}
 @media(max-height:480px){#diaB{top:calc(8px + var(--st));left:calc(14px + var(--sl));max-width:40vw;min-height:30px;padding:3px 13px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#home{align-items:end;padding-bottom:calc(12px + var(--sb))}#home h1{font-size:clamp(38px,7.6vw,58px)}}
 #diaN{font-size:14px;color:#5a648c;margin:14px 0;word-break:keep-all}
+/* 위쪽 버튼은 보이는 것보다 넓게 눌린다 */
+#tools button{position:relative}#tools button::after{content:'';position:absolute;inset:-16px -4px -14px}#tools button:last-child::after{right:-16px}#tools button.down,#diaB.down{transform:translateY(2px);filter:brightness(.9)}
+#diaB{border:8px solid transparent;background-clip:padding-box;border-radius:28px;margin:-8px}
+@media(max-width:759px) and (min-height:481px){body:not(.home) #tools button::after{inset:-4px -14px -4px -14px}.home #tools button::after{bottom:-4px}}
+@media(max-height:480px){#tools,#tools{top:calc(12px + var(--st))}.touch #tools button{min-width:60px}#talkP{top:calc(68px + var(--st));grid-template-columns:repeat(5,auto)}#diaB{top:calc(8px + var(--st));min-height:50px}}
+@media(min-width:960px) and (min-height:481px){#talkP{grid-template-columns:repeat(5,auto)}}
+/* 흥, 나 삐짐: 분홍 말풍선이 부르르 떤다 */
+.talk.huff span{background:#ffd3e2;color:#c02a63;animation:talk .26s var(--pop) both,huff .32s .26s 3}.talk.huff span::after{border-top-color:#ffd3e2}.talk.side.huff span::after{border-top-color:transparent;border-right-color:#ffd3e2}
+@keyframes huff{25%{transform:translateX(-3px) rotate(-2deg)}75%{transform:translateX(3px) rotate(2deg)}}
+/* 안내판: 눕힌 폰에서는 위쪽 버튼 바로 왼쪽에 선다 */
+#call small{text-wrap:balance}
+@media(max-height:480px){.touch #call{left:auto;right:calc(236px + var(--sr));translate:0 0;top:calc(12px + var(--st));max-width:min(300px,max(146px,100vw - 430px));word-break:keep-all}}

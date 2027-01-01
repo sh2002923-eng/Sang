@@ -14,6 +14,10 @@ const hold=e=>{ if(e.cancelable) e.preventDefault(); };
 for(const id of ['c','pad','right','left','hud2']) $(id).addEventListener('touchstart',hold,{passive:false});
 document.addEventListener('gesturestart',hold,{passive:false}); document.addEventListener('dblclick',hold);
 document.addEventListener('touchmove',e=>{ if(e.touches.length>1||!e.target.closest?.('.panel,#menu')) hold(e); },{passive:false});
+// 위쪽 버튼: 조이스틱을 잡은 채 다른 손가락으로 누르면 아이폰은 클릭으로 쳐 주지 않고, 손가락이 조금만 밀려도 취소된다. 그래서 손가락을 직접 따라간다
+const taps=new Map();
+for(const b of document.querySelectorAll('#tools button,#diaB')) b.addEventListener('touchstart',e=>{ hold(e); for(const t of e.changedTouches) taps.set(t.identifier,b); b.classList.add('down'); },{passive:false});
+for(const n of ['touchend','touchcancel']) document.addEventListener(n,e=>{ for(const t of e.changedTouches){ const b=taps.get(t.identifier); if(!b) continue; taps.delete(t.identifier); b.classList.remove('down'); const r=b.getBoundingClientRect(), m=28; if(n==='touchend'&&t.clientX>r.left-m&&t.clientX<r.right+m&&t.clientY>r.top-m&&t.clientY<r.bottom+m) b.click(); } });
 let lastTap=0; document.addEventListener('touchend',e=>{ const t=e.timeStamp, twice=t-lastTap<350; lastTap=t; if(twice&&!e.target.closest?.('button,input')) hold(e); },{passive:false});
 
 // 화질: 느리면 한 단계 낮춰 보고, 낮춰도 빨라지지 않으면(절전 모드처럼 화면 속도가 묶인 경우) 되돌린다
