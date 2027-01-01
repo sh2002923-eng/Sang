@@ -398,17 +398,18 @@ function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s
 function placePeople(){ clearBodies(); for(const a of crew()){ const q=model(a); q.setRacket(a.racket); q.holder.visible=true; dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
   if(G.phase==='over') return drawAward(dt,t);
-  const b=G.ball, rev=G.review, hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, high=G.special?0:clamp((b.z-2)/2.5,0,1), size=G.special==='giant'?3.4:1+high*.8;   // 높이 뜬 공은 관중 색에 묻히지 않게 크게
+  const rev=G.review, b=impact(dt,!!rev), hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, high=G.special?0:clamp((b.z-2)/2.5,0,1), size=G.special==='giant'?3.4:1+high*.8;   // 높이 뜬 공은 관중 색에 묻히지 않게 크게
   for(const a of crew()){ const near=a.team==='p';
     const q=model(a); if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
     const face=party&&hero===G.p; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
-    q.pose(G.phase==='intro'?{...a,mood:'pose'}:a.mood==='cheer'&&isPair(team(a.team))?{...a,mood:'heart'}:a,t,lk);
+    holdPose(a,()=>q.pose(G.phase==='intro'?{...a,mood:'pose'}:a.mood==='cheer'&&isPair(team(a.team))?{...a,mood:'heart'}:a,t,lk));
   }
-  ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
+  ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); squash(ball,b); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
   twins.forEach((m,i)=>{ m.visible=b.live&&G.special==='clone'; const s=(i?1:-1)*Math.min(1.5,Math.max(0,b.trail.length-2)*.12); m.position.set(b.x+s,b.z+.1+Math.sin(t*20+i*3)*.12,b.y); });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
-  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev; if(p){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:b.spin==='moon'?.17:.1)*(i+3)/20); m.material.color.set(G.special?ULTC[G.special][i%2]:TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:b.spin==='moon'?.8:.45); } });
+  const hot=blaze(), [hx,hy]=IMP.at, gone=b===G.ball?99:Math.hypot(b.x-hx,b.y-hy);   // 공이 멈칫하는 동안에는 꼬리도 공보다 앞서지 않는다
+  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev&&(gone>98||Math.hypot(p[0]-hx,p[1]-hy)<=gone); if(m.visible){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:b.spin==='moon'?.17:.1)*(i+3)/20*(1+hot)); m.material.color.set(G.special?ULTC[G.special][i%2]:hot>.45?'#ffffff':TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:b.spin==='moon'?.8:.45+.5*hot); } });
   // 카메라
   if(G.phase==='intro'&&!calm){
     const k=G.t, w=G.duo?.68:0, z=G.duo?4.9:4.2; if(k<1.7){ camTo.set(G.p.x-w+1.6-k*.5,1.5,G.p.y+z); lookTo.set(G.p.x-w+.35,.95,G.p.y); } else { camTo.set(G.o.x+w-1.6+(k-1.7)*.5,1.5,G.o.y+z); lookTo.set(G.o.x+w-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
@@ -419,8 +420,8 @@ function drawMatch(dt,t,snap){
   }else chase(G.p,camTo,lookTo);
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
-  updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
-  const split=G.versus&&!rev&&!party&&G.phase!=='intro'; $('split').hidden=!split;
+  const split=G.versus&&!rev&&!party&&G.phase!=='intro'; kickCam(split); updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));
+  $('split').hidden=!split;
   aspect(cam,split?W/2/H:W/H); eyes[1].on=split; drawLabels(!!rev||G.phase==='intro'||party);
   if(!split){ renderer.render(sceneNow,cam); return; }
   // 대결: 같은 경기장에서 선수들만 반 바퀴 돌려 2P 시점을 만든다

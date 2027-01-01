@@ -50,7 +50,10 @@ function noise(t,len,freq,vol,q=1.6,swell=false,out=master){
 function sound(kind){
   if(!AC||muted) return; const t=AC.currentTime;
   ({hit(){ noise(t,.09,900,1.2); tone(320,t,.08,.2,'sine',160); },
-    good(){ noise(t,.12,1300,1.7); tone(420,t,.1,.25,'sine',180); tone(1320,t+.03,.25,.1); tone(1760,t+.09,.3,.08); },
+    perfect(){ noise(t,.04,2800,.8,.8); noise(t,.14,800,1.2,1); tone(230,t,.18,.3,'sine',68); tone(1568,t+.03,.22,.07); },            // 팡!
+    smash(){ noise(t,.045,3200,.7,.7); noise(t,.28,380,1.15,.7); tone(150,t,.36,.34,'sine',40); tone(90,t+.01,.2,.1,'square',38); },       // 쾅!
+    slice(){ noise(t,.27,3400,.75,.8); tone(480,t,.09,.14,'sine',230); }, volley(){ noise(t,.05,1500,1.2); tone(540,t,.06,.2,'sine',270); },   // 사악, 톡
+    miss(){ noise(t,.03,3600,.55,2.5); tone(185,t,.05,.17,'triangle',150); },                                                              // 틱
     special(){ noise(t,.5,700,2,.7); tone(180,t,.5,.35,'sawtooth',900); tone(880,t+.1,.5,.12,'square',1760); },
     charge(){ tone(120,t,.8,.3,'sawtooth',720); [523,659,784,1047,1319].forEach((f,i)=>tone(f,t+.15+i*.1,.2,.1,'square')); noise(t+.75,.5,600,1.6,.6); },
     drum(){ for(let i=0;i<10;i++) noise(t+i*.14,.09,160+i*8,.35+i*.03,1.2); },

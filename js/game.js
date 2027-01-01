@@ -196,10 +196,10 @@ function hitServe(a){
     const err=Math.abs(G.t-TOSS_PEAK), m=aim(a);
     const q=err<.07?0:err<.16?1:2, long=Math.max(0,err-.2)*14;
     launch(who, -s*2.05+m.x*a.r*1.55+(q===2?rnd(-.5,.5):0), a.f*(5.2+long), [.78,.95,1.2][q]*power(a), .15);
-    tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q,a); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(a,12); sound(q?'hit':'good');
+    tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q,a); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(a,12); punch(a,q);
   }else{
     const p=a.shot||serveShot(a); a.shot=null; a.stand=12.6; a.net=p.net;
-    launch(who, p.x, p.y, k.serve*(G.second?1.25:1), .15); sound('hit'); G.fx.push({k:'hit',...pos()});
+    launch(who, p.x, p.y, k.serve*(G.second?1.25:1), .15); punch(a,1); G.fx.push({k:'hit',...pos()});
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
@@ -267,7 +267,7 @@ function trySwing(a){
   if(sp&&ult.fx==='hop') b.hop=(foe.x>tx*a.r?-1:1)*5.5;
   // 타이밍이 아주 나쁘면 네트에 걸린다 (쉬움에서는 봐준다)
   if(!sp&&(G.level||rival())&&e>.15*k&&by>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
-  sound(sp?'charge':q&&!over?'hit':'good');
+  punch(a,q,sp);
   const nm=SPIN[spin].name;
   tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):spin==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
 }
@@ -355,7 +355,7 @@ function pickShot(a,k,pl,late){
 }
 function hitAI(a,k,p){
   G.by=a; G.isServe=false; G.special=false; G.fx.push({k:p.st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||p.go; a.stand=p.stand;
-  launch(a.team,p.x,p.y,p.T*(p.weak&&a.team==='o'&&G.weak?.87:1),p.st==='smash'||p.vol?.12:.3,p.st); sound('hit');
+  launch(a.team,p.x,p.y,p.T*(p.weak&&a.team==='o'&&G.weak?.87:1),p.st==='smash'||p.vol?.12:.3,p.st); punch(a,1);
 }
 function movePlayer(a,dt){
   const m=aim(a), sg=-a.f, serving=server()===a&&(G.phase==='serve'||G.phase==='toss');
