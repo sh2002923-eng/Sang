@@ -51,7 +51,7 @@ function noise(t,len,freq,vol,q=1.6,swell=false,out=master){
 // 공 치는 소리. 미리 다듬은 타구음(hits.js)을 샷마다 높이, 크기, 날카로움만 바꿔서 쓴다
 // rate: 낮을수록 묵직하다, top: 이보다 높은 소리를 깎는다
 const STRIKE={serve:{vol:1,rate:1},perfect:{vol:1,rate:1.02},smash:{vol:1.06,rate:.87},hit:{vol:.66,rate:1.05},volley:{vol:.66,rate:1.17},slice:{vol:.5,rate:1.1,top:2000},miss:{vol:.36,rate:.74,top:900}};
-let serves=[], lastServe=-1; const STRIKEVOL=.72;
+let serves=[], lastServe=-1; const STRIKEVOL=.64;
 function loadServes(){
   const raw=atob(SERVES.data), v=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer), L=SERVES.len;
   serves=Array.from({length:SERVES.near+SERVES.far},(_,k)=>{ const b=AC.createBuffer(1,L,SERVES.rate), d=b.getChannelData(0); for(let i=0;i<L;i++) d[i]=v.getInt16((k*L+i)*2,true)/32768; return b; });
