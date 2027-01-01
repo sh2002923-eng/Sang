@@ -3,7 +3,7 @@ let step3=0, pics={modes:[],ults:[],courts:[]};
 const BGC=['#ffd3cf','#c9f3ec','#ffe9a8','#dfe3ff','#cfe3ff','#e6d9ff'], BGR=['#ffe0dc','#fff0b8','#d6e9ff','#d5f5e2','#ffe0f1'];
 const STEPS={
   mode:   {key:'mode',   tab:'모드',   title:'누구와 할까요?', list:MODES, pic:'modes', bg:['#ffd3cf','#cfe3ff','#ffe9a8','#e6d9ff','#c9f3ec','#ffd9ea'], cols:3},
-  court:  {key:'court',  tab:'코트',   title:'코트 고르기',   list:COURTS,  pic:'courts',  bg:['#fff','#fff','#fff','#fff','#fff'], cols:5}};
+  court:  {key:'court',  tab:'코트',   title:'코트 고르기',   list:COURTS,  pic:'courts',  bg:['#fff','#fff','#fff','#fff'], cols:4}};
 // 선수마다 고르는 것. 2P는 이름 뒤에 2가 붙는다. 캐릭터 단계는 꾸미기 탭(PARTS) 하나하나가 목록이다
 for(const n of ['','2']){
   const p=n?'2P ':'', who=n?2:1;
@@ -84,7 +84,7 @@ function begin(){
   newMatch(); dressMatch(); labelKeys(); freshQ();
 }
 function dressMatch(){
-  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b','#8ea56c','#5b9560'][court]);   // 화면 밖 띠도 코트 바닥색으로
+  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#32278b','#8ea56c','#5b9560'][court]);   // 화면 밖 띠도 코트 바닥색으로
   shown=null; placePeople(); P.length=0;
   document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
   $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look); $('fO').src=facePic(G.o.look); drawMatch(0,G.time,true);
@@ -118,6 +118,7 @@ function between(f,draw){
   draw(); [b.x,b.y,b.z]=keep; for(const [o,x,y,z] of now){ o.x=x; o.y=y; if(z!==undefined) o.z=z; }
 }
 function frame(now){
+  requestAnimationFrame(frame);                                  // 먼저 예약해 둔다. 한 번 오류가 나도 화면이 멈추지 않게
   const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
   tuneQ(now);
   $('rev').hidden=!G.review;
@@ -131,11 +132,10 @@ function frame(now){
     if(!halted()&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
       acc+=dt*k; while(acc>=STEP){ was=spots(); step(STEP); acc-=STEP; }
-      if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>18) G.ball.trail.shift(); }
+      filmTick(); if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>18) G.ball.trail.shift(); }
     }
     hud(); between(acc/STEP,()=>drawMatch(halted()?0:dt,clock));
   }
-  requestAnimationFrame(frame);
 }
 
 // ───────── 입력 ─────────
@@ -220,7 +220,7 @@ let level=1;
 try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list,part} of Object.values(STEPS)) if(key&&!part&&list[s[key]]) PICK[key]=s[key]; for(const n of ['','2']){ if(Array.isArray(s['look'+n])){ const l=cleanLook(s['look'+n]), old=n?[1,2,8,'#f07a28',0,0,0,'#36b3ff',1,0]:[0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,0]; PICK['look'+n]=myParts(l)===old.join()?withRacket(HOSTS[n?1:0],l):l; } const p=s['pts'+n]; if(Array.isArray(p)&&p.length===4&&p.every(v=>Number.isInteger(v)&&v>=0&&v<=CELLMAX)&&spare(p)>=0) PICK['pts'+n]=p; } PICK.here=s.here===2?2:1; if(SETS.includes(s.games)) PICK.games=s.games; PICK.far=s.far===1?1:0; PICK.side=s.side===1?1:0; }catch{}
 if(TOUCH){ PICK.here=1; PICK.far=1; if(PICK.mode===3) PICK.mode=0; }
 pickLevel(LEVELS[level]?level:1); goHome(); resize(); 
-const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
+const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스 명장면 랠리 번 결정구 필살샷 인하대학교'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
 font.then(()=>{                                                  // 광고판 글씨 때문에 글꼴을 기다렸다가 그림을 찍는다
   pics=makePictures(); shown=null; resize(); goHome(); requestAnimationFrame(frame);
   // 페이지가 새 버전으로 바뀌어도 점수를 이어 간다

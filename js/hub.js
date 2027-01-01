@@ -61,7 +61,7 @@ function startHub(){
   LINK.key=`${LINK.id}-${LINK.nonce}-${Math.round(netNow())}`; LINK.room.open=false; beginHub();
 }
 function beginHub(){
-  Object.assign(LINK,{state:'play',out:[],eid:0,late:0,hold:0,err:null,hit:null,stop:false,plan:null,lg:[]}); LINK.sw.clear();
+  Object.assign(LINK,{state:'play',out:[],eid:0,late:0,hold:0,err:null,hit:null,stop:false,fin:null,finAt:0,plan:null,lg:[]}); LINK.sw.clear();
   for(const l of Object.values(LINK.links)) Object.assign(l,{seen:0,ack:0,lost:0,got:netNow(),stop:false});
   LINK.court=LINK.host?PICK.court:LINK.court; if(LINK.host) LINK.games=PICK.games; $('lobby').hidden=true; $('ping').hidden=LINK.host&&!Object.keys(LINK.links).length; begin(); LINK.sent=0; netTick();
 }
@@ -75,7 +75,7 @@ function castHub(){
 
 // ───────── 주고받기 ─────────
 function hubPacket(now){
-  const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
+  const g={st:LINK.state,m:PICK.mode,k:LINK.key,c:Math.round(now),z:G.paused&&netOn()?1:0,...LINK.host&&LINK.fin&&{F:LINK.fin}}, echo=l=>[l.echo[0],Math.round(now-l.echo[1])];
   if(LINK.host){ g.r={}; for(const [id,l] of Object.entries(LINK.links)){ g.r[id]=echo(l); if(netOn()&&l.stop) g.z=1; } if(!netOn()||Object.values(LINK.links).some(l=>l.last?.k!==LINK.key||l.last.st!=='play')) Object.assign(g,{ct:PICK.court,gm:PICK.games,lv:G.level,se:LINK.seats}); if(!netOn()) g.as=Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0); }
   else Object.assign(g,{r:echo(linkOf(LINK.hostId)),lo:team2(),tw:pair()?1:0,w4:LINK.want,sp:[PICK.side,LINK.spotN]});
   if(!netOn()){ g.rk=shareLog(); return g; }
@@ -102,7 +102,7 @@ function hubTick(all,now){
     }else{ seatUp(all); if(LINK.state==='wait'){ if(PICK.mode===5) drawRoom(LINK.seats,Object.keys(LINK.teams).filter(id=>LINK.wants[id]?.t>=0),PICK.court); else if(others.length&&LINK.ready) startHub(); else others.length?lobbyText('친구가 들어왔어요','캐릭터, 능력치, 라켓을 고르고 있어요. 다 고르면 바로 시작해요.'):lobbyText(`방 번호 ${LINK.room.code}`,'다른 노트북이나 휴대폰에서 「방 번호로 들어가기」를 누르고 이 번호를 입력하면 돼요.'); } }
     return;
   }
-  const g=others[0]?.presence.g; if(!g) return;
+  const g=others[0]?.presence.g; if(!g) return; if(g.F) lastHear(g.F,now);
   if(LINK.state==='wait'){
     const seats=Array.isArray(g.se)&&g.se.length===4?g.se.map((s,k)=>[String(s?.[0]||''),s?.[1]?1:0,...okPick([s?.[2],s?.[3]]),oneOf(s?.[4],['wait','pick','play']),cleanNick(s?.[5]),cleanUlt(s?.[6]),(s?.[7]??(k>1?1:0))?1:0]):null;
     LINK.court=Math.round(num(g.ct,0,COURTS.length-1)); if(!netOn()) LINK.games=oneOf(g.gm,SETS);

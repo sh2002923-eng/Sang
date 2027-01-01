@@ -174,7 +174,7 @@ body{touch-action:manipulation;-webkit-touch-callout:none}
 .touch header{padding-right:100px}
 @media(max-height:480px){
   #menu{padding:10px 14px;overflow-y:auto;gap:8px}h1{font-size:28px}#steps li{font-size:14px;padding:2px 10px}#tools{top:8px;right:14px}
-  #side{width:100%;margin:auto 0 0;gap:8px}#cards{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px}#cards:has(.court){grid-template-columns:repeat(5,minmax(0,1fr))!important}#cards:has(.racket,.racket2){grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  #side{width:100%;margin:auto 0 0;gap:8px}#cards{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px}#cards:has(.court){grid-template-columns:repeat(4,minmax(0,1fr))!important}#cards:has(.racket,.racket2){grid-template-columns:repeat(5,minmax(0,1fr))!important}
   .card{border-radius:14px;padding:4px 4px 5px}.card img{height:58px}.card span{font-size:14px;margin-top:2px}
   #info{padding:7px 14px 9px}#info h2{font-size:20px}#info p{font-size:15px}#bars{gap:3px 18px;margin-top:4px}#levels,#solo,#far{margin-top:6px}
   #help{display:none}.go{min-height:46px;font-size:21px}
@@ -222,7 +222,7 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 #wearT[hidden]{display:none}.dress .card img{height:clamp(52px,9vh,84px)}
 /* 눕힌 휴대폰의 메뉴: 왼쪽은 캐릭터, 오른쪽은 고르기. 서로 겹치지 않게 나눈다 */
 @media(max-height:480px){
-  #side{width:66%;margin:auto 0 0 auto;gap:7px}#cards:has(.court){grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px}#cards:not(:has(.court)){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
+  #side{width:66%;margin:auto 0 0 auto;gap:7px}#cards:has(.court){grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px}#cards:not(:has(.court)){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
   .card{display:flex;align-items:center;gap:6px;padding:3px;border-radius:12px;box-shadow:0 3px 0 var(--shade);text-align:left}.card img,.dress .card img{width:44px;height:44px;flex:none;border-radius:10px}.card span,.dress .card span{margin:0;font-size:14px;line-height:1.15;min-width:0}
   .card[aria-pressed=true]{transform:none;box-shadow:0 0 0 3px var(--red)}
   .card.court{display:block;text-align:center}.card.court img{width:100%;height:58px}.dress #cards{grid-template-columns:repeat(6,minmax(0,1fr))!important}.dress #cards:has(.dot){grid-template-columns:repeat(8,minmax(0,1fr))!important}.dress .card img{width:100%;height:54px}
@@ -295,7 +295,8 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 /* 조이스틱: 바깥 점선까지 당기면 달린다 */
 #pad.on::after{content:'';position:absolute;inset:-22px;border-radius:50%;border:3px dashed #ffffffb0}
 #pad.run{background:#ffe08acc}#pad.run::after{border:4px solid var(--sun)}
-/* 코트 다섯 곳 */
+/* 코트 네 곳 */
 .card.court span{word-break:keep-all;line-height:1.15}
 @media(max-width:759px) and (min-height:481px){#cards:has(.court){gap:6px!important}.card.court{padding:5px}.card.court span{font-size:13px;padding:0}}
 @media(max-height:480px){.card.court{padding:5px}.card.court span{font-size:12px;padding-left:0;padding-right:0}}@media(max-height:480px) and (max-width:640px){.card.court span{font-size:11px;padding-top:2px}.card.court img,#side:has(#spot:not([hidden])) .card.court img{height:34px}}
+#end button{transition:opacity .25s}#end.wait button{pointer-events:none!important;opacity:.5}

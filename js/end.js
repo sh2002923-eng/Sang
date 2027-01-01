@@ -21,16 +21,16 @@ function awardStart(){
   // 진 사람의 라켓은 바닥에 떨어져 있다
   award.lost=L1.map((a,i)=>{ const r=buildRacket(RACKETS[a.racket],a.look), s=duo&&i?1:-1; r.scale.setScalar(1.25); r.rotation.set(-Math.PI/2,0,s*1.1); r.position.set((duo?2.15:1.6)*s-s*.1,.04,1.15); award.g.add(r); model(a).holder.visible=false; return r; });
   award.spots=[...W1.map((a,i)=>({a,x:duo?(i?.6:-.6):0,z:0,win:true,cup:!i&&!award.pair})),...L1.map((a,i)=>{ const s=duo&&i?1:-1; return {a,x:s*(duo?2.15:1.6),z:.55,s,i}; })];
-  award.wide=duo?6.2:4.1; award.mid=duo?0:-.5; dyn.add(award.g);
+  award.wide=duo?6.2:4.1; award.mid=duo?0:-.5; award.film=FILM.best.length>0; if(award.film){ const s=buildScreen(duo?4.5:3.7); s.position.set(award.mid,2.3,-1.9); award.g.add(s); } dyn.add(award.g);
 }
-function awardEnd(){ if(!award.on) return; award.on=false; freeParts(award.cup); freeParts(award.g); }
+function awardEnd(){ if(!award.on) return; award.on=false; filmOff(); freeParts(award.cup); freeParts(award.g); }
 // 결과창을 뺀 빈자리. 눕힌 화면은 결과창 왼쪽, 세운 화면은 결과창 위쪽
 function awardRoom(){
   const r=$('end').firstElementChild.getBoundingClientRect(), side=r.width&&r.left>innerWidth*.3; if(!r.width) return {x:0,y:0,w:W,h:H};
   return side?{x:bleed,y:0,w:r.left,h:H}:{x:0,y:0,w:W,h:Math.max(H*.3,r.top)};
 }
 function drawAward(dt,t){
-  if(!award.on) awardStart(); const A=award; A.t+=dt; for(const o of [ball,spot,mark,...twins,...trail]) o.visible=false;
+  if(!award.on) awardStart(); const A=award; A.t+=dt; if(A.film) drawFilm(dt,t); for(const o of [ball,spot,mark,...twins,...trail]) o.visible=false;
   const up=calm?1:ease(clamp((A.t-.1)/.7,0,1)); A.podium.position.y=(up-1)*.8;
   for(const {a,x,z,win,cup,s,i} of A.spots){
     const q=model(a), j=cup?Math.abs(Math.sin(t*5))*.1:0; q.g.visible=true; q.g.scale.setScalar(1); q.g.position.set(x,win?TOP*up:0,AWZ+z); q.g.rotation.y=Math.PI+(win?-x*.12:-s*.22);
@@ -38,8 +38,8 @@ function drawAward(dt,t){
   }
   if((A.next-=dt)<0&&!calm){ A.next=1.1; G.fx.push({k:'party',x:A.mid,y:AWZ,z:0,w:A.wide}); }
   if((A.look-=dt)<0){ A.look=.4; A.room=awardRoom(); }
-  const R=A.room, ppu=Math.min(R.w/A.wide,R.h/3.85,185), c=awardCam, dist=H/ppu/(2*Math.tan(c.fov*Math.PI/360)); c.aspect=W/H;
-  c.position.set(A.mid+(calm?0:Math.sin(t*.35)*.35),2.3,AWZ+dist); c.lookAt(A.mid,1.58,AWZ); c.setViewOffset(W,H,W/2-(R.x+R.w/2),H/2-(R.y+R.h/2),W,H); c.updateProjectionMatrix();
+  const R=A.room, ppu=Math.min(R.w/A.wide,R.h/(A.film?5.6:3.85),185), c=awardCam, dist=H/ppu/(2*Math.tan(c.fov*Math.PI/360)); c.aspect=W/H;
+  c.position.set(A.mid+(calm?0:Math.sin(t*.35)*.35),2.3,AWZ+dist); c.lookAt(A.mid,A.film?2.3:1.58,AWZ); c.setViewOffset(W,H,W/2-(R.x+R.w/2),H/2-(R.y+R.h/2),W,H); c.updateProjectionMatrix();
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t)); $('split').hidden=true; eyes[1].on=false; drawLabels(false,c.fov);
   renderer.render(sceneNow,c);
 }

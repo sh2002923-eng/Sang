@@ -7,7 +7,7 @@ const netOn = () => LINK.state==='play';
 const rival = () => G.versus||(netOn()&&PICK.mode!==2);               // 사람끼리 겨루는 경기인지
 const buddy = () => PICK.mode===2?'파트너':'상대';
 const modeName = m => `「${MODES[m].name}${m===2?', 노트북 2대':''}」${m===4?'을':'를'}`;
-const halted = () => G.paused||(netOn()&&LINK.stop);
+const halted = () => G.paused||(netOn()&&LINK.stop&&G.phase!=='final');
 const netNow = () => performance.now();
 const flipSv = i => i^1;
 const r2 = v => Math.round(v*1000)/1000;
@@ -36,7 +36,7 @@ async function enterLobby(){
 const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd(buddy()+'와 연결이 끊어졌어요'); else if(!netOn()&&LINK.guest) roomGone(why); else if(LINK.state==='wait'&&!useCode()) noRoom(); });
 const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼거나 이미 경기 중이에요':'방이 닫혔어요');
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
-function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; LINK.spotN=0; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
+function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; LINK.spotN=0; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.fin=null; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 const team2 = () => [[PICK.look,PICK.racket,NICK[0],PICK.ult],pair()?[PICK.look2,PICK.racket2,NICK[1],PICK.ult2]:[...(LINK.mate||[PICK0,0]),'',0]];
 function matchUp(all){
@@ -66,17 +66,27 @@ function matchUp(all){
 function startNet(g){
   const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2]),cleanUlt(e?.[3])];
   LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||='상대';
-  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
+  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,fin:null,finAt:0,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
   if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
 
+// ───────── 마지막 소식 ─────────
+// 경기가 끝나면 최종 결과를 새 경기 전까지 계속 알린다. 마지막 득점 소식을 놓쳤거나 늦은 기기도 시상식을 보게 된다
+function lastSay(){ if(hubOn()?!LINK.host:LINK.fin) return; const h=hubOn(); LINK.fin={k:LINK.key,s:h?[G.games[teamOf(0)],G.games[teamOf(1)]]:[G.games.p,G.games.o],b:G.best,...h&&{t:LINK.crew.map(a=>[a.won,a.lost])}}; LINK.sent=0; }
+function lastHear(F,now){
+  if(!F||F.k!==LINK.key||!netOn()||G.phase==='over'||G.phase==='menu'||G.paused) return; LINK.finAt||=now; if(now-LINK.finAt<3600) return;   // 보통은 이 안에 스스로 끝난다
+  const n=i=>Math.round(num(F.s?.[i],0,9)), h=hubOn(), a=n(0), b=n(1); if(a===b) return; G.games=h?{[teamOf(0)]:a,[teamOf(1)]:b}:{p:b,o:a}; G.pts={p:0,o:0}; G.best=Math.max(G.best,Math.round(num(F.b,0,999)));
+  if(h&&Array.isArray(F.t)) LINK.crew.forEach((q,i)=>{ q.won=Math.round(num(F.t[i]?.[0],0,200)); q.lost=Math.round(num(F.t[i]?.[1],0,200)); });
+  G.review=G.close=G.cine=G.wait=null; G.special=false; G.winner=G.games.p>G.games.o?'p':'o'; LINK.stop=false; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); finish();
+}
 // ───────── 주고받기 ─────────
 function push(kind,data){ if(hubOn()){ if(!LINK.apply) hubPush(kind,data); } else if(netOn()&&!LINK.apply){ LINK.out.push([++LINK.eid,kind,data]); if(LINK.out.length>6) LINK.out.shift(); LINK.sent=0; } }
 const score = () => hubOn()?hubScore():[G.pts.p,G.pts.o,G.games.p,G.games.o,G.sv,G.second?1:0];
 function setScore(s){ if(!Array.isArray(s)) return; const n=(i,m)=>Math.round(num(s[i],0,m)); G.pts={p:n(1,99),o:n(0,99)}; G.games={p:n(3,9),o:n(2,9)}; G.sv=flipSv(n(4,crew().length-1)); G.second=!!s[5]; }
 function packet(now){
   if(hub()) return hubPacket(now);
-  const g={st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
+  const F=LINK.fin?{F:LINK.fin}:{};
+  const g={...F,st:LINK.state,m:PICK.mode,w:LINK.peer,k:LINK.key,c:Math.round(now),r:[LINK.echo[0],Math.round(now-LINK.echo[1])]};
   if(!netOn()) return {...g,lo:team2(),ct:PICK.court,gm:PICK.games,...useCode()&&{rk:shareLog()}};
   g.z=G.paused?1:0; g.a=LINK.seen; g.E=LINK.out=LINK.out.filter(e=>e[0]>LINK.ack);   // 상대가 받았다고 한 사건은 다시 보내지 않는다
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
@@ -92,7 +102,7 @@ function netTick(){
 }
 setInterval(()=>netTick(),500);                                  // 창이 가려져 화면이 멈춰도 연결은 알린다
 function hear(all,now){
-  const p=all.find(q=>q.peer===LINK.peer), g=p?.presence.g;
+  const p=all.find(q=>q.peer===LINK.peer), g=p?.presence.g; if(g?.F) lastHear(g.F,now);
   if(!g||g.k!==LINK.key||g.st!=='play'){
     // 상대가 아직 대기실이면(내가 먼저 시작) 조금 기다린다. 나간 것이면 끝낸다
     if(['over','final'].includes(G.phase)) return;

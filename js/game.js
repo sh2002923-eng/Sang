@@ -26,7 +26,6 @@ const RACKETS = [
   {id:'feather', name:'깃털',     note:'가벼워서 빨리 뛰고, 필살 게이지가 빨리 차요', spd:3,pow:-2,tec:0,rng:0, a:'#ff7fc4',b:'#ffffff', w:.16,h:.21, gauge:1.6}];
 const COURTS = [
   {name:'클레이 스타디움', note:'햇살 좋은 낮'},
-  {name:'바닷가 코트', note:'야자수와 파도'},
   {name:'나이트 시티', note:'불빛 가득한 밤'},
   {name:'인하대 잔디', note:'모래 섞인 인조 잔디와 아파트 숲'},
   {name:'인하대 하드', note:'파란 하드 코트와 소나무'}];
@@ -128,7 +127,7 @@ function newMatch(){
     [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.ult]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } G.sv=LINK.host?0:1;
     if(!G.two) [G.q.look,G.q.racket]=LINK.mate;
   }
-  G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; setupServe();
+  G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; filmReset(); setupServe();
   if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
   G.phase='intro'; $('call').classList.remove('show');
 }
@@ -394,7 +393,7 @@ function endPoint(winner,why){
   if(w[winner]>=4&&w[winner]-w[other(winner)]>=2){
     G.games[winner]++; G.pts={p:0,o:0}; { const n=crew().length, f=netOn()&&!hubOn()&&!LINK.host; G.sv=f?flipSv((flipSv(G.sv)+1)%n):(G.sv+1)%n; }
     big=vs?vs+'게임 획득':winner==='p'?'게임 획득':'게임 내줌';
-    if(G.games[winner]>=winGames()) G.phase='final';
+    if(G.games[winner]>=winGames()){ G.phase='final'; if(netOn()) lastSay(); }
   }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
   call(big,small,1.7); sound(vs||winner==='p'?'cheer':'aww'); drawBoard();
   if((vs||winner==='p')&&!big.endsWith('득점')) G.fx.push({k:'confetti'});
@@ -488,11 +487,16 @@ function step(dt){
   else if(G.phase==='final'&&G.t>2.4) finish();
   if(callTimer>0&&(callTimer-=dt)<=0) $('call').classList.remove('show');
 }
+// 치던 손이 버튼을 잘못 눌러 시상식을 건너뛰지 않게, 결과창 버튼은 두드리던 손이 잠깐 멈춘 뒤에 켜진다(길어도 6초)
+let endLock=0, endFrom=0;
+function lockEnd(first){ const now=performance.now(); if(first){ endFrom=now; $('end').classList.add('wait'); } else if(!$('end').classList.contains('wait')) return; clearTimeout(endLock); endLock=setTimeout(()=>$('end').classList.remove('wait'),clamp(Math.max(endFrom+2200,now+700),now,endFrom+6000)-now); }
+addEventListener('pointerdown',()=>lockEnd(),true);
 function finish(){
   G.phase='over'; G.ball.live=false; const win=G.games.p>G.games.o;
   for(const a of crew()) a.mood=(a.team==='p')===win?'cheer':'sad'; G.hype=6;
   G.fx.push({k:'confetti'}); if(win||G.versus) sound('cheer');
   $('endT').textContent=G.versus?(win?'1P 승리!':'2P 승리!'):win?'승리!':'아쉬운 패배';
   $('endS').textContent=`${MODES[PICK.mode].name}${rival()?'':', '+L().name+' 난이도'}, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
-  saveMatch(); showResult(); $('end').hidden=false; $('hud').hidden=$('pause').hidden=true; $('call').classList.remove('show');
+  saveMatch(); showResult(); $('end').hidden=false; lockEnd(true);
+  $('hud').hidden=$('pause').hidden=true; $('call').classList.remove('show');
 }
