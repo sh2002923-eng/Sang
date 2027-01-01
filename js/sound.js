@@ -35,7 +35,7 @@ function wire(){
   const cp=AC.createDynamicsCompressor(); cp.threshold.value=-14; cp.ratio.value=5; cp.connect(AC.destination);
   master=AC.createGain(); master.gain.value=1.6; master.connect(cp); band=AC.createGain(); band.gain.value=BAND; band.connect(cp);
   white=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=white.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  strikes={}; Object.keys(STRIKE).forEach((k,i)=>setTimeout(()=>{ if(AC) strikes[k]||=makeStrike(k); },80+i*60));   // 첫 터치가 버벅이지 않게 나누어 만든다
+  loadServes();
 }
 function setAudio(m){ audioMode=m; muted=m===2; if(master){ master.gain.value=m===2?0:1.6; band.gain.value=m?0:BAND; } loud(); }
 function tone(freq,t,len,vol,type='triangle',to=freq,out=master){
@@ -48,28 +48,19 @@ function noise(t,len,freq,vol,q=1.6,swell=false,out=master){
   const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
   s.buffer=white; f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; g.gain.setValueCurveAtTime((swell?SWELL:FADE).map(v=>v*vol),t,len); s.connect(f).connect(g).connect(out); s.start(t,Math.random(),len+.02);
 }
-// 공 치는 소리. 공개된 실제 테니스 녹음의 타구를 재서 높낮이와 사라지는 빠르기를 맞췄다. 0.006초쯤의 짧은 충격이 전부이고, 줄이 길게 울리는 소리는 거의 없다
-// f1, a1, d1: 낮은 「퍽」, f2, a2, d2: 가운데 「톡」, a3: 날카로운 끝, a4: 거친 충격, air: 경기장에서 되돌아오는 소리, brush: 줄에 쓸리는 소리
-const HITWAVE={f1:237,a1:.475,d1:.00395,f2:811,a2:.444,d2:.003,a3:.051,a4:.652,air:.308,brush:0};
-const STRIKE={perfect:{vol:1},hit:{vol:.66,a3:.7,air:.8},smash:{vol:1.02,f1:.85,a1:1.6,d1:1.35,f2:.94,a4:1.2,air:1.3},slice:{vol:.6,a1:.6,a2:.75,air:.8,brush:.05},volley:{vol:.72,f1:1.1,f2:1.1,d1:.8,air:.6},miss:{vol:.42,f1:1.5,a1:1.3,f2:.62,a2:1.2,a4:.5,air:.5}};
-const ECHO=[[.011,.5],[.017,-.45],[.024,.5],[.033,-.42],[.043,.4],[.056,-.36],[.071,.33],[.089,-.27],[.108,.22],[.131,-.17],[.157,.13]];
-let strikes={};
-function makeStrike(kind){
-  const o={...HITWAVE}, q=STRIKE[kind], R=AC.sampleRate, n=R*.22|0, y=new Float32Array(n), buf=AC.createBuffer(1,n,R), out=buf.getChannelData(0); for(const k in o) o[k]=k==='brush'?q.brush||0:o[k]*(q[k]??1);
-  let s=7, hi=0, lo=0, mid=0, p1=0, p2=0, far=0, top=0; const lp=f=>1-Math.exp(-2*Math.PI*f/R), L0=lp(6000), L1=lp(2600), L2=lp(700), L3=lp(860), fade=(t,d)=>Math.exp(-((t/d)**1.6));
-  for(let i=0;i<n;i++){
-    const t=i/R; s=(s*16807)%2147483647; hi+=(s/1073741823.5-1-hi)*L0; lo+=(hi-lo)*L1; mid+=(lo-mid)*L2;
-    p1+=2*Math.PI*o.f1*(1+.25*Math.exp(-t/.004))/R; p2+=2*Math.PI*o.f2*(1+.12*Math.exp(-t/.003))/R;
-    y[i]=(1-Math.exp(-t/.0015))*(o.a1*Math.sin(p1)*fade(t,o.d1)+o.a2*Math.sin(p2+.6)*fade(t,o.d2)+o.a3*(hi-lo)*Math.exp(-t/.001)+o.a4*(lo-mid)*Math.exp(-t/.0077))+o.brush*(hi-lo)*Math.sin(Math.PI*Math.min(1,t/.09));
-  }
-  for(let i=0;i<n;i++){ let e=0; for(const [d,g] of ECHO){ const k=d*R|0; if(i>=k) e+=y[i-k]*g; } far+=(e-far)*L3; out[i]=(y[i]+far*o.air)*Math.min(1,(n-i)/(R*.03)); top=Math.max(top,Math.abs(out[i])); }
-  for(let i=0;i<n;i++) out[i]*=q.vol/top; return buf;
+// 공 치는 소리. 실제 서브 녹음(hits.js)을 샷마다 높이, 크기, 날카로움만 바꿔서 쓴다
+// rate: 낮을수록 묵직하다, top: 이보다 높은 소리를 깎는다, brush: 줄에 쓸리는 소리
+const STRIKE={serve:{vol:1,rate:1},perfect:{vol:1,rate:1.03},smash:{vol:1,rate:.88},hit:{vol:.62,rate:1.06,top:3600},volley:{vol:.68,rate:1.2,top:6000},slice:{vol:.52,rate:1.12,top:2600,brush:.16},miss:{vol:.4,rate:.7,top:1000}};
+let serves=[], lastServe=-1; const STRIKEVOL=.68;
+function loadServes(){
+  const raw=atob(SERVES.data), v=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer), L=SERVES.len;
+  serves=Array.from({length:SERVES.n},(_,k)=>{ const b=AC.createBuffer(1,L,SERVES.rate), d=b.getChannelData(0); for(let i=0;i<L;i++) d[i]=v.getInt16((k*L+i)*2,true)/32768; return b; });
 }
-// 칠 때마다 높이와 크기가 조금씩 달라야 진짜처럼 들린다
+// 여섯 녹음을 돌아가며 쓰고 높이와 크기도 조금씩 바꿔서 같은 소리가 되풀이되지 않는다
 function strike(kind,t){
-  const s=AC.createBufferSource(), g=AC.createGain(); s.buffer=strikes[kind]||=makeStrike(kind); s.playbackRate.value=.95+Math.random()*.1; g.gain.value=STRIKEVOL*(.9+Math.random()*.15); s.connect(g).connect(master); s.start(t);
+  const o=STRIKE[kind], s=AC.createBufferSource(), g=AC.createGain(); lastServe=(lastServe+1+(Math.random()*(SERVES.n-1)|0))%SERVES.n; s.buffer=serves[lastServe]; s.playbackRate.value=o.rate*(.97+Math.random()*.06); g.gain.value=STRIKEVOL*o.vol*(.92+Math.random()*.12);
+  if(o.top){ const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=o.top; s.connect(f).connect(g); } else s.connect(g); g.connect(master); s.start(t); if(o.brush) noise(t,.14,3000,o.brush,.8);
 }
-const STRIKEVOL=.64;
 function sound(kind){
   if(!AC||muted) return; const t=AC.currentTime;
   if(STRIKE[kind]) return strike(kind,t);
