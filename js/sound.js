@@ -35,6 +35,7 @@ function wire(){
   const cp=AC.createDynamicsCompressor(); cp.threshold.value=-14; cp.ratio.value=5; cp.connect(AC.destination);
   master=AC.createGain(); master.gain.value=1.6; master.connect(cp); band=AC.createGain(); band.gain.value=BAND; band.connect(cp);
   white=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=white.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  strikes={}; Object.keys(STRIKE).forEach((k,i)=>setTimeout(()=>{ if(AC) strikes[k]||=makeStrike(k); },80+i*60));   // 첫 터치가 버벅이지 않게 나누어 만든다
 }
 function setAudio(m){ audioMode=m; muted=m===2; if(master){ master.gain.value=m===2?0:1.6; band.gain.value=m?0:BAND; } loud(); }
 function tone(freq,t,len,vol,type='triangle',to=freq,out=master){
@@ -47,13 +48,32 @@ function noise(t,len,freq,vol,q=1.6,swell=false,out=master){
   const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
   s.buffer=white; f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; g.gain.setValueCurveAtTime((swell?SWELL:FADE).map(v=>v*vol),t,len); s.connect(f).connect(g).connect(out); s.start(t,Math.random(),len+.02);
 }
+// 공 치는 소리. 실제 타구음처럼 짧은 충격, 줄의 울림(약 580Hz와 그 위의 배음), 라켓 틀의 낮은 울림(약 150Hz), 경기장에 부딪혀 돌아오는 소리를 겹쳐 미리 만들어 둔다
+// f: 줄 높이, ring: 줄이 울리는 시간, low: 틀, snap/click: 충격, air: 되돌아오는 소리
+const FEELS=[{f:600,ring:.042,low:.5,snap:.5,click:.45,air:.22},{f:520,ring:.013,low:1,snap:.95,click:.6,air:.16},{f:560,ring:.025,low:.7,snap:.8,click:.9,air:.6}]; let feel=2;
+const STRIKE={perfect:{vol:1},hit:{vol:.62,snap:.8,click:.5,air:.7},smash:{vol:1.15,f:.88,low:1.7,snap:1.3,click:1.3,ring:1.15,air:1.3},slice:{vol:.6,f:1.05,low:.4,snap:.45,click:.4,ring:.8,brush:.5},volley:{vol:.68,f:1.12,low:.8,ring:.5,air:.6},miss:{vol:.42,f:.66,low:1.6,snap:.5,click:1.2,ring:.3,air:.3}};
+let strikes={};
+function makeStrike(kind){
+  const o={brush:0,...FEELS[feel]}, k=STRIKE[kind], R=AC.sampleRate, n=R*.42|0, y=new Float32Array(n), buf=AC.createBuffer(1,n,R), out=buf.getChannelData(0); for(const q in k) o[q]=q==='vol'||q==='brush'?k[q]:o[q]*k[q];
+  let s=7, lo=0, mid=0, br=0, br2=0, ph=0; const rnd1=()=>(s=(s*16807)%2147483647)/1073741823.5-1, lp=f=>1-Math.exp(-2*Math.PI*f/R), L1=lp(2600), L2=lp(700), L3=lp(5200), L4=lp(1500);
+  for(let i=0;i<n;i++){
+    const t=i/R, w=rnd1(); lo+=(w-lo)*L1; mid+=(lo-mid)*L2; br+=(rnd1()-br)*L3; br2+=(br-br2)*L4; ph+=2*Math.PI*(150+130*Math.exp(-t/.007))/R;
+    const go=1-Math.exp(-t/.0005), free=1-Math.exp(-t/.0025), f=o.f*(1+.05*Math.exp(-t/.006)), m=(r,a,d)=>a*Math.sin(2*Math.PI*f*r*t)*Math.exp(-t/(o.ring*d));
+    y[i]=go*(o.click*(w-lo)*Math.exp(-t/.0024)*1.9+o.snap*(lo-mid)*Math.exp(-t/.007)*3.6+o.low*Math.sin(ph)*Math.exp(-t/.022)*.6)+free*(m(1,.75,1)+m(1.593,.3,.7)+m(2.295,.34,.55)+m(3.6,.16,.35))+o.brush*(br-br2)*Math.sin(Math.PI*Math.min(1,t/.13))*1.5;
+  }
+  const taps=[[.017,.3],[.029,.26],[.043,.3],[.058,.2],[.071,.24],[.089,.17],[.108,.18],[.131,.12],[.157,.11],[.19,.08],[.226,.06]].map(([t,g])=>[t*R|0,g*o.air]); let far=0, top=0; const L5=lp(1900);
+  for(let i=0;i<n;i++){ let e=0; for(const [d,g] of taps) if(i>=d) e+=y[i-d]*g; far+=(e-far)*L5; out[i]=(y[i]+far)*Math.min(1,(n-i)/(R*.05)); top=Math.max(top,Math.abs(out[i])); }
+  for(let i=0;i<n;i++) out[i]*=o.vol/top; return buf;
+}
+// 칠 때마다 높이와 크기가 조금씩 달라야 진짜처럼 들린다
+function strike(kind,t){
+  const s=AC.createBufferSource(), g=AC.createGain(); s.buffer=strikes[kind]||=makeStrike(kind); s.playbackRate.value=.96+Math.random()*.08; g.gain.value=STRIKEVOL*(.9+Math.random()*.15); s.connect(g).connect(master); s.start(t);
+}
+const STRIKEVOL=.64;
 function sound(kind){
   if(!AC||muted) return; const t=AC.currentTime;
-  ({hit(){ noise(t,.09,900,1.2); tone(320,t,.08,.2,'sine',160); },
-    perfect(){ noise(t,.04,2800,.8,.8); noise(t,.14,800,1.2,1); tone(230,t,.18,.3,'sine',68); tone(1568,t+.03,.22,.07); },            // 팡!
-    smash(){ noise(t,.045,3200,.7,.7); noise(t,.28,380,1.15,.7); tone(150,t,.36,.34,'sine',40); tone(90,t+.01,.2,.1,'square',38); },       // 쾅!
-    slice(){ noise(t,.27,3400,.75,.8); tone(480,t,.09,.14,'sine',230); }, volley(){ noise(t,.05,1500,1.2); tone(540,t,.06,.2,'sine',270); },   // 사악, 톡
-    miss(){ noise(t,.03,3600,.55,2.5); tone(185,t,.05,.17,'triangle',150); },                                                              // 틱
+  if(STRIKE[kind]) return strike(kind,t);
+  ({
     special(){ noise(t,.5,700,2,.7); tone(180,t,.5,.35,'sawtooth',900); tone(880,t+.1,.5,.12,'square',1760); },
     charge(){ tone(120,t,.8,.3,'sawtooth',720); [523,659,784,1047,1319].forEach((f,i)=>tone(f,t+.15+i*.1,.2,.1,'square')); noise(t+.75,.5,600,1.6,.6); },
     drum(){ for(let i=0;i<10;i++) noise(t+i*.14,.09,160+i*8,.35+i*.03,1.2); },
