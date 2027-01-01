@@ -48,22 +48,22 @@ function noise(t,len,freq,vol,q=1.6,swell=false,out=master){
   const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
   s.buffer=white; f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; g.gain.setValueCurveAtTime((swell?SWELL:FADE).map(v=>v*vol),t,len); s.connect(f).connect(g).connect(out); s.start(t,Math.random(),len+.02);
 }
-// 공 치는 소리. 실제 서브 녹음(hits.js)을 샷마다 높이, 크기, 날카로움만 바꿔서 쓴다
+// 공 치는 소리. 미리 다듬은 타구음(hits.js)을 샷마다 높이, 크기, 날카로움만 바꿔서 쓴다
 // rate: 낮을수록 묵직하다, top: 이보다 높은 소리를 깎는다, brush: 줄에 쓸리는 소리
-const STRIKE={serve:{vol:1,rate:1},perfect:{vol:1,rate:1.03},smash:{vol:1,rate:.88},hit:{vol:.62,rate:1.06,top:3600},volley:{vol:.68,rate:1.2,top:6000},slice:{vol:.52,rate:1.12,top:2600,brush:.16},miss:{vol:.4,rate:.7,top:1000}};
-let serves=[], lastServe=-1; const STRIKEVOL=.68;
+const STRIKE={serve:{vol:1,rate:1},perfect:{vol:1,rate:1.02},smash:{vol:1.06,rate:.87},hit:{vol:.66,rate:1.05,top:4500},volley:{vol:.66,rate:1.17,top:6000},slice:{vol:.5,rate:1.1,top:2400,brush:.16},miss:{vol:.36,rate:.74,top:900}};
+let serves=[], lastServe=-1; const STRIKEVOL=.72;
 function loadServes(){
   const raw=atob(SERVES.data), v=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer), L=SERVES.len;
-  serves=Array.from({length:SERVES.n},(_,k)=>{ const b=AC.createBuffer(1,L,SERVES.rate), d=b.getChannelData(0); for(let i=0;i<L;i++) d[i]=v.getInt16((k*L+i)*2,true)/32768; return b; });
+  serves=Array.from({length:SERVES.near+SERVES.far},(_,k)=>{ const b=AC.createBuffer(1,L,SERVES.rate), d=b.getChannelData(0); for(let i=0;i<L;i++) d[i]=v.getInt16((k*L+i)*2,true)/32768; return b; });
 }
-// 여섯 녹음을 돌아가며 쓰고 높이와 크기도 조금씩 바꿔서 같은 소리가 되풀이되지 않는다
-function strike(kind,t){
-  const o=STRIKE[kind], s=AC.createBufferSource(), g=AC.createGain(); lastServe=(lastServe+1+(Math.random()*(SERVES.n-1)|0))%SERVES.n; s.buffer=serves[lastServe]; s.playbackRate.value=o.rate*(.97+Math.random()*.06); g.gain.value=STRIKEVOL*o.vol*(.92+Math.random()*.12);
+// 여러 소리를 돌아가며 쓰고 높이와 크기도 조금씩 바꿔서 같은 소리가 되풀이되지 않는다. far: 건너편에서 친 소리
+function strike(kind,t,far){
+  const o=STRIKE[kind], s=AC.createBufferSource(), g=AC.createGain(), N=SERVES.near; lastServe=(lastServe+1+(Math.random()*(N-1)|0))%N; s.buffer=serves[far?N+lastServe%SERVES.far:lastServe]; s.playbackRate.value=o.rate*(.97+Math.random()*.06); g.gain.value=STRIKEVOL*(far?.7+.25*o.vol:o.vol)*(.92+Math.random()*.12);
   if(o.top){ const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=o.top; s.connect(f).connect(g); } else s.connect(g); g.connect(master); s.start(t); if(o.brush) noise(t,.14,3000,o.brush,.8);
 }
-function sound(kind){
+function sound(kind,far=false){
   if(!AC||muted) return; const t=AC.currentTime;
-  if(STRIKE[kind]) return strike(kind,t);
+  if(STRIKE[kind]) return strike(kind,t,far);
   ({
     special(){ noise(t,.5,700,2,.7); tone(180,t,.5,.35,'sawtooth',900); tone(880,t+.1,.5,.12,'square',1760); },
     charge(){ tone(120,t,.8,.3,'sawtooth',720); [523,659,784,1047,1319].forEach((f,i)=>tone(f,t+.15+i*.1,.2,.1,'square')); noise(t+.75,.5,600,1.6,.6); },
