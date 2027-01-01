@@ -69,7 +69,9 @@ function sound(kind,far=false){
     charge(){ tone(120,t,.8,.3,'sawtooth',720); [523,659,784,1047,1319].forEach((f,i)=>tone(f,t+.15+i*.1,.2,.1,'square')); noise(t+.75,.5,600,1.6,.6); },
     drum(){ for(let i=0;i<10;i++) noise(t+i*.14,.09,160+i*8,.35+i*.03,1.2); },
     full(){ [660,880,1100,1320].forEach((f,i)=>tone(f,t+i*.06,.2,.12)); },
-    bounce(){ noise(t,.06,420,.8); }, net(){ noise(t,.15,240,1); },
+    bounce(){ noise(t,.06,420,.8); }, drop(){ noise(t,.05,380,.28); },
+    net(){ tone(150,t,.11,.16,'sine',85); noise(t,.07,300,.22,.9); },              // 네트에 툭
+    oops(){ [[392,.1,.2],[349,.3,.2],[311,.5,.55]].forEach(([f,d,l],i)=>{ tone(f,t+d,l,.085,'triangle',f*(i===2?.8:.94)); tone(f/2,t+d,l,.05,'sine',f/2*(i===2?.8:.94)); }); },   // 아쉬워라, 뚜 뚜 뚜웅
     cheer(){ noise(t,1.6,1000,.28,.5,true); [784,988,1175,1568].forEach((f,i)=>tone(f,t+i*.09,.35,.1)); },
     aww(){ noise(t,.9,500,.16,.6,true); tone(392,t,.3,.1,'triangle',370); tone(311,t+.25,.5,.1,'triangle',290); },
     dash(){ noise(t,.22,1500,.9,.8); tone(300,t,.16,.12,'sine',760); },

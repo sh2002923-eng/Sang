@@ -395,7 +395,7 @@ function endPoint(winner,why){
     big=vs?vs+'게임 획득':winner==='p'?'게임 획득':'게임 내줌';
     if(G.games[winner]>=winGames()){ G.phase='final'; if(netOn()) lastSay(); }
   }else if(w.p>=3&&w.p===w.o){ small+=', 듀스'; }
-  call(big,small,1.7); sound(vs||winner==='p'?'cheer':'aww'); drawBoard();
+  call(big,small,1.7); if(!netSad()) sound(vs||winner==='p'?'cheer':'aww'); drawBoard();
   if((vs||winner==='p')&&!big.endsWith('득점')) G.fx.push({k:'confetti'});
 }
 function fault(why){
@@ -433,10 +433,16 @@ function stepReview(dt){
 const sideName = t => t==='p'?'1P':'2P';
 const lostWhy = (h,serve) => G.versus?(serve?'서브 에이스':`${sideName(other(h))}가 못 받았어요`):h==='p'?(serve?'서브 에이스':'상대가 못 받았어요'):(G.missWhy||'공을 놓쳤어요');
 function wonBy(who,why){ const c=G.close; G.close=null; c?review(c,()=>endPoint(who,why)):endPoint(who,why); }
+// 네트에 걸린 공은 힘을 잃고 네트 앞에 툭 떨어진다. 우리 공이면 아쉬운 소리를 낸다
+const netSad = () => G.netHit&&(G.versus||G.last==='p');
+function netDrop(b,y0){
+  b.y=y0+Math.sign(y0)*.06; b.vy=Math.sign(y0)*Math.min(.9,Math.abs(b.vy)*.05); b.vx*=.1; b.vz=Math.min(0,b.vz)*.3; b.ax=0; b.hop=0;
+  if(G.netHit) return; G.netHit=true; sound('net'); if(netSad()) sound('oops');
+}
 function bounce(){
   const b=G.ball; const sp=SPIN[b.spin], late=b.z/b.vz; b.x-=b.vx*late; b.y-=b.vy*late; b.z=0;   // 땅에 닿은 순간의 자리로 되돌린다
-  b.vz*=-sp.up; b.vx*=sp.go; b.vy*=sp.go; b.ax=0; sound('bounce');
-  G.fx.push({k:'dust',x:b.x,y:b.y,z:.05});
+  b.vz*=-(G.netHit?.34:sp.up); b.vx*=sp.go; b.vy*=sp.go; b.ax=0;
+  if(!G.netHit){ sound('bounce'); G.fx.push({k:'dust',x:b.x,y:b.y,z:.05}); } else if(b.vz>.9) sound('drop');
   if(G.phase!=='rally'||G.dead) return;
   const h=G.last, far=h==='p'?-1:1, serve=G.isServe;
   G.bounces++;
@@ -467,7 +473,7 @@ function step(dt){
   sendHit();
   if(b.live){
     const h=ballTime(dt), y0=b.y; b.vz-=b.g*h; b.vx+=b.ax*h; b.x+=b.vx*h; b.y+=b.vy*h; b.z+=b.vz*h;
-    if(y0*b.y<0&&b.z<NET&&Math.abs(b.x)<5.95){ b.y=y0; b.vy*=-.12; b.vx*=.3; b.vz*=.3; G.netHit=true; sound('net'); }
+    if(y0*b.y<0&&b.z<NET&&Math.abs(b.x)<5.95){ netDrop(b,y0); }
     if(b.z<=0&&b.vz<0) G.phase==='toss'?0:bounce();
     if(G.phase==='rally'){ G.hist.push([b.x,b.y,Math.max(0,b.z)]); if(G.hist.length>66) G.hist.shift(); }
     if((G.phase==='rally')&&Math.abs(b.y)>17.5&&G.bounces===1&&!G.dead){ const h=G.last, serve=G.isServe; verdict(h,()=>wonBy(h,lostWhy(h,serve))); }
