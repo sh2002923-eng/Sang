@@ -13,8 +13,10 @@ const loadPeer = () => peerLib||=new Promise((ok,no)=>{ const s=document.createE
 // 들어가는 쪽은 잠시 계속 다시 찾는다. 방장이 번호를 보내러 다른 앱에 가 있으면 그동안 방장 쪽이 멈춰 있기 때문이다
 async function openRoom(code,gone=()=>false,tell=()=>{}){
   await loadPeer();
-  const host=!code, until=Date.now()+45000;
-  while(!host) try{ return await tryRoom(code,false); }catch(e){ if(gone()||!['peer-unavailable','direct'].includes(e.message)||Date.now()>until) throw e; tell(e.message); await new Promise(r=>setTimeout(r,2000)); if(gone()) throw e; }
+  const host=!code, from=Date.now(); let until=from+45000;
+  while(!host) try{ return await tryRoom(code,false); }catch(e){
+    const busy=e.message==='busy', now=Date.now(); if(busy&&now-from<1.2e6) until=now+45000;      // 경기 중이면 끝날 때까지 기다린다
+    if(gone()||!busy&&!['peer-unavailable','direct'].includes(e.message)||now>until) throw e; tell(e.message); await new Promise(r=>setTimeout(r,busy?5000:2000)); if(gone()) throw e; }
   for(let tries=0;tries<6;tries++){
     const num4=code||String(1000+Math.floor(Math.random()*9000));
     try{ return await tryRoom(num4,host); }catch(e){ if(!(host&&e.message==='unavailable-id')) throw e; }
@@ -26,7 +28,7 @@ function tryRoom(code,host){
     const peer=host?new Peer(P2P.prefix+code,P2P.options):new Peer(P2P.options);
     // 늦은 데이터는 버리고 새 데이터만 보내는 통로. 기본 통로는 잃어버린 것을 다시 보내느라 뒤가 밀려서 핑이 튄다
     const FAST={negotiated:true,id:100,ordered:false,maxRetransmits:0};
-    let conn=null, mine={}, sent=0, done=false, lost=()=>{}; const drop=[], links=new Map();   // 이어진 노트북들
+    let conn=null, picked=null, mine={}, sent=0, done=false, lost=()=>{}; const drop=[], links=new Map();   // 이어진 노트북들
     const me={peer:'',sameTab:true,kind:'viewer',presence:mine,updatedAt:0};
     const fail=why=>{ if(done) return; done=true; clearTimeout(timer); document.removeEventListener('visibilitychange',back); peer.destroy(); drop.forEach(r=>r.close()); no(new Error(why)); };
     const timer=setTimeout(()=>fail(conn?'direct':'network'),host?15000:14000);
@@ -41,26 +43,31 @@ function tryRoom(code,host){
     const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); } };
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
-      const take=d=>{ if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(LINK.room===room&&netOn()) netTick(); };
+      const take=d=>{ if(!host&&!done&&c===picked&&d?.no) return fail(d.no==='play'?'busy':'full'); if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(!host) ready(); if(LINK.room===room&&netOn()) netTick(); };   // 손님은 방장의 첫 소식을 받아야 들어간 것으로 친다
       c.on('data',take);
       c.on('open',()=>{
-        if(host&&seated(c.peer)>=room4()-1||!host&&done){ links.delete(c); c.close(); return; }   // 손님은 먼저 열린 길 하나만 쓴다
+        if(host&&seated(c.peer)>=room4()-1){ links.delete(c); refuse(c); return; } if(picked){ links.delete(c); c.close(); return; } if(!host) picked=c;   // 손님은 먼저 열린 길 하나만 쓴다
         for(const [o,q] of links) if(o!==c&&o.peer===c.peer&&(!host||c.relay)){ links.delete(o); o.close(); }
         l.on=true; try{ l.fast=c.relay?null:c.peerConnection.createDataChannel('fast',FAST); if(l.fast) l.fast.onmessage=e=>{ try{ take(JSON.parse(e.data)); }catch{} }; }catch{ l.fast=null; }
-        room.mid=[...links].some(([o,q])=>q.on&&o.relay); if(!host) ready(); const look=()=>{ if(links.has(c)){ route(c,l); setTimeout(look,4000); } }; setTimeout(look,1500);
+        room.mid=[...links].some(([o,q])=>q.on&&o.relay); const look=()=>{ if(links.has(c)){ route(c,l); setTimeout(look,4000); } }; setTimeout(look,1500);
       });
-      const gone=()=>{ if(links.delete(c)&&!host&&done&&l.on) lost(l.seen?'left':'full'); };
+      const gone=()=>{ if(links.delete(c)&&!host&&c===picked) done?lost('left'):fail('full'); };
       c.on('close',gone); c.on('error',gone);
     };
     // 직접 이어졌는지, 다른 나라의 중계 서버를 거치는지 알아낸다. 거치면 핑이 높다
     const route=async(c,l)=>{ try{ const s=await c.peerConnection.getStats(); let t; s.forEach(r=>{ if(r.type==='transport'&&r.selectedCandidatePairId) t=s.get(r.selectedCandidatePairId); }); if(t) l.far=[t.localCandidateId,t.remoteCandidateId].some(i=>s.get(i)?.candidateType==='relay'); room.far=[...links.values()].some(l=>l.far); }catch{} };
+    // 못 들어오는 까닭(경기 중, 자리 없음)을 알려 주고 끊는다
+    const refuse=c=>{ try{ c.send({no:room.open?'full':'play'}); }catch{} setTimeout(()=>c.close(),900); };
     const seated=not=>[...links.values()].filter(l=>l.on&&l.p.peer!==not).length;  // 들어오다 만 연결은 자리로 치지 않는다
     const room4=()=>PICK.mode===5?4:2;                            // 온라인 2 대 2만 네 대까지
     peer.on('open',id=>{ me.peer=id; if(host) ready(); else {
       const t=relayOk()?relayTicket():''; attach(conn=peer.connect(P2P.prefix+code,{serialization:'json',reliable:false,metadata:{relay:t}}));
       if(t) setTimeout(()=>{ if(!done&&!peer.destroyed){ const r=relayLink(t,'g',P2P.prefix+code); attach(r); drop.push(r); } },RELAY.wait);   // 잠깐 기다려도 직접 이어지지 않으면 중계도 같이 두드린다
     } });
-    peer.on('connection',c=>{ if(!host||!room.open||seated()>=room4()-1) c.on('open',()=>c.close()); else{ attach(c); const t=c.metadata?.relay; if(relayOk()&&typeof t==='string'&&/^[a-z0-5]{24}$/.test(t)){ const r=relayLink(t,'h',c.peer); attach(r); drop.push(r); setTimeout(()=>{ if(!r.open) r.close(); },15000); } } });
+    peer.on('connection',c=>{
+      if(!host) return; const no=!room.open||seated()>=room4()-1, meet=c=>no?c.on('open',()=>refuse(c)):attach(c), t=c.metadata?.relay; meet(c);
+      if(relayOk()&&typeof t==='string'&&/^[a-z0-5]{24}$/.test(t)){ const r=relayLink(t,'h',c.peer); meet(r); drop.push(r); setTimeout(()=>{ if(!r.open) r.close(); },15000); }
+    });
     peer.on('disconnected',()=>{ if(host) setTimeout(()=>{ if(!peer.destroyed&&peer.disconnected) peer.reconnect(); },600); });
     peer.on('error',e=>fail(e.type||'network'));
     addEventListener('pagehide',()=>{ peer.destroy(); drop.forEach(r=>r.close()); },{once:true});
@@ -81,12 +88,12 @@ async function joinCode(code){
   const turn=LINK.nonce, st=LINK.state, gone=()=>LINK.state!==st||turn!==LINK.nonce;
   $('codeBox').hidden=$('room4').hidden=true; lobbyText(code?'방을 찾는 중':'방을 만드는 중','잠시만 기다려 주세요'); $('lobX').focus();
   try{
-    const room=await openRoom(code,gone,why=>lobbyText('계속 찾는 중',why==='direct'?`${code}번 방은 있는데 아직 이어지지 않아요. 방장이 게임 화면을 켜 두면 바로 들어가져요.`:`${code}번 방이 아직 안 보여요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`)); if(gone()){ room.close(); return; }
+    const room=await openRoom(code,gone,why=>why==='busy'?lobbyText('지금 경기 중이에요',`${code}번 방은 먼저 경기를 시작했어요. 이 화면을 켜 두면, 경기가 끝나고 방장이 대기실로 돌아올 때 저절로 들어가져요.`):lobbyText('계속 찾는 중',why==='direct'?`${code}번 방은 있는데 아직 이어지지 않아요. 방장이 게임 화면을 켜 두면 바로 들어가져요.`:`${code}번 방이 아직 안 보여요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`)); if(gone()){ room.close(); return; }
     LINK.guest=!!code; LINK.room=room; listenRoom(); netTick();
   }catch(e){
     if(gone()) return; const bad='연결하지 못했어요', net='인터넷 연결을 확인하고 다시 해주세요.';
     if(!code){ lobbyText(bad,net); codeBox(false); return; }
-    askCode(bad,e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`:e.message==='direct'?'방장이 게임 화면을 켜 두었는데도 안 되면 인터넷이 직접 연결을 막는 거예요. 한 명이 와이파이와 데이터를 바꿔서 다시 해보세요.':net);
+    askCode(bad,e.message==='full'?`${code}번 방은 자리가 꽉 찼어요.`:e.message==='busy'?`${code}번 방이 아직 경기 중이에요.`:e.message==='peer-unavailable'?`${code}번 방이 없어요. 번호가 맞는지, 방장이 게임 화면을 켜 두었는지 확인해 주세요.`:e.message==='direct'?'방장이 게임 화면을 켜 두었는데도 안 되면 인터넷이 직접 연결을 막는 거예요. 한 명이 와이파이와 데이터를 바꿔서 다시 해보세요.':net);
   }
 }
 // 들어간 방의 모드를 받으면 캐릭터 고르기로 넘어간다
