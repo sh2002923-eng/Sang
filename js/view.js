@@ -148,11 +148,12 @@ function ultPose(k){
   return {hand:lerpA([.5+sh,-.1,.75],[.42,.1,1.68],u),dir:lerpA([.7,-.4,-.2],[.35,.1,1],u),off:lerpA([-.42+sh,.3,.95],[-.5,.05,.72],u),turn:lerp(-.35,.12,u),bow:lerp(-.16,.1,u),jump:lerp(-.09,.05,u),nod:lerp(-.12,.1,u)};
 }
 
-// ───────── 코트 3종 ─────────
+// ───────── 코트 4종 ─────────
 const THEMES=[
   {sky:['#3aa7ee','#aee4ff','#fff1cf'],sun:'#fff0d0',sunI:2.6,hemi:['#d6f0ff','#e0885a',1.5],court:'#e8753e',edge:'#c9552a',wall:'#0f6b52',wall2:'#ffffff',far:'#7cc36b',seat:['#ffe9c2','#ffd48a']},
   {sky:['#18a4ea','#8fe3f7','#fffbe0'],sun:'#fff7dc',sunI:2.8,hemi:['#e2f8ff','#f2dfa8',1.6],court:'#2f8fe8',edge:'#17b0a0',wall:'#ff6f61',wall2:'#ffffff',far:'#f8e2a6',seat:['#ffffff','#ffe27a']},
-  {sky:['#140f3d','#43298a','#e0568f'],sun:'#dcd6ff',sunI:2.2,hemi:['#d9d0ff','#8a62b8',1.9],court:'#5b45d6',edge:'#30237e',wall:'#1b1450',wall2:'#ffd84a',far:'#251a5e',seat:['#4a3aa8','#3b2d8e']}];
+  {sky:['#140f3d','#43298a','#e0568f'],sun:'#dcd6ff',sunI:2.2,hemi:['#d9d0ff','#8a62b8',1.9],court:'#5b45d6',edge:'#30237e',wall:'#1b1450',wall2:'#ffd84a',far:'#251a5e',seat:['#4a3aa8','#3b2d8e']},
+  {sky:['#4aa9e8','#bfe6fb','#f6fbef'],sun:'#fff3d6',sunI:2.5,hemi:['#e4f4ff','#8fbf6a',1.5],court:'#57a63a',edge:'#3f8a34',wall:'#123f2c',wall2:'#f4ecd2',far:'#6fb552',seat:['#2f6b48','#3b7d56']}];
 const seedRand=n=>()=>(n=(n*16807)%2147483647)/2147483647;
 const scenes=[];
 function buildCourt(i){
@@ -162,10 +163,14 @@ function buildCourt(i){
   add(new THREE.HemisphereLight(...T.hemi)); const sun=add(new THREE.DirectionalLight(T.sun,T.sunI)); sun.position.set(-12,24,12); sun.castShadow=true; sun.shadow.mapSize.set(1536,1536); Object.assign(sun.shadow.camera,{left:-17,right:17,top:20,bottom:-20,far:70}); sun.shadow.bias=-.0004; sun.shadow.normalBias=.03;
   const flat=(w,d,c,x,z,y,o={})=>{ const m=add(mesh(new THREE.PlaneGeometry(w,d),M(c,{roughness:.9,...o}),x,y,z,false)); m.rotation.x=-Math.PI/2; m.receiveShadow=true; return m; };
   const box=(w,h,d,c,x,y,z,o)=>{ const m=add(mesh(BOX1,typeof c==='string'?M(c,o):c,x,y,z)); m.scale.set(w,h,d); m.receiveShadow=true; return m; };
-  flat(260,200,T.far,0,-20,-.06); flat(28,46,T.edge,0,3,0);
+  flat(260,200,T.far,0,-20,-.06); if(i!==3) flat(28,46,T.edge,0,3,0);
   // 두 가지 톤의 줄무늬 바닥
   const stripes=paint(64,512,(g,w,h)=>{ for(let k=0;k<12;k++){ g.fillStyle=k%2?'#ffffff':'#ececec'; g.fillRect(0,k*h/12,w,h/12+1); } });
-  flat(10.97,HALF_L*2,T.court,0,0,.012,{map:stripes});
+  if(i===3){                                                    // 잔디: 깎은 결을 따라 세로 줄무늬, 베이스라인 쪽은 밟혀서 누렇다
+    const mow=(n,w,h,worn)=>paint(w,h,(g,W,H)=>{ for(let k=0;k<n;k++){ g.fillStyle=k%2?'#ffffff':'#d3dccb'; g.fillRect(k*W/n,0,W/n+1,H); } g.globalAlpha=.1; for(let k=0;k<5000;k++){ g.fillStyle=R()<.5?'#1d4a12':'#f6ffd0'; g.fillRect(R()*W,R()*H,1.5,4); }
+      if(worn) for(const y of [0,H]) for(let k=0;k<70;k++){ g.globalAlpha=.05; g.fillStyle='#ffb765'; g.beginPath(); g.ellipse(W*(.5+(R()+R()-1)*.34),y,W*.13,H*.035,0,0,7); g.fill(); } });
+    flat(28,46,'#4b9a38',0,3,0,{map:mow(22,1024,1024)}); flat(10.97,HALF_L*2,T.court,0,0,.012,{map:mow(8,512,1024,true)});
+  }else flat(10.97,HALF_L*2,T.court,0,0,.012,{map:stripes});
   const line=(x,z,w,d)=>flat(w,d,'#ffffff',x,z,.026,{emissive:'#ffffff',emissiveIntensity:.25});
   for(const x of [-5.485,-HALF_W,HALF_W,5.485]) line(x,0,.09,HALF_L*2+.09);
   for(const z of [-HALF_L,HALF_L]) line(0,z,11.06,.12); for(const z of [-BOX,BOX]) line(0,z,HALF_W*2,.09); line(0,0,.09,BOX*2); for(const z of [-1,1]) line(0,z*(HALF_L-.15),.09,.3);
@@ -208,6 +213,18 @@ function buildCourt(i){
     for(let x=-38;x<40;x+=8.5) palm(x+R()*3,-28-R()*2,8.5+R()*2.5); for(const s of [-1,1]) for(let z=-20;z<8;z+=8) palm(s*(23+R()*3),z,7+R()*2);
     for(const [x,c] of [[-26,'#ff5a4d'],[22,'#ffd23c']]){ const b=add(new THREE.Group()); b.position.set(x,.3,-62); const hull=blob(M('#ffffff'),0,.4,0,3.4,.9,1.2), sail=mesh(new THREE.ConeGeometry(2.6,7,3),M(c),0,5,0); sail.scale.z=.15; b.add(hull,sail); b.scale.setScalar(1.4); sc.userData.move.push(t=>{ b.rotation.z=Math.sin(t+x)*.05; b.position.x=x+t*.3%20; }); }
     [[-30,20,-90,2.6],[14,24,-95,3.2],[48,19,-90,2.4]].forEach(a=>cloud(...a));
+  }else if(i===3){
+    // 꽃 핀 울타리, 둥근 나무, 담쟁이 덮인 클럽하우스
+    // 작은 둥근 모양은 모아 두었다가 한 번에 그린다 (폰에서 느려지지 않게)
+    const puffs=[], puff=(...a)=>puffs.push(a);
+    for(const s of [-1,1]) for(let z=-17;z<11;z+=1.7){ const x=s*13.35; puff(R()<.5?'#2c7a3c':'#38904a',x,.32,z,.5,.5,1); for(let k=0;k<3;k++) puff(['#ff8fc0','#ffffff','#a77bff','#ffd23c'][R()*4|0],x-s*(.2+R()*.25),.5+R()*.3,z+(R()-.5)*1.5,.11,.11,.11); }
+    for(let x=-50;x<51;x+=6) if(Math.abs(x)>13) tree(x+R()*2,-31-R()*5,1.8+R()*.7,['#2f8a45','#4aa653','#7cbf4f'][R()*3|0]);
+    for(const s of [-1,1]) for(let z=-22;z<10;z+=6) tree(s*(26+R()*4),z,1.6+R()*.5,['#2f8a45','#4aa653'][R()*2|0]);
+    const H=(...a)=>{ const m=box(...a); m.castShadow=false; return m; }; H(20,7.5,5,'#f3ead6',0,3.75,-32); H(21,.5,6,'#5b4636',0,7.7,-32); H(7,3,5,'#f3ead6',0,9.2,-32); const roof=add(mesh(new THREE.ConeGeometry(5.6,2.6,4),M('#5b4636'),0,12,-32)); roof.rotation.y=Math.PI/4; roof.castShadow=false;
+    for(let x=-8;x<9;x+=3.2){ H(1.5,1.9,.2,'#5d7f9c',x,5.9,-29.45); H(1.7,.15,.3,'#ffffff',x,4.9,-29.4); } const face=add(mesh(new THREE.CylinderGeometry(1,1,.15,28),M('#ffffff'),0,9.3,-29.45)); face.rotation.x=Math.PI/2; face.castShadow=false; H(.1,.7,.1,'#1c2836',0,9.6,-29.3); H(.5,.1,.1,'#1c2836',.22,9.3,-29.3);
+    for(let k=0;k<46;k++){ const s=R()<.5?-1:1; puff(['#2c7a3c','#38904a','#4aa653'][k%3],s*(9.9-R()*R()*5),2.5+R()*5,-29.4,.5+R()*.5,.45+R()*.4,.18); }
+    { const im=add(new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,7),M('#ffffff'),puffs.length)), m4=new THREE.Matrix4(); puffs.forEach(([c,x,y,z,a,b2,d],k)=>{ im.setMatrixAt(k,m4.makeScale(a,b2,d).setPosition(x,y,z)); im.setColorAt(k,col.set(c)); }); im.frustumCulled=false; }
+    [[-28,20,-64,2.2],[12,24,-74,2.8],[38,18,-62,2]].forEach(a=>cloud(...a));
   }else{
     const win=k=>paint(64,128,(g,w,h)=>{ g.fillStyle=['#2a2070','#35237d','#1f1a5c'][k]; g.fillRect(0,0,w,h); for(let y=6;y<h;y+=12) for(let x=6;x<w;x+=12) if(R()<.6){ g.fillStyle=['#ffe08a','#8fe6ff','#ff9bd0','#fff6d8'][R()*4|0]; g.fillRect(x,y,6,7); } }), mats=[0,1,2].map(k=>new THREE.MeshBasicMaterial({map:win(k)}));
     for(let x=-64;x<65;x+=6){ const h=11+R()*17; box(5.2,h,5,mats[R()*3|0],x+R()*2,h/2,-42-R()*14).castShadow=false; }
@@ -241,15 +258,15 @@ function spawn(f){
   const put=(n,fn)=>{ for(let i=0;i<n;i++){ if(P.length>=MAXP) P.shift(); P.push(fn(i)); } };
   const wave=(c,s,x=f.x,y=f.y,z=f.z)=>{ const w=waves.reduce((a,b)=>a.userData.t>b.userData.t?a:b); w.userData={t:0,s}; w.material.color.set(c); w.position.set(x,z,y); };
   const burst=(n,cs,v,s)=>put(n,()=>({p:[f.x,f.z,f.y],v:[rnd(-v,v),rnd(-v*.4,v),rnd(-v,v)],s:rnd(s*.6,s),c:cs[Math.random()*cs.length|0],t:rnd(.35,.6),g:4}));
-  if(f.k==='dust') burst(9,[THREE_DUST[PICK.court]],1.4,.09);
+  if(f.k==='dust') burst(9,[THREE_DUST[netOn()?LINK.court:PICK.court]],1.4,.09);
   if(f.k==='hit'){ wave('#ffffff',.6); burst(5,['#ffffff'],2.4,.06); }
   if(f.k==='star'){ wave('#fff04a',1.1); burst(18,['#fff04a','#ffffff','#ffb300'],4.4,.1); }
   if(f.k==='special'){ wave('#ff4b3e',2.4); wave('#fff04a',1.5); burst(50,[f.c,'#fff04a','#ffffff'],7,.14); }
-  if(f.k==='quake'){ wave(THREE_DUST[PICK.court],4); burst(40,[THREE_DUST[PICK.court],'#8a5a34'],6,.2); }
+  if(f.k==='quake'){ wave(THREE_DUST[netOn()?LINK.court:PICK.court],4); burst(40,[THREE_DUST[netOn()?LINK.court:PICK.court],'#8a5a34'],6,.2); }
   if(f.k==='party') put(36,()=>({p:[f.x+rnd(-.6,.6)*f.w,rnd(3.4,5),f.y+rnd(-1.6,1.2)],v:[rnd(-.4,.4),rnd(-1,0),rnd(-.4,.4)],s:rnd(.07,.12),c:POP[Math.random()*6|0],t:rnd(3,4.5),g:.35,flat:1}));
   if(f.k==='confetti') put(200,()=>({p:[rnd(-9,9),rnd(7,13),rnd(-8,14)],v:[rnd(-1,1),rnd(-1.5,0),rnd(-1,1)],s:rnd(.1,.17),c:POP[Math.random()*6|0],t:rnd(3,5),g:.5,flat:1}));
 }
-const THREE_DUST=['#ffc79a','#bfeaff','#cbb8ff'], dummy=new THREE.Object3D();
+const THREE_DUST=['#ffc79a','#bfeaff','#cbb8ff','#8fce5a'], dummy=new THREE.Object3D();
 // 세리머니 때 떠오르는 하트, 별, 음표
 const ICON=['#ff5a8a','#ffd23c','#36b3ff'].map((c,k)=>paint(96,96,g=>{ g.translate(48,50); g.fillStyle=c; g.strokeStyle='#fff'; g.lineWidth=8; g.lineJoin='round'; g.beginPath();
   if(k===0){ g.moveTo(0,30); g.bezierCurveTo(-50,-4,-26,-42,0,-16); g.bezierCurveTo(26,-42,50,-4,0,30); }

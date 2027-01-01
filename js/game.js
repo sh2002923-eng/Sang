@@ -27,7 +27,8 @@ const RACKETS = [
 const COURTS = [
   {name:'클레이 스타디움', note:'햇살 좋은 낮'},
   {name:'바닷가 코트', note:'야자수와 파도'},
-  {name:'나이트 시티', note:'불빛 가득한 밤'}];
+  {name:'나이트 시티', note:'불빛 가득한 밤'},
+  {name:'잔디 코트', note:'꽃과 담쟁이가 있는 정원'}];
 const MODES = [
   {name:'혼자 단식', note:'나 대 컴퓨터, 1 대 1'},
   {name:'혼자 복식', note:'나와 컴퓨터 파트너, 2 대 2'},

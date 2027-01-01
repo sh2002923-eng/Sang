@@ -3,7 +3,7 @@ let step3=0, pics={modes:[],ults:[],courts:[]};
 const BGC=['#ffd3cf','#c9f3ec','#ffe9a8','#dfe3ff','#cfe3ff','#e6d9ff'], BGR=['#ffe0dc','#fff0b8','#d6e9ff','#d5f5e2','#ffe0f1'];
 const STEPS={
   mode:   {key:'mode',   tab:'모드',   title:'누구와 할까요?', list:MODES, pic:'modes', bg:['#ffd3cf','#cfe3ff','#ffe9a8','#e6d9ff','#c9f3ec','#ffd9ea'], cols:3},
-  court:  {key:'court',  tab:'코트',   title:'코트 고르기',   list:COURTS,  pic:'courts',  bg:['#fff','#fff','#fff'], cols:3}};
+  court:  {key:'court',  tab:'코트',   title:'코트 고르기',   list:COURTS,  pic:'courts',  bg:['#fff','#fff','#fff','#fff'], cols:4}};
 // 선수마다 고르는 것. 2P는 이름 뒤에 2가 붙는다. 캐릭터 단계는 꾸미기 탭(PARTS) 하나하나가 목록이다
 for(const n of ['','2']){
   const p=n?'2P ':'', who=n?2:1;
@@ -84,7 +84,7 @@ function begin(){
   newMatch(); dressMatch(); labelKeys(); freshQ();
 }
 function dressMatch(){
-  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b'][court]);   // 화면 밖 띠도 코트 바닥색으로
+  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#2abea4','#32278b','#4b9a38'][court]);   // 화면 밖 띠도 코트 바닥색으로
   shown=null; placePeople(); P.length=0;
   document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
   $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look); $('fO').src=facePic(G.o.look); drawMatch(0,G.time,true);
