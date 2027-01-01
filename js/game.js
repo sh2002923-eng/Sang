@@ -77,11 +77,15 @@ const G = {phase:'menu', paused:false, level:1, t:0, time:0,
   cine:null, review:null, close:null, hist:[], winner:'', dead:false, wait:null};
 for(const k of ['p','o','q','u']) G[k].slot=k;                    // 3D 몸을 넣어 둘 자리
 const isMe = a => a.me;
-// 같은 방향을 빠르게 두 번 누르면 대시. 누르고 있는 동안, 힘이 남은 만큼 달린다
+// 키보드는 같은 방향을 빠르게 두 번, 조이스틱은 멀리 당기면 대시(ui.js의 padRun). 힘이 남은 만큼 달린다
 const DASH={gap:280, speed:1.65, use:1.1, rest:2.2, min:.3};
 function tapMove(a,code,now=performance.now()){
   const twice=a.tap===code&&now-a.tapT<DASH.gap; a.tap=twice?'':code; a.tapT=now;
-  if(twice&&a.stam>=DASH.min&&!a.dash&&!G.paused&&!G.cine&&G.phase==='rally'){ a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); }
+  if(twice) startDash(a);
+}
+function startDash(a){
+  if(a.dash||a.stam<DASH.min||G.paused||G.cine||G.phase!=='rally') return false;
+  a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); return true;
 }
 // 화면에 쓰는 이름
 // 받침이 있으면 '이', 없으면 '가'

@@ -118,7 +118,7 @@ function between(f,draw){
   draw(); [b.x,b.y,b.z]=keep; for(const [o,x,y,z] of now){ o.x=x; o.y=y; if(z!==undefined) o.z=z; }
 }
 function frame(now){
-  const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); if(!halted()) clock+=dt;
+  const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
   tuneQ(now);
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
@@ -191,17 +191,24 @@ $('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textConten
 for(const k of ['keydown','pointerup','touchend','click']) addEventListener(k,audioOn,true);
 $('kF').onpointerdown=()=>pressSwing('fore'); $('kB').onpointerdown=()=>pressSwing('back'); $('kS').onpointerdown=()=>pressSwing('auto',true);
 // 조이스틱: 화면 왼쪽 아무 데나 누르면 그 자리가 가운데가 된다. 손을 떼면 원래 자리로 돌아간다
-const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, twice:550, push:900}, hand={id:null,x:0,y:0,t:-1e9,dash:0};
+const pad=$('pad'), nub=pad.firstElementChild, STICK={dead:7, full:36, zone:.55, run:64, keep:54}, hand={id:null,x:0,y:0,far:false,ran:false};
 const drag=e=>{
-  const x=e.clientX-hand.x, y=e.clientY-hand.y, d=Math.hypot(x,y), n=Math.max(STICK.full,d); nub.style.transform=`translate(${x/n*36}px,${y/n*36}px)`;
+  const x=e.clientX-hand.x, y=e.clientY-hand.y, d=Math.hypot(x,y), n=Math.max(STICK.full,d), k=Math.min(50,Math.max(36,d*.75)); nub.style.transform=`translate(${x/n*(d>36?k:36)}px,${y/n*(d>36?k:36)}px)`;
+  // 화면 끝에 가까운 쪽은 손가락이 더 갈 데가 없으므로 조금만 당겨도 달린다
+  const room=Math.min(x>0?(innerWidth-hand.x)*d/x:x<0?-hand.x*d/x:1e9,y>0?(innerHeight-hand.y)*d/y:y<0?-hand.y*d/y:1e9), go=clamp(room*.8,44,STICK.run);
+  hand.far=d>(hand.far?go-STICK.run+STICK.keep:go); if(!hand.far) hand.ran=false; padRun();
   if(d<STICK.dead){ stick.x=stick.y=0; return; } stick.x=x/n; stick.y=y/n;
-  if(hand.dash){ if(e.timeStamp-hand.dash<STICK.push){ G.p.tap='pad'; G.p.tapT=performance.now(); tapMove(G.p,'pad'); } hand.dash=0; }   // 톡톡 누른 채 밀면 그쪽으로 대시
 };
-const dropStick=()=>{ hand.id=null; hand.dash=0; stick.x=stick.y=0; nub.style.transform=pad.style.translate=''; pad.classList.remove('on'); };
+// 멀리 당기고 있으면 달린다. 힘이 다 떨어지면 조금 놓았다가 다시 당겨야 또 달린다
+function padRun(){
+  if(hand.id===null) return; if(!hand.far) G.p.dash=false; else if(!hand.ran&&startDash(G.p)) hand.ran=true;
+  pad.classList.toggle('run',hand.far&&G.p.dash);
+}
+const dropStick=()=>{ hand.id=null; hand.far=hand.ran=false; pad.classList.remove('run'); stick.x=stick.y=0; nub.style.transform=pad.style.translate=''; pad.classList.remove('on'); };
 $('c').onpointerdown=e=>{
   if(G.phase==='intro') pressSwing('fore');
   if(!TOUCH||hand.id!==null||$('hud').hidden||e.clientX>innerWidth*STICK.zone) return;
-  const r=pad.getBoundingClientRect(), twice=e.timeStamp-hand.t<STICK.twice; hand.t=twice?-1e9:e.timeStamp; hand.dash=twice?e.timeStamp:0;
+  const r=pad.getBoundingClientRect();
   Object.assign(hand,{id:e.pointerId,x:e.clientX,y:e.clientY}); $('c').setPointerCapture(e.pointerId);
   pad.style.translate=`${e.clientX-r.left-r.width/2}px ${e.clientY-r.top-r.height/2}px`; pad.classList.add('on');
 };
