@@ -41,6 +41,7 @@
 | `js/screen.js` | 전체 화면, 확대 막기, 화질 조절 |
 | `app/` | 홈 화면에 추가했을 때 쓰는 아이콘과 설정 |
 | `js/keys.js` | 조작키 설정과 키 입력 해석 |
+| `js/relay.js`, `api/relay.js` | 직접 연결이 막힐 때 쓰는 중계 통로와 그 서버(Vercel 함수, 서울). 말을 건네주기만 하고 저장하지 않는다 |
 | `js/p2p.js` | 방 번호 연결. PeerJS 공개 서버로 서로를 찾은 뒤 WebRTC로 직접 주고받는다 |
 | `js/peerjs.min.js` | PeerJS 1.5.4 (MIT). 방 번호로 연결할 때만 불러온다 |
 | `js/ui.js` | 메뉴, 화면 표시, 입력 |

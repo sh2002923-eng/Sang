@@ -92,7 +92,7 @@ function packet(now){
   g.P=team('p').map(a=>{ if(a.swing&&a.swing!==LINK.sw.get(a)){ LINK.sw.set(a,a.swing); a.swId=++LINK.sid; } const s=a.swing; return [r2(a.x),r2(a.y),r2(a.vx),r2(a.vy),s?a.swId:0,s?[s.kind,s.style||'top',r2(s.z)]:0,a.dash?1:0,r2(a.dir),a.ready?[a.ready.kind,a.ready.style,r2(a.ready.z),a.ready.far]:0]; });
   return g;
 }
-const pingText=v=>`지연 ${Math.round(v*500)}ms${LINK.room?.far?', 직접 연결이 안 돼서 먼 서버를 거치는 중':''}`;
+const pingText=v=>`지연 ${Math.round(v*500)}ms${LINK.room?.far?', 직접 연결이 안 돼서 먼 서버를 거치는 중':LINK.room?.mid?', 중계로 이어짐':''}`;
 function netTick(){
   if(LINK.state==='off'||!LINK.room) return; const now=netNow(), all=LINK.room.peers();
   if(LINK.state==='join') follow(all); else if(hub()) hubTick(all,now); else if(LINK.state==='wait') matchUp(all); else if(netOn()) hear(all,now);
