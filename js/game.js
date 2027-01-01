@@ -433,16 +433,18 @@ function stepReview(dt){
 const sideName = t => t==='p'?'1P':'2P';
 const lostWhy = (h,serve) => G.versus?(serve?'서브 에이스':`${sideName(other(h))}가 못 받았어요`):h==='p'?(serve?'서브 에이스':'상대가 못 받았어요'):(G.missWhy||'공을 놓쳤어요');
 function wonBy(who,why){ const c=G.close; G.close=null; c?review(c,()=>endPoint(who,why)):endPoint(who,why); }
-// 네트에 걸린 공은 힘을 잃고 네트 앞에 툭 떨어진다. 우리 공이면 아쉬운 소리를 낸다
+// 네트에 걸린 공은 힘을 잃고 네트 앞에 툭 떨어진다. 우리 공이면 관중 소리도 내지 않는다
 const netSad = () => G.netHit&&(G.versus||G.last==='p');
 function netDrop(b,y0){
   b.y=y0+Math.sign(y0)*.06; b.vy=Math.sign(y0)*Math.min(.9,Math.abs(b.vy)*.05); b.vx*=.1; b.vz=Math.min(0,b.vz)*.3; b.ax=0; b.hop=0;
-  if(G.netHit) return; G.netHit=true; sound('net'); if(netSad()) sound('oops');
+  if(G.netHit) return; G.netHit=true; sound('net');
 }
 function bounce(){
   const b=G.ball; const sp=SPIN[b.spin], late=b.z/b.vz; b.x-=b.vx*late; b.y-=b.vy*late; b.z=0;   // 땅에 닿은 순간의 자리로 되돌린다
   b.vz*=-(G.netHit?.34:sp.up); b.vx*=sp.go; b.vy*=sp.go; b.ax=0;
-  if(!G.netHit){ sound('bounce'); G.fx.push({k:'dust',x:b.x,y:b.y,z:.05}); } else if(b.vz>.9) sound('drop');
+  // 거의 멈춘 공은 조용히 눕힌다. 안 그러면 매 순간 튄 것으로 쳐서 「투투투투」 소리와 먼지가 쏟아진다
+  const live=G.phase==='rally'&&!G.bounces&&!G.netHit;
+  if(b.vz>(live?0:1)){ sound(G.netHit?'drop':'bounce'); if(!G.netHit) G.fx.push({k:'dust',x:b.x,y:b.y,z:.05}); } else if(!live) b.vz=0;
   if(G.phase!=='rally'||G.dead) return;
   const h=G.last, far=h==='p'?-1:1, serve=G.isServe;
   G.bounces++;
