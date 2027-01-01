@@ -9,7 +9,7 @@ const HATS=named([['모자 없음','머리 모양 그대로'],['야구 모자','
 const FACES=named([['장식 없음','맨얼굴'],['동그란 안경','똑똑해 보여요'],['선글라스','햇빛에도 끄떡없어요'],['하트 안경','눈에서 하트가 뿅'],['콧수염','점잖은 신사처럼'],['턱수염','듬직해 보여요'],['주근깨','콕콕 귀여운 점'],['별 스티커','볼에 별 하나']]);
 const ACCS=named([['액세서리 없음','가볍게'],['귀걸이','반짝이는 금 귀걸이'],['목걸이','금빛 목걸이'],['손목 밴드','선수처럼 양쪽 손목에'],['헤드폰','노래를 들으면서'],['스카프','목에 두른 빨간 스카프'],['나비넥타이','멋쟁이 신사'],['망토','달릴 때 펄럭펄럭']]);
 const TINTS=[['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#9bd63a'],['초록','#1fae5f'],['청록','#17b6a7'],['하늘','#36b3ff'],['파랑','#2f6bff'],['남색','#27406e'],['보라','#8c5bea'],['분홍','#ff8fc4'],['갈색','#8a5a34'],['회색','#9aa3b5'],['검정','#2c2d3d'],['하양','#ffffff']].map(([n,c])=>({name:n+' 옷',note:'',c}));
-const TOPS=named([['반팔 티','가볍고 시원하게'],['줄무늬 셔츠','얇은 줄무늬에 깔끔한 깃'],['겨울 니트','폭신한 털 깃과 눈꽃 무늬'],['후드티','편하게 뒤집어쓰는 모자']]);
+const TOPS=named([['반팔 티','가볍고 시원하게'],['줄무늬 셔츠','얇은 줄무늬에 깔끔한 깃'],['겨울 니트','폭신한 털 깃과 눈꽃 무늬'],['후드티','편하게 뒤집어쓰는 모자'],['라파움 테니스복','인하대 동아리 옷, 항상 검정']]);
 const LEGS=named([['반바지','가장 기본'],['치마','팔랑팔랑'],['긴바지','다리까지 따뜻하게']]);
 // 라켓 꾸미기. 색의 첫 칸은 고른 라켓의 원래 색
 const RACKC=[['라켓 원래 색',''],['빨강','#ff4b3e'],['주황','#ff8a2a'],['노랑','#ffc21a'],['연두','#a5d83a'],['민트','#7fe3c8'],['하늘','#4cc3ff'],['파랑','#2f6bff'],['보라','#8c5bea'],['연보라','#cdb4ff'],['분홍','#ff6fb1'],['연분홍','#ffc9de'],['금색','#d9a520'],['검정','#22232f'],['하양','#ffffff']].map(([name,c])=>({name,note:c?'':'고른 라켓에 어울리는 색',c}));
@@ -40,7 +40,7 @@ const racketSkin=(k,r)=>({a:k[9]||r.a,b:k[10]||r.b,str:k[11]||'#ffffff',grip:k[1
 const lightOf=c=>{ const n=parseInt(c.slice(1),16); return ((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)/255; };
 const shade=(c,k)=>'#'+[16,8,0].map(s=>Math.round((parseInt(c.slice(1),16)>>s&255)*k).toString(16).padStart(2,'0')).join('');
 const clothes=c=>{ const l=lightOf(c); return {shirt:c,trim:l>.9?'#36b3ff':l<.25?'#ffd23c':'#ffffff',short:l>.9?'#36b3ff':l<.25?'#e9ecf5':l>.62?'#3a3f58':shade(c,.42)}; };
-const bodySpec=k=>({sex:k[0],skin:SKINS[k[1]].c,style:k[2],hair:k[3],hat:k[4],face:k[5],acc:k[6],...clothes(k[7]),...k[17]&&lightOf(k[7])>.9?{short:'#33405f',trim:'#ffffff'}:{},top:k[17]||0,skirt:k[8]===1,pants:k[8]===2,bulk:k[0]?.92:1.04});
+const bodySpec=k=>({sex:k[0],skin:SKINS[k[1]].c,style:k[2],hair:k[3],hat:k[4],face:k[5],acc:k[6],...clothes(k[7]),...k[17]&&lightOf(k[7])>.9?{short:'#33405f',trim:'#ffffff'}:{},...k[17]===4?{shirt:'#1c1d25',short:'#262833',trim:'#ffffff'}:{},top:k[17]||0,skirt:k[8]===1,pants:k[8]===2,bulk:k[0]?.92:1.04});
 
 // 컴퓨터 선수들
 const BOTS=[['하루',[0,1,0,'#4a2c1f',3,0,0,'#1fae5f',0]],['미나',[1,2,8,'#f07a28',2,0,0,'#8c5bea',1]],['단',[0,5,1,'#20202b',0,0,3,'#ffc21a',0]],['소라',[1,0,6,'#2f6bff',5,0,0,'#ff8fc4',1]],['준',[0,3,3,'#20202b',0,1,0,'#36b3ff',2],3],['유리',[1,1,9,'#f2c84b',6,6,0,'#17b6a7',1]],['태오',[0,4,2,'#7b4a2a',0,2,2,'#2c2d3d',0],1],['루나',[1,6,4,'#20202b',0,0,1,'#ff8a2a',0]]].map(([name,look,top=0])=>({name,look:[...look,...RACK0,top]}));
@@ -108,12 +108,54 @@ const clothPaint=(top,c)=>paint(512,256,(g,w,h)=>{
   if(top===2){ const A=pale?'#5f6f8f':'#ffffff', B2=pale?'#a9cdf0':'#ffffffa0', dia=(x,y,r,f)=>{ g.fillStyle=f; g.beginPath(); g.moveTo(x,y-r); g.lineTo(x+r*.8,y); g.lineTo(x,y+r); g.lineTo(x-r*.8,y); g.fill(); };
     for(let i=0;i<16;i++){ const x=i*32+16; dia(x,128,19,A); dia(x,128,8,c); dia(x+16,128,7,B2); for(const y of [92,164]){ dia(x,y,6,B2); dia(x+16,y,5,A); } dia(x+(i%2?0:16),58,7,B2); dia(x+(i%2?16:0),204,7,A); } }
 });
+// 라파움 테니스복. 그림 한 장을 모두가 같이 쓴다. 가운데가 등, 양 끝이 지퍼가 있는 앞이다
+const SLAB={   // 등의 큰 글씨. 폰마다 글꼴이 달라서 모양을 직접 그린다. [너비, 네모들, 다각형들, 파낼 곳]
+  L:[8,[[0,0,5,2],[1.2,0,2.6,10],[0,8,8,2],[6,5.6,2,4.4]]],
+  A:[10,[],[[3.4,0,6.6,0,9.2,8,10,8,10,10,5.9,10,5.9,8,6.6,8,6.2,6.7,3.8,6.7,3.4,8,4.1,8,4.1,10,0,10,0,8,.8,8]],[[5,2.5,5.7,5,4.3,5]]],
+  P:[8.6,[[0,0,5,2],[1.2,0,2.7,10],[0,8,5.2,2]],[[3.9,0,6.3,0,7.8,.8,8.6,2.2,8.6,4.2,7.8,5.6,6.3,6.4,3.9,6.4]],[[3.9,1.9,5.4,1.9,6,2.5,6,3.9,5.4,4.5,3.9,4.5]]],
+  U:[9.4,[[0,0,4.6,2],[4.9,0,4.5,2],[1,0,2.6,7],[5.8,0,2.6,7]],[[1,6.5,3.6,6.5,3.9,7.6,4.7,8,5.5,7.6,5.8,6.5,8.4,6.5,8,8.6,6.6,9.8,4.7,10.1,2.8,9.8,1.4,8.6]]],
+  M:[11.6,[[0,0,3.6,2],[8,0,3.6,2],[1,0,2.4,10],[8.2,0,2.4,10],[0,8,4.4,2],[7.2,8,4.4,2]],[[1,0,3.8,0,5.8,4.4,7.8,0,10.6,0,6.8,8,4.8,8]]],
+  E:[8.2,[[0,0,8,2],[1.2,0,2.6,10],[0,8,8.2,2],[6,0,2,3.6],[6.2,6.2,2,3.8],[3,4.1,3,1.8],[4.9,3.2,1.5,3.6]]]};
+function clubPaint(){
+  if(clubPaint.tex) return clubPaint.tex;
+  const INK='#1c1d25', t=paint(2048,1024,(g,w,h)=>{
+    g.fillStyle=INK; g.fillRect(0,0,w,h); g.textAlign='center'; g.textBaseline='middle'; g.lineJoin=g.lineCap='round';
+    const words=(s,y,size,wide)=>{ g.save(); g.translate(w/2,y); g.font=`700 ${size}px Georgia,"Times New Roman","Noto Serif",serif`; g.scale(wide/g.measureText(s).width,1); g.fillText(s,0,0); g.restore(); };
+    const poly=p=>{ g.beginPath(); for(let i=0;i<p.length;i+=2) g[i?'lineTo':'moveTo'](p[i],p[i+1]); g.fill(); };
+    // 등: INHA UNIVERSITY, LAPAUME, 교차한 라켓과 공, TENNIS CLUB
+    g.save(); g.translate(0,-62); g.fillStyle='#ffffff'; words('INHA UNIVERSITY',272,72,540);
+    const T=[...'LAPAUME'], gap=.7, W=T.reduce((a,c)=>a+SLAB[c][0]+gap,-gap), k=650/W; g.save(); g.translate(w/2-325,326); g.scale(k,16.6);
+    for(const c of T){ const [cw,rs,ps=[],hs=[]]=SLAB[c]; g.fillStyle='#ffffff'; for(const q of rs) g.fillRect(...q); ps.forEach(poly); g.fillStyle=INK; hs.forEach(poly); g.translate(cw+gap,0); } g.restore();
+    for(const s of [-1,1]){ g.save(); g.translate(w/2,706); g.scale(1.08,1.04); g.rotate(s*.72); g.strokeStyle='#ffffff'; g.lineWidth=3; g.save(); g.beginPath(); g.ellipse(0,-128,47,64,0,0,7); g.clip(); for(let i=-4;i<5;i++){ g.beginPath(); g.moveTo(i*11,-200); g.lineTo(i*11,-60); g.stroke(); } for(let i=-6;i<7;i++){ g.beginPath(); g.moveTo(-50,-128+i*11); g.lineTo(50,-128+i*11); g.stroke(); } g.restore();
+      g.lineWidth=9; g.beginPath(); g.ellipse(0,-128,47,64,0,0,7); g.stroke(); g.beginPath(); g.moveTo(-20,-70); g.lineTo(0,-34); g.lineTo(20,-70); g.moveTo(0,-34); g.lineTo(0,10); g.stroke(); g.lineWidth=17; g.beginPath(); g.moveTo(0,10); g.lineTo(0,58); g.stroke(); g.restore(); }
+    g.strokeStyle='#ffffff'; g.lineWidth=5; g.beginPath(); g.arc(w/2,560,21,0,7); g.stroke(); g.lineWidth=3; g.beginPath(); g.arc(w/2-22,548,24,-.5,1.3); g.stroke();
+    g.fillStyle='#ffffff'; words('TENNIS CLUB',818,68,440); g.restore();
+    // 옆구리의 은색 줄 두 가닥씩
+    g.strokeStyle='#c3c7d2'; g.lineWidth=9; for(const s of [-1,1]) for(const [a,b2,y] of [[400,330,420],[545,600,470]]){ g.beginPath(); g.moveTo(w/2+s*470,y); g.bezierCurveTo(w/2+s*a,y+150,w/2+s*b2,y+300,w/2+s*b2,h); g.stroke(); }
+    // 앞: 지퍼와 왼쪽 가슴의 학교 마크
+    for(const x of [0,w]){ g.fillStyle='#0c0d12'; g.fillRect(x-9,0,18,h); g.fillStyle='#5b5f6e'; for(let y=0;y<h;y+=14) g.fillRect(x-3,y,6,7); }
+    const cx=212, cy=345, R=78; g.fillStyle='#ffffff'; g.beginPath(); g.arc(cx,cy,R,0,7); g.fill(); g.strokeStyle='#1f3f8f'; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R-4,0,7); g.stroke(); g.beginPath(); g.arc(cx,cy,R-29,0,7); g.stroke();
+    g.fillStyle='#16306f'; const ring=(s,a,step,f,up)=>{ g.font=f; [...s].forEach((c,i)=>{ const q=a+(i-(s.length-1)/2)*step; g.save(); g.translate(cx+Math.cos(q)*(R-16),cy+Math.sin(q)*(R-16)); g.rotate(q+(up?1:-1)*Math.PI/2); g.fillText(c,0,0); g.restore(); }); };
+    ring('인하대학교',-Math.PI/2,.42,'700 21px sans-serif',true); ring('INHA UNIVERSITY',Math.PI/2,-.19,'700 15px Georgia,serif',false);
+    g.fillStyle='#2f6fe0'; poly([cx-31,cy-25,cx-14,cy-25,cx-14,cy-34,cx+14,cy-34,cx+14,cy-25,cx+31,cy-25,cx+31,cy+18,cx,cy+37,cx-31,cy+18]); g.fillStyle='#8fb8ff'; poly([cx-31,cy-4,cx-10,cy+6,cx+10,cy-2,cx+31,cy+6,cx+31,cy-25,cx+14,cy-25,cx+14,cy-34,cx-14,cy-34,cx-14,cy-25,cx-31,cy-25]);
+    g.strokeStyle='#ffffff'; g.lineWidth=6; g.beginPath(); g.moveTo(cx-5,cy-25); g.lineTo(cx-5,cy+2); g.lineTo(cx-14,cy+8); g.moveTo(cx+7,cy-25); g.lineTo(cx+7,cy+4); g.stroke();
+  });
+  t.wrapS=THREE.RepeatWrapping; return clubPaint.tex=t;
+}
+// 엉덩이까지 내려오는 겉옷 모양. 옆으로 돌아가는 자리를 반 바퀴 밀어 그림 가운데가 등에 오게 한다
+function clubCoat(b){
+  const o=new THREE.LatheGeometry([[.19,-.075],[.236,-.07],[.241,-.03],[.234,.06],[.225,.16],[.22,.28],[.213,.34],[.192,.4],[.15,.45],[.1,.485],[.001,.49]].map(([x,y])=>new THREE.Vector2(x,y)),40), P=o.attributes.position, U=o.attributes.uv;
+  for(let i=0;i<P.count;i++) U.setXY(i,U.getX(i)+.5,(P.getY(i)+.08)/.57); const m=mesh(o,M('#ffffff',{map:clubPaint()})); m.scale.set(b,1,b*.82); return m;
+}
 // 깃, 단추, 모자처럼 옷에 붙는 것
 function buildTop(top,c,cloth,b){
   const g=new THREE.Group();
   if(top===1){ const m=M(c.shirt); for(const s of [-1,1]){ const f=blob(m,s*.08,.415,-.16*b,.085,.032,.05); f.rotation.set(.5,s*.3,-s*.55); g.add(f); } for(let i=0;i<4;i++) g.add(blob(M('#8c98b0'),0,.33-i*.095,-(.178+(i&&i<3?.004:0))*b,.013,.013,.007)); }
   if(top===2){ const m=M(lightOf(c.shirt)>.6?'#ffffff':'#f6efe6',{roughness:1}); for(let i=0;i<13;i++){ const a=i/13*Math.PI*2; g.add(blob(m,Math.sin(a)*.17*b,.425+Math.cos(a)*.02,Math.cos(a)*.145,.082,.07,.078)); } }
   if(top===3){ const h=blob(cloth,0,.4,.13,.19*b,.13,.12), p=blob(cloth,0,.12,-.155*b,.12,.07,.045); g.add(h,p); for(const s of [-1,1]){ g.add(blob(cloth,s*.09,.44,-.08,.09,.05,.07)); const l=mesh(TUBE,M(c.trim),s*.05,.33,-.185*b); l.scale.set(.009,.12,.009); g.add(l); } }
+  if(top===4){ const V=(l,m,z,d)=>{ const q=new THREE.Shape(); l.forEach(([x,y],i)=>q[i?'lineTo':'moveTo'](x,y)); const o=mesh(new THREE.ExtrudeGeometry(q,{depth:d,bevelSize:.005,bevelThickness:.005,bevelSegments:2}),m,0,.462,z); o.rotation.x=.4; g.add(o); return o; }, z=-.142*b;
+    V([[-.07,0],[.07,0],[0,-.135]],M('#ffffff'),z-.002,.004); const k=M('#343744'); for(const s of [-1,1]) V([[s*.05,.02],[s*.125,-.005],[s*.1,-.1],[s*.028,-.075]],k,z-.022,.012);
+    const r=mesh(new THREE.TorusGeometry(.118,.026,10,28),k,0,.462,.012); r.rotation.x=Math.PI/2; r.scale.set(b,.86,1); g.add(r,blob(M('#c3c7d2',{roughness:.3}),0,.33,-.183*b,.011,.02,.009)); }
   return g;
 }
 const goldM=()=>M('#ffc61a',{roughness:.22,metalness:.3});
@@ -138,12 +180,12 @@ function buildNeck(i,b){
 const lookShots=new Map();
 function facePic(look,view='face',size=160){
   const k=look.join()+view; if(lookShots.has(k)) return lookShots.get(k); if(lookShots.size>150) lookShots.clear();
-  const q=bodyFor('photo',look), sc=facePic.sc||=(()=>{ const s=new THREE.Scene(); s.add(new THREE.HemisphereLight('#fff','#ffd9b0',2.2)); const l=new THREE.DirectionalLight('#fff',2.2); l.position.set(-2,3,4); s.add(l); return s; })(), pc=facePic.pc||=new THREE.PerspectiveCamera(24,1,.1,30), back=view==='back', bust=back||view==='bust';
-  q.holder.visible=false; q.g.visible=true; q.pose({...demo,mood:'pose'},0); q.g.position.set(0,0,0); q.g.rotation.set(0,back?-.5:Math.PI-.2,0); q.g.scale.setScalar(1); sc.add(q.g);
+  const q=bodyFor('photo',look), sc=facePic.sc||=(()=>{ const s=new THREE.Scene(); s.add(new THREE.HemisphereLight('#fff','#ffd9b0',2.2)); const l=new THREE.DirectionalLight('#fff',2.2); l.position.set(-2,3,4); s.add(l); return s; })(), pc=facePic.pc||=new THREE.PerspectiveCamera(24,1,.1,30), back=view==='back'||view==='print', bust=back||view==='bust';
+  q.holder.visible=false; q.g.visible=true; q.pose({...demo,mood:'pose'},0); q.g.position.set(0,0,0); q.g.rotation.set(0,view==='print'?-.12:back?-.5:Math.PI-.2,0); q.g.scale.setScalar(1); sc.add(q.g);
   if(view==='hat'){ pc.position.set(0,1.75,3.7); pc.lookAt(0,1.62,0); } else if(view==='face'){ pc.position.set(0,1.6,2.9); pc.lookAt(0,1.44,0); } else if(bust){ pc.position.set(0,1.4,3.7); pc.lookAt(0,1.13,0); } else{ pc.position.set(0,1.25,4.6); pc.lookAt(0,.93,0); }
   const r=renderer.getPixelRatio(), w=renderer.getSize(new THREE.Vector2()), u=shoot(sc,pc,size,size); renderer.setPixelRatio(r); renderer.setSize(w.x,w.y,false); q.g.removeFromParent(); lookShots.set(k,u); return u;
 }
-const partPic=(p,look,i,kind)=>p.rack?racketPic(partSet(p,look,partValue(p,i)),kind,p.k==='rcharm'?'neck':'head'):facePic(partSet(p,look,partValue(p,i)),p.k==='acc'&&i===7?'back':p.view||'face',120);
+const partPic=(p,look,i,kind)=>p.rack?racketPic(partSet(p,look,partValue(p,i)),kind,p.k==='rcharm'?'neck':'head'):facePic(partSet(p,look,partValue(p,i)),p.k==='acc'&&i===7?'back':p.k==='top'&&i===4?'print':p.view||'face',120);
 // 라켓만 크게 찍은 그림
 // near: 'head'는 줄과 프레임, 'neck'은 목과 손잡이를 가까이
 function racketPic(look,kind,near=''){

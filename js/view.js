@@ -81,7 +81,7 @@ function buildPerson(look3){
   const c=bodySpec(look3), g=new THREE.Group(), body=new THREE.Group(), b=c.bulk, skin=M(c.skin), cloth=c.top===1||c.top===2?clothPaint(c.top,c.shirt):null, shirt=M(cloth?'#ffffff':c.shirt,{map:cloth}), short=M(c.short), trim=M(c.trim), sock=M('#fff'), shoe=M(c.trim==='#ffffff'?c.shirt:c.trim,{roughness:.35});
   if(cloth) shirt.userData.own=cloth;
   g.add(body);
-  const torso=mesh(new THREE.CapsuleGeometry(.215,.24,8,24),shirt,0,.26,0); torso.scale.set(b,1,b*.82); body.add(torso);
+  const torso=c.top===4?clubCoat(b):mesh(new THREE.CapsuleGeometry(.215,.24,8,24),shirt,0,.26,0); torso.scale.set(b,1,b*.82); body.add(torso);
   if(cloth){ const P=torso.geometry.attributes.position, U=torso.geometry.attributes.uv; for(let i=0;i<P.count;i++) U.setY(i,P.getY(i)/.67+.5); }   // 무늬가 늘어나지 않게 높이대로 다시 편다
   const stripe=mesh(new THREE.CylinderGeometry(.219,.219,.075,28),trim,0,.27,0); stripe.scale.set(b,1,b*.82); if(c.top) body.add(buildTop(c.top,c,shirt,b)); else body.add(stripe);
   if(c.skirt){ const k=mesh(new THREE.CylinderGeometry(.2,.33,.2,28),short,0,-.02,0); k.scale.set(b,1,b*.88); body.add(k); } else body.add(blob(short,0,.02,0,.225*b,.15,.19*b));
