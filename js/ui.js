@@ -54,7 +54,18 @@ function showInfo(){
   $('steps').hidden=homeStop; $('steps').innerHTML=flow().map((k,i)=>`<li class="${i===step3?'on':''}">${pair()&&MINE.includes(k)?'1P ':''}${STEPS[k].tab}</li>`).join('');
   $('mT').textContent=(pair()&&s.who===1?'1P ':'')+s.title;
 }
+// 캐릭터나 라켓을 꾸밀 때 돌려 보기: 화면의 캐릭터를 옆으로 끌거나, 받침대 위 버튼을 누른다
+let turnAt='';
+function placeTurn(){
+  const b=$('turnB'), on=!atHome&&!!now().part, [x,y]=on?menuSpot(-.24):[0,0], k=on?[x,y,facingBack()].join():''; if(k===turnAt) return; turnAt=k; b.hidden=!on; if(!on) return;
+  b.textContent=facingBack()?'앞모습 보기':'뒷모습 보기'; b.style.left=x+'px'; b.style.top=Math.min(y,innerHeight-30)+'px';
+}
+$('turnB').onclick=e=>{ SPIN3.to=Math.PI*(Math.round(SPIN3.to/Math.PI)+1); audioOn(); sound('move'); e.target.blur(); };
+$('c').addEventListener('pointerdown',e=>{ if(G.phase!=='menu'||atHome||!now().who||SPIN3.id!==null) return; Object.assign(SPIN3,{id:e.pointerId,x:e.clientX,from:SPIN3.y,to:SPIN3.y}); $('c').setPointerCapture(e.pointerId); });
+$('c').addEventListener('pointermove',e=>{ if(e.pointerId===SPIN3.id) SPIN3.to=SPIN3.from+(e.clientX-SPIN3.x)/Math.min(190,innerWidth*.4)*Math.PI; });
+for(const k of ['pointerup','pointercancel','lostpointercapture']) $('c').addEventListener(k,e=>{ if(e.pointerId===SPIN3.id) SPIN3.id=null; });
 function openStep(n){
+  if(n!==step3||atHome) SPIN3.y=SPIN3.to=0;
   step3=n; const s=now(), look=!!s.part, dots=s.part&&(s.part.free||s.part.k==='skin'); $('menu').classList.toggle('dress',look); $('menu').classList.toggle('skill',!!s.skill); $('menu').classList.toggle('kind',!!s.kind); $('wearT').innerHTML=tabs().map(p=>`<button data-w="${p.k}">${p.tab}</button>`).join(''); demoP=s.who||1;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
   $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${hueOf(s,it.c)}" aria-label="${it.name}">${it.c?'':'원래'}</button>`:`<button class="card ${s.key}${s.part&&lockOf(s.part,i)?' lock':''}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
@@ -73,7 +84,7 @@ function goBack(){ sound('back'); if(homeStop) looking()?goHome():openStep(flow(
 function openMenu(n=0,stay=false){
   leaveHome(); homeStop=false; rackTab='racket';
   if(!stay) leaveNet();
-  G.phase='menu'; G.paused=false; G.cine=G.review=null; document.body.classList.remove('cine'); $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
+  SPIN3.y=SPIN3.to=0; G.phase='menu'; G.paused=false; G.cine=G.review=null; document.body.classList.remove('cine'); $('ult').hidden=true; $('flash').style.opacity=0; G.ball.live=false; for(const a of crew()) a.mood=''; for(const id of ['stop','end','hud','pause','vs','split']) $(id).hidden=true;
   $('call').classList.remove('show'); $('tag').style.visibility='hidden'; $('menu').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=false; $('keysP').hidden=true; document.body.classList.add('menu'); openStep(n); showDemo('fore');
 }
 function pickLevel(d){

@@ -475,14 +475,18 @@ function showDemo(swing){
   const big=now().part?.rack&&G.phase==='menu'&&!atHome, k=big?PICK['racket'+n]+PICK['look'+n].slice(9).join():''; if((bigR?.k||'')!==k){ if(bigR) freeParts(bigR.g); bigR=big?{k,g:buildRacket(RACKETS[PICK['racket'+n]],PICK['look'+n])}:null; if(big){ bigR.g.scale.setScalar(1.8); bigR.g.position.set(0,.6,0); menuScene.add(bigR.g); } }
   if(swing) demo.swing={kind:swing,t:-.12,z:1};
 }
+// 꾸미는 동안 끌거나 버튼을 눌러 돌려 본다. y: 지금 돈 정도, to: 갈 곳, sway: 저절로 살랑거리는 크기
+const SPIN3={y:0,to:0,sway:.35,id:null,x:0,from:0}, facingBack=()=>Math.cos(SPIN3.to)<0;
+const menuSpot=(y=.9)=>{ const v=new V3(0,y,0).project(menuCam); return [(v.x+1)/2*W-bleed,(1-v.y)/2*H].map(Math.round); };
 function drawMenu(dt,t){
   if(atHome) return drawHome(dt,t);
   if(shown?.g.parent!==menuScene){ shown=null; showDemo(); }
   if(demo.swing&&(demo.swing.t+=dt*.8)>.62) demo.swing=null; demo.mood=demo.swing?'':'pose';
   const s=demo.swing; if(s&&s.t<0){ demo.swing={...s,t:0}; shown.pose(demo,t); demo.swing=s; } else shown.pose(demo,t);
-  shown.g.rotation.y=Math.PI+Math.sin(t*.7)*.35; menuCam.position.set(0,1.35,5.6); menuCam.lookAt(0,.88,0);
-  if(bigR){ shown.g.visible=false; bigR.g.rotation.set(0,Math.sin(t*.8)*.75,-.12); }
-  renderer.render(menuScene,menuCam);
+  SPIN3.y=lerp(SPIN3.y,SPIN3.to,1-Math.exp(-dt*(SPIN3.id===null?7:30))); SPIN3.sway=lerp(SPIN3.sway,SPIN3.id!==null?0:Math.abs(Math.sin(SPIN3.to))<.05&&!facingBack()?.35:.12,1-Math.exp(-dt*4));
+  shown.g.rotation.y=Math.PI+SPIN3.y+Math.sin(t*.7)*SPIN3.sway; menuCam.position.set(0,1.35,5.6); menuCam.lookAt(0,.88,0);
+  if(bigR){ shown.g.visible=false; bigR.g.rotation.set(0,SPIN3.y+Math.sin(t*.8)*SPIN3.sway*2.1,-.12); }
+  renderer.render(menuScene,menuCam); placeTurn();
 }
 // 선택 카드에 쓸 그림을 3D 모델에서 바로 찍는다
 function shoot(sc,cm,w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; renderer.setPixelRatio(1); renderer.setSize(w,h,false); renderer.render(sc,cm); c.getContext('2d').drawImage(renderer.domElement,0,0); return c.toDataURL('image/png'); }
