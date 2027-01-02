@@ -364,3 +364,4 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-width:480px){.touch #tools button{white-space:nowrap;padding:0 11px;font-size:14px;min-width:0}}
 @media(max-height:480px){#cards:has(.ult,.ult2){grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:6px}.skill .card span{font-size:13px;line-height:1.15;word-break:keep-all}}@media(max-width:759px) and (min-height:481px){#cards:has(.ult,.ult2){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 /* 세로 화면에서 고르는 단계에는 소리 버튼만: 나머지는 홈에 있고, 여기서는 카드를 가린다 */@media(max-width:759px) and (min-height:481px){.menu:not(.home) #tools button:not(#mute){display:none}}
+#ult.cut{bottom:auto;top:44%;padding:3px 10vw 5px;border-block-width:4px;transform:rotate(-2deg)}#ult.cut span{display:inline;font-size:16px;margin-right:10px}#ult.cut b{font-size:clamp(24px,4.4vw,46px);-webkit-text-stroke-width:6px}

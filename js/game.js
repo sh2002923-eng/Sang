@@ -90,7 +90,7 @@ function tapMove(a,code,now=performance.now()){
   if(twice) startDash(a);
 }
 function startDash(a){
-  if(a.dash||a.stam<DASH.min||G.paused||G.cine||G.phase!=='rally') return false;
+  if(a.dash||a.stam<DASH.min||G.paused||G.cine?.who===a||G.phase!=='rally') return false;
   a.dash=true; sound('dash'); G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); return true;
 }
 // 화면에 쓰는 이름
@@ -235,7 +235,7 @@ const styleAt = (z,slice,a) => {
 function pressSwing(kind,slice=false,a=G.p){
   if(G.paused||!a.me) return;
   if(halted()) return;
-  if(G.cine){ if(G.cine.t>.2&&!netOn()) G.cine.t=9; return; }
+  if(G.cine){ if(G.cine.who===a&&!cutIn()&&G.cine.t>.2&&!netOn()) G.cine.t=9; return; }   // 혼자 보는 내 필살샷 장면만 눌러서 넘긴다
   if(G.phase==='review'){ if(G.t>.3&&!netOn()) G.t=9; return; }
   if(G.phase==='point'){ if(G.t>1&&!netOn()) G.t=9; return; }
   if(G.phase==='intro'){ if(G.t>.5) setupServe(); return; }
@@ -482,6 +482,12 @@ function bounce(){
   }else{
     verdict(h,()=>wonBy(h, lostWhy(h,serve)));
   }
+}
+// 필살샷 장면이 나오는 동안 공은 멈춰 있지만, 친 사람 말고는 계속 움직여서 미리 자리를 잡을 수 있다
+// 이 화면에 그런 사람이 있으면 장면을 띠로 작게 보여 준다
+const cutIn = () => !!G.cine&&crew().some(a=>a.me&&a!==G.cine.who);
+function stepCine(dt){
+  for(const a of crew()){ if(a===G.cine.who) continue; if(a.remote) movePuppet(a,dt); else if(a.me) movePlayer(a,dt); else continue; a.run+=Math.hypot(a.vx,a.vy)*dt*2.6; a.yaw=lerp(a.yaw,a.dir,1-Math.exp(-16*dt)); }
 }
 function step(dt){
   G.time+=dt; G.t+=dt; const b=G.ball;

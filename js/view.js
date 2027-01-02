@@ -438,7 +438,7 @@ function drawMatch(dt,t,snap){
   dyn.rotation.y=0; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
 }
 // ───────── 필살샷 컷신 ─────────
-const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#2f8f4e',hop:'#6cc93f',ice:'#2a8fd6',ghost:'#3a2f6b'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15;
+const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#2f8f4e',hop:'#6cc93f',ice:'#2a8fd6',ghost:'#3a2f6b'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15, cutAt=()=>H>W||G.versus?[.35,.15]:[.3,.19];       // 띠의 위쪽 자리와 높이(화면 비율). 치는 상대는 가리지 않는다
 cineScene.add(new THREE.HemisphereLight('#ffffff','#ffd0a0',2)); { const l=new THREE.DirectionalLight('#ffffff',2.6); l.position.set(-3,4,5); cineScene.add(l); }
 const rays=mesh(new THREE.CircleGeometry(16,64),new THREE.MeshBasicMaterial({color:'#fff'}),0,1,-7,false); cineScene.add(rays);
 const props=new THREE.Group(); cineScene.add(props); let cineFor=-1;
@@ -459,13 +459,15 @@ function dressCine(){
     rays.material.map=paint(1024,1024,g=>{ g.translate(512,512); g.fillStyle=CINEBG[c.fx]; g.fillRect(-512,-512,1024,1024); const R=seedRand(5); for(let i=0;i<34;i++){ const q=i/34*6.283, w=.03+R()*.07; g.fillStyle=i%3?'#ffffff44':ULTC[c.fx][1]; g.beginPath(); g.moveTo(Math.cos(q)*70,Math.sin(q)*70); g.lineTo(Math.cos(q-w)*760,Math.sin(q-w)*760); g.lineTo(Math.cos(q+w)*760,Math.sin(q+w)*760); g.fill(); } }); rays.material.needsUpdate=true; }
   const q=model(G.cine.who); cineScene.add(q.g); q.g.visible=true; q.g.position.set(0,0,0); q.g.scale.setScalar(1);
 }
-function drawCine(t){
+// cut: 경기 화면 위에 가로 띠로 겹쳐 그린다
+function drawCine(t,cut){
   const k=clamp(G.cine.t/CINE,0,1), q=model(G.cine.who); if(q.g.parent!==cineScene) dressCine();
   q.g.rotation.y=Math.PI-.15+(k<.5?0:.25*ease(clamp((k-.5)/.2,0,1))); q.pose({...demo,mood:'ult',k},t); if(!calm) rays.rotation.z=t*.5;
-  const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); cineCam.aspect=W/H; const far=innerWidth<760?1.55:1;
-  cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,1.08,out),0); cineCam.updateProjectionMatrix();
+  const out=ease(clamp((k-.22)/.3,0,1)), burst=ease(clamp((k-.5)/.2,0,1)); const [c0,c1]=cutAt(), ch=Math.round(H*c1), cy=Math.round(H*(1-c0-c1)); cineCam.aspect=cut?W/ch:W/H; const far=innerWidth<760&&!cut?1.55:1;
+  cineCam.position.set(lerp(.35,-.25,out),lerp(1.5,1.25,out),lerp(1.75,cut?3.9:6,out)*far-(k>.86?(k-.86)*14:0)); cineCam.lookAt(0,lerp(1.42,cut?1.22:1.08,out),0); cineCam.updateProjectionMatrix();
   props.children.forEach((o,i)=>{ const a=i/9*6.283+t*(1.6+burst*3), r=.75+out*.35+burst*1.1; o.position.set(Math.cos(a)*r,1.05+Math.sin(a*2+i)*.35+burst*Math.sin(a)*.5,Math.sin(a)*r*.7-.1-burst*2.4); o.scale.setScalar(ease(clamp((k-.12-i*.02)/.15,0,1))*(1+burst*.35)); o.rotation.set(0,Math.sin(t*3+i)*.5,Math.sin(t*4+i)*.3); });
-  renderer.render(cineScene,cineCam);
+  rays.scale.setScalar(cut?4:1); if(cut){ renderer.setScissorTest(true); renderer.setViewport(0,cy,W,ch); renderer.setScissor(0,cy,W,ch); }
+  renderer.render(cineScene,cineCam); if(cut){ renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); }
 }
 let bigR=null, demoP=1;                                                     // 메뉴에서 보여 줄 선수 (1P, 2P)
 function showDemo(swing){

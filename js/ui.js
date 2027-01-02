@@ -99,7 +99,7 @@ function setPause(on){
 let prev=0, acc=0, clock=0; const pv=new V3();
 const hudWas=[];
 function hud(){
-  const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||!!G.cine||!!G.review;
+  const b=G.ball, intro=G.phase==='intro'; $('hud').hidden=intro||idle()||(!!G.cine&&!cutIn())||!!G.review;
   $('vs').hidden=!intro; if(intro){ const mine=G.t<1.7, a=mine?G.p:G.o, w=$('vs').firstElementChild; w.className=mine?'who':'who o'; const m=mine?G.q:G.u; w.children[0].textContent=tagName(a)+(G.duo?', '+tagName(m):''); w.children[1].textContent=G.duo?[isPair([a,m])?'환상의 커플 팀':mine?'':'상대 팀',mine?[a,m].sort((x,y)=>x.ad-y.ad).map(x=>`${spotNames[x.ad]} ${nameOf(x)}`).join(', '):''].filter(Boolean).join(', '):`${a.nick?`필살샷 「${ULTS[a.ult].name}」, `:''}${RACKETS[a.racket].name} 라켓`; }
   const p2=G.versus?G.o:G.q, all=G.two?[G.p,p2]:[G.p];
   all.forEach((a,i)=>{
@@ -126,10 +126,10 @@ function frame(now){
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
   else if(G.cine){
-    if(!halted()) G.cine.t+=dt; const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
-    $('ult').hidden=k<.2; $('ult').firstElementChild.textContent=tagName(G.cine.who); $('ult').lastElementChild.textContent=c.name; $('ult').style.setProperty('--u',ULTC[c.fx][0]);
-    $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0;
-    hud(); if(k>=1){ G.cine=null; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock); } else drawCine(clock);
+    const cut=cutIn(); if(!halted()){ G.cine.t+=dt; stepCine(dt); } was=null; const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
+    $('ult').hidden=k<.2; $('ult').classList.toggle('cut',cut); $('ult').firstElementChild.textContent=tagName(G.cine.who); $('ult').lastElementChild.textContent=c.name; $('ult').style.setProperty('--u',ULTC[c.fx][0]);
+    $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0; if(cut) $('flash').style.opacity*=.3;
+    hud(); if(k>=1){ G.cine=null; IMP.fresh=true; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock); } else{ if(cut){ IMP.fresh=true; dyn.add(model(G.cine.who).g); drawMatch(halted()?0:dt,clock); } drawCine(clock,cut); }
   }else{
     if(!halted()&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
