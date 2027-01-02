@@ -536,7 +536,7 @@ function enterCourt(i){ const s=buildCourt(i); if(sceneNow!==s){ sceneNow=s; } s
 function placePeople(){ clearBodies(); for(const a of crew()){ const q=model(a); q.setRacket(a.racket); q.holder.visible=true; dyn.add(q.g); } }
 function drawMatch(dt,t,snap){
   if(G.phase==='over') return drawAward(dt,t);
-  const rev=G.review, b=impact(dt,!!rev), hero=G.versus&&G.winner==='o'?G.o:G.p, party=(G.winner==='p'||G.versus)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, high=G.special?0:clamp((b.z-2)/2.5,0,1), size=G.special==='giant'?3.4:1+high*.8;   // 높이 뜬 공은 관중 색에 묻히지 않게 크게
+  const rev=G.review, b=impact(dt,!!rev), hero=(G.versus||showing())&&G.winner==='o'?G.o:G.p, both=G.versus||showing(), party=(G.winner==='p'||both)&&(G.phase==='point'||G.phase==='final')&&G.t>.3, high=G.special?0:clamp((b.z-2)/2.5,0,1), size=G.special==='giant'?3.4:1+high*.8;   // 높이 뜬 공은 관중 색에 묻히지 않게 크게
   for(const a of crew()){ const near=a.team==='p';
     const q=model(a); if(q.g.parent!==dyn) continue; q.g.position.set(a.x,0,a.y);
     const face=party&&hero===G.p; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
@@ -561,7 +561,7 @@ function drawMatch(dt,t,snap){
     const side=rev.side, z=lerp(3,1.15,ease(clamp(G.t/REVIEW.show,0,1)));
     if(side) camTo.set(rev.x,z*.62,rev.y+z); else camTo.set(rev.x-(Math.sign(rev.x)||1)*z,z*.62,rev.y); lookTo.set(rev.x,.03,rev.y); snap=snap||G.t<.06;
   }else if(party){ const s=innerWidth<760?0:1.3; camTo.set(hero.x-s,1.5,hero.y+5.2); lookTo.set(hero.x-s,innerWidth<760?1.6:1.35,hero.y);
-  }else chase(G.p,camTo,lookTo);
+  }else chase(showing()?{...G.p,x:G.p.x*.5}:G.p,camTo,lookTo);
   const k=snap?1:1-Math.exp(-dt*(G.phase==='intro'?6:4)); cam.position.lerp(camTo,k); look.lerp(lookTo,k); cam.lookAt(look);
   if(G.shake>0&&!calm){ G.shake-=dt; cam.position.x+=rnd(-1,1)*G.shake*.3; cam.position.y+=rnd(-1,1)*G.shake*.3; }
   const split=G.versus&&!rev&&!party&&G.phase!=='intro'; kickCam(split); updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t));

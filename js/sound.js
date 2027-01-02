@@ -62,6 +62,7 @@ function strike(kind,t,far){
   if(o.top){ const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=o.top; s.connect(f).connect(g); } else s.connect(g); g.connect(master); s.start(t);
 }
 function sound(kind,far=false){
+  if(SHOWSND.includes(kind)) showEv('s',kind);
   if(!AC||muted) return; const t=AC.currentTime;
   if(STRIKE[kind]) return strike(kind,t,far);
   ({

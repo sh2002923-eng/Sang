@@ -9,6 +9,7 @@ const BUZZ={slice:16,volley:18,hit:22,perfect:32,serve:32,smash:45,special:30,mi
 function buzz(k){ if(CANBUZZ&&buzzOn) try{ navigator.vibrate(BUZZ[k]); }catch{} }
 function punch(a,q,sp=false,said=false){
   const b=G.ball, s=b.spin, kind=sp?'special':q===2?'miss':s==='smash'?'smash':s==='slice'||s==='drop'?'slice':q===0?'perfect':s==='volley'?'volley':'hit', [p,hold]=HIT[kind==='slice'&&q===0?'perfect':kind];
+  showEv('h',{i:a===G.o?1:0,q,f:sp?1:0,v:G.isServe?1:0,s,w:a.swing&&[swNo(a.swing),a.swing.kind,a.swing.style||'top',r2(a.swing.z||1)]});
   Object.assign(IMP,{t:0,fresh:true,pow:p,hold,q,a,sw:a.swing,st:a.swing?.t||0,ball:!said,at:[b.x,b.y,b.z]}); sound(sp?'charge':G.isServe&&q<2?'serve':kind,a.team==='o'&&!a.me); if(a.me&&!said) buzz(a.free>G.time?'drop':!sp&&G.isServe&&q<2?'serve':kind);
 }
 const flare=new THREE.Sprite(new THREE.SpriteMaterial({map:paint(128,128,g=>{ g.translate(64,64); for(const [r,w,c] of [[62,13,'#ffd23c'],[50,9,'#ffffff']]){ g.fillStyle=c; g.beginPath(); for(let i=0;i<16;i++){ const a=i*Math.PI/8, k=i%2?w*1.5:i%4?r*.62:r; g.lineTo(Math.cos(a)*k,Math.sin(a)*k); } g.fill(); } }),transparent:true,depthWrite:false})); flare.visible=false; dyn.add(flare);

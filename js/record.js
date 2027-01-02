@@ -52,7 +52,7 @@ const mineRow=(r,n)=>Object.assign(r,{on:n===NICK[0]});
 function showResult(){
   const T=standing(); $('stats').innerHTML=table(['','이름','결정구','실수','점수'],T.map((r,i)=>mineRow([i?i+1:'MVP',r.name,r.w,r.e,shine(r.w,r.e)],r.human?r.name:'')));
   const R=ranking(), i=R.findIndex(r=>r.name===(G.p.nick||NICK[0])), s=LOG.solo[G.level];
-  $('endR').textContent=rival()?i>=0?`친구 랭킹 ${i+1}위, 통산 ${R[i].win}승 ${R[i].loss}패`:'':`${L().name} 난이도 통산 ${s[0]}승 ${s[1]}패`;
+  $('endR').textContent=showing()?'':rival()?i>=0?`친구 랭킹 ${i+1}위, 통산 ${R[i].win}승 ${R[i].loss}패`:'':`${L().name} 난이도 통산 ${s[0]}승 ${s[1]}패`;
 }
 function openRecord(){
   flushNick(); const R=ranking(); $('recF').innerHTML=R.length?table(['','닉네임','승점','승패','MVP','결정구'],R.slice(0,20).map((r,i)=>mineRow([i+1,r.name,r.pt,`${r.win}승 ${r.loss}패`,r.mvp,r.w],r.name))):'<p>아직 친구와 한 경기가 없어요. 온라인이나 둘이 대결을 끝까지 하면 여기에 쌓여요.</p>';

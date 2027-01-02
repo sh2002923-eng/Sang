@@ -8,7 +8,7 @@ const talkable=()=>netOn()&&!$('hud').hidden||netOn()&&['over','final'].includes
 const talkOf=a=>a.say&&netNow()-a.say.at<TALK.keep?[a.say.n,a.say.k]:0;
 function sayWord(k){
   const t=netNow(); if(!netOn()||!WORDS[k]||t-TALK.at<TALK.gap) return; TALK.at=t;
-  G.p.say={n:++TALK.n,k,at:t}; openTalk(false); popWord(G.p); LINK.sent=0; netTick();
+  const a=mouth(); a.say={n:++TALK.n,k,at:t}; openTalk(false); popWord(a); LINK.sent=0; netTick();
 }
 function hearWord(a,q){
   if(!a||!Array.isArray(q)) return; const n=Math.round(num(q[0],0,1e9)), k=Math.round(num(q[1],0,WORDS.length-1)), t=netNow(); if(!n||n===a.heard) return;
@@ -17,7 +17,7 @@ function hearWord(a,q){
 const talkBox=document.createElement('div'); talkBox.id='talks'; document.body.append(talkBox);
 function popWord(a){
   TALK.on=TALK.on.filter(q=>q.a!==a||(q.e.remove(),false)); const e=document.createElement('div'), b=document.createElement('b'), s=document.createElement('span');
-  e.className='talk '+(a.team==='p'?'mine':'foe')+FEEL(a.say.k); b.textContent=tagName(a); s.textContent=WORDS[a.say.k]; e.append(b,s); talkBox.append(e); TALK.on.push({a,e,at:netNow()}); sound('word');
+  e.className='talk '+(a.fan?'fan':a.team==='p'?'mine':'foe')+FEEL(a.say.k); b.textContent=(a.fan?'관전 ':'')+tagName(a); s.textContent=WORDS[a.say.k]; e.append(b,s); talkBox.append(e); TALK.on.push({a,e,at:netNow(),low:!!a.fan}); sound('word');
 }
 // 말한 사람이 화면에 보이면 머리 위에, 안 보이거나(득점 장면, 시상식) 안내 문구와 겹치면 왼쪽에 이름과 함께 띄운다
 const talkAt=new V3();

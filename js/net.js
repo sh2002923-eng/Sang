@@ -22,8 +22,8 @@ async function enterLobby(){
   evNames();
   flushNick();
   LINK.bots=BOTS.map(b=>[b.look,Math.floor(Math.random()*RACKETS.length)]).sort(()=>Math.random()-.5); LINK.mate=pair()?[PICK.look2,PICK.racket2]:LINK.bots[0];
-  Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();
-  $('codeBox').hidden=$('room4').hidden=true; LINK.drew=''; lobbyText('연결하는 중','잠시만 기다려 주세요');
+  Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false,watch:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();
+  $('ping').hidden=$('codeBox').hidden=$('room4').hidden=true; LINK.drew=''; lobbyText('연결하는 중','잠시만 기다려 주세요');
   if(!LINK.room){
     if(useCode()){ if(LINK.guest) roomGone(); else joinCode(); return; }
     const late=setTimeout(()=>{ if(LINK.state==='wait'&&!LINK.room) noRoom(); },12000);
@@ -34,10 +34,10 @@ async function enterLobby(){
   }
   LINK.room.open=true; netTick();
 }
-const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd(buddy()+'와 연결이 끊어졌어요'); else if(!netOn()&&LINK.guest) roomGone(why); else if(LINK.state==='wait'&&!useCode()) noRoom(); });
+const listenRoom=()=>LINK.room.onPeers(()=>{},why=>{ LINK.room=null; if(netOn()&&!['over','final'].includes(G.phase)) netEnd(LINK.guest&&PICK.mode===4?'방이 닫혔어요':buddy()+'와 연결이 끊어졌어요'); else if(!netOn()&&LINK.guest) roomGone(why); else if(LINK.state==='wait'&&!useCode()) noRoom(); });
 const roomGone=why=>netEnd(why==='full'?'방이 꽉 찼거나 이미 경기 중이에요':'방이 닫혔어요');
 const noRoom=()=>lobbyText('연결할 수 없어요','클로드에 로그인한 상태로 claude.ai 링크에서 열어야 해요. 다른 계정이라면 주인이 공유 버튼으로 초대해 줘야 해요.');
-function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; LINK.spotN=0; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.fin=null; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
+function leaveNet(){ if(LINK.state==='off') return; LINK.state='off'; LINK.guest=false; ringReset(); LINK.links={}; LINK.teams={}; LINK.wants={}; LINK.want=[-1,0]; LINK.spotN=0; $('room4').hidden=true; if(LINK.lv!=null){ G.level=LINK.lv; LINK.lv=null; } LINK.peer=LINK.key=''; LINK.fin=null; LINK.stop=false; $('lobby').hidden=true; $('ping').hidden=true; try{ LINK.room?.presence({g:null}).catch(()=>{}); }catch{} if(LINK.room?.close){ LINK.room.close(); LINK.room=null; } }
 function netEnd(why){ openMenu(0); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 const team2 = () => [[PICK.look,PICK.racket,NICK[0],PICK.ult],pair()?[PICK.look2,PICK.racket2,NICK[1],PICK.ult2]:[...(LINK.mate||[PICK0,0]),'',0]];
 function matchUp(all){
@@ -67,8 +67,8 @@ function matchUp(all){
 function startNet(g){
   const list=Array.isArray(g.lo)?g.lo:[], ok=e=>[cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2]),cleanUlt(e?.[3])];
   LINK.foe=[ok(list[0]),ok(list[1])]; LINK.foe[0][2]||='상대';
-  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,fin:null,finAt:0,games:LINK.host?PICK.games:oneOf(g.gm,SETS), court:LINK.host?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
-  if(LINK.room.host) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
+  Object.assign(LINK,{state:'play',out:[],eid:0,seen:0,ack:0,got:netNow(),late:0,hold:0,err:null,hit:null,stop:false,last:null,fin:null,finAt:0,games:LINK.host&&!g.mt?PICK.games:oneOf(g.gm,SETS), court:LINK.host&&!g.mt?PICK.court:Math.round(num(g.ct,0,COURTS.length-1))}); LINK.sw.clear();
+  if(LINK.room.host&&!ring()) LINK.room.open=false; $('lobby').hidden=true; $('ping').hidden=false; begin(); LINK.sent=0; netTick();
 }
 
 // ───────── 마지막 소식 ─────────
@@ -81,7 +81,9 @@ function lastHear(F,now){
   G.review=G.close=G.cine=G.wait=null; G.special=false; G.winner=G.games.p>G.games.o?'p':'o'; LINK.stop=false; $('ult').hidden=true; document.body.classList.remove('cine'); $('flash').style.opacity=0; placePeople(); finish();
 }
 // ───────── 주고받기 ─────────
-function push(kind,data){ if(hubOn()){ if(!LINK.apply) hubPush(kind,data); } else if(netOn()&&!LINK.apply){ LINK.out.push([++LINK.eid,kind,data]); if(LINK.out.length>6) LINK.out.shift(); LINK.sent=0; } }
+function push(kind,data){
+  if(kind==='pt') showEv('pt',{w:data.w,y:whyCode(data.y),g:G.pts[data.w]>2&&G.pts[data.w]-G.pts[other(data.w)]>0?1:0}); else if(kind==='fa'||kind==='rev') showEv(kind,data);
+  if(hubOn()){ if(!LINK.apply) hubPush(kind,data); } else if(netOn()&&!LINK.apply){ LINK.out.push([++LINK.eid,kind,data]); if(LINK.out.length>6) LINK.out.shift(); LINK.sent=0; } }
 const score = () => hubOn()?hubScore():[G.pts.p,G.pts.o,G.games.p,G.games.o,G.sv,G.second?1:0];
 function setScore(s){ if(!Array.isArray(s)) return; const n=(i,m)=>Math.round(num(s[i],0,m)); G.pts={p:n(1,99),o:n(0,99)}; G.games={p:n(3,9),o:n(2,9)}; G.sv=flipSv(n(4,crew().length-1)); G.second=!!s[5]; }
 function packet(now){
@@ -96,7 +98,7 @@ function packet(now){
 const pingText=v=>`지연 ${Math.round(v*500)}ms${LINK.room?.far?', 직접 연결이 안 돼서 먼 서버를 거치는 중':LINK.room?.mid?', 중계로 이어짐':''}`;
 function netTick(){
   if(LINK.state==='off'||!LINK.room) return; const now=netNow(), all=LINK.room.peers();
-  if(LINK.state==='join') follow(all); else if(hub()) hubTick(all,now); else if(LINK.state==='wait') matchUp(all); else if(netOn()) hear(all,now);
+  if(LINK.state==='join'){ follow(all); if(ring()&&LINK.state!=='join') return; } else if(ring()) return ringTick(all,now); else if(hub()) hubTick(all,now); else if(LINK.state==='wait') matchUp(all); else if(netOn()) hear(all,now);
   if(LINK.state==='off'||!LINK.room||now-LINK.sent<(netOn()?36:400)) return;
   LINK.sent=now; let g=packet(now); while(g.E?.length>2&&JSON.stringify(g).length>3700) g={...g,E:LINK.out=LINK.out.slice(1)};   // 한 번에 보낼 수 있는 크기는 4KB
   LINK.room.presence({g}).catch(()=>{});
@@ -107,7 +109,7 @@ function hear(all,now){
   if(!g||g.k!==LINK.key||g.st!=='play'){
     // 상대가 아직 대기실이면(내가 먼저 시작) 조금 기다린다. 나간 것이면 끝낸다
     if(['over','final'].includes(G.phase)) return;
-    LINK.lost||=now; if(now-LINK.lost>(p&&g?.st==='wait'&&g.w===LINK.id&&!LINK.seen?8000:3500)) netEnd('상대가 나갔어요'); return;
+    LINK.lost||=now; if(now-LINK.lost>(p&&!LINK.last&&(ring()||g?.st==='wait'&&g.w===LINK.id)?8000:3500)) matchGone('상대가 나갔어요'); return;
   }
   LINK.lost=0; const fresh=g!==LINK.last; LINK.last=g;
   if(fresh){
@@ -117,8 +119,8 @@ function hear(all,now){
     for(const e of Array.isArray(g.E)?g.E:[]) if(Array.isArray(e)&&e[0]>LINK.seen){ LINK.seen=num(e[0],0,1e9); LINK.apply=true; try{ HEAR[e[1]]?.(e[2]||{}); }finally{ LINK.apply=false; } }
     team('o').forEach((a,i)=>{ const q=g.P?.[i]; if(!Array.isArray(q)) return; a.to=[-num(q[0],-8,8),-num(q[1],0,18),-num(q[2],-15,15),-num(q[3],-15,15)]; a.dash=!!q[6]&&G.phase==='rally';
       if(q[4]&&q[4]!==a.swSeen){ a.swSeen=q[4]; const s=q[5]; if(!a.swing&&Array.isArray(s)&&s[0]!=='serve') a.swing={kind:oneOf(s[0],['fore','back']),style:oneOf(s[1],Object.keys(SPIN)),t:.03,z:num(s[2],.4,3,1),hit:true,live:true}; } hearPose(a,q); });
-    hearWord(G.o,g.y); $('ping').textContent=pingText(LINK.rtt);
-  }else if(now-LINK.got>20000&&!LINK.stop) netEnd('상대와 연결이 끊어졌어요');
+    hearWord(G.o,g.y); hearFans(g.fs); $('ping').textContent=pingText(LINK.rtt)+(LINK.fanN>0?`, 관전 ${LINK.fanN}명`:'');
+  }else if(now-LINK.got>20000&&!LINK.stop) matchGone('상대와 연결이 끊어졌어요');
 }
 // 내 팀이 공을 친 순간의 상태를 그대로 보낸다
 function sendHit(){

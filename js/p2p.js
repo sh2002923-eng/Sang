@@ -38,6 +38,9 @@ function tryRoom(code,host,own){
     const room={code, host, open:true,
       peers:()=>[me,...[...links.values()].filter(l=>l.on).map(l=>l.p)],
       presence(q){ Object.assign(mine,q); sent++; const text=JSON.stringify({n:sent,p:mine}); for(const [c,l] of links){ if(!c.open) continue; if(l.fast?.readyState==='open'){ if(l.fast.bufferedAmount<6000) l.fast.send(text); } else if(!(c.dataChannel?.bufferedAmount>6000)) c.send({n:sent,p:mine}); } return Promise.resolve(); },
+      // 정한 사람에게만 보낸다(방장이 쓴다). 관전 중계(slow)는 밀려 있으면 건너뛰어 선수의 소식을 먼저 보낸다
+      to(ids,q,slow){ if(!ids.length) return; const m={n:++sent,p:q}, text=JSON.stringify(m), most=slow?2500:6000; for(const [c,l] of links){ if(!c.open||!l.on||!ids.includes(l.p.peer)) continue; if(l.fast?.readyState==='open'){ if(l.fast.bufferedAmount<most) l.fast.send(text); } else if(!(c.dataChannel?.bufferedAmount>most)) c.send(m); } },
+      feed(q){ const m={n:++sent,q}; for(const [c,l] of links){ if(!c.open) continue; if(l.fast?.readyState==='open'){ if(l.fast.bufferedAmount<2500) l.fast.send(JSON.stringify(m)); } else if(!(c.dataChannel?.bufferedAmount>2500)) c.send(m); } },
       onPeers(_,err){ lost=err||lost; },
       close(){ lost=()=>{}; document.removeEventListener('visibilitychange',back); stayOn(false); setTimeout(()=>{ peer.destroy(); drop.forEach(r=>r.close()); },150); }};
     // 다른 앱에 갔다 돌아온 방장은 서버 연결이 겉만 살아 있을 수 있어 새로 잇는다. 이미 이어진 친구와의 연결은 그대로다
@@ -47,7 +50,7 @@ function tryRoom(code,host,own){
     const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); if(own&&!host) setTimeout(()=>{ if(!peer.destroyed&&!peer.disconnected) peer.disconnect(); },20000); } };   // 손님은 들어간 뒤에 길 찾는 서버가 필요 없어 놓아준다. 경기 연결은 그대로다
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
-      const take=d=>{ if(!host&&!done&&c===picked&&d?.no) return fail(d.no==='play'?'busy':'full'); if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(!host) ready(); if(LINK.room===room&&netOn()) netTick(); };   // 손님은 방장의 첫 소식을 받아야 들어간 것으로 친다
+      const take=d=>{ if(!host&&!done&&c===picked&&d?.no) return fail(d.no==='play'?'busy':'full'); if(links.has(c)&&l.on&&d?.q&&typeof d.q==='object'&&typeof d.n==='number'){ if(d.n>(l.fed||0)){ l.fed=d.n; l.p.feed=d.q; if(LINK.room===room&&netOn()) netTick(); } return; } if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now(),...d.p.g?.mt&&{mt:d.p.g.mt}}; if(!host) ready(); if(LINK.room===room&&netOn()) netTick(); };   // 손님은 방장의 첫 소식을 받아야 들어간 것으로 친다
       c.on('data',take);
       c.on('open',()=>{
         if(host&&seated(c.peer)>=room4()-1){ links.delete(c); refuse(c); return; } if(picked){ links.delete(c); c.close(); return; } if(!host) picked=c;   // 손님은 먼저 열린 길 하나만 쓴다
@@ -63,7 +66,7 @@ function tryRoom(code,host,own){
     // 못 들어오는 까닭(경기 중, 자리 없음)을 알려 주고 끊는다
     const refuse=c=>{ try{ c.send({no:room.open?'full':'play'}); }catch{} setTimeout(()=>c.close(),900); };
     const seated=not=>[...links.values()].filter(l=>l.on&&l.p.peer!==not).length;  // 들어오다 만 연결은 자리로 치지 않는다
-    const room4=()=>PICK.mode===5?4:2;                            // 온라인 2 대 2만 네 대까지
+    const room4=()=>PICK.mode===5?4:PICK.mode===4?2+WATCHMAX:2;   // 온라인 1 대 1은 선수 둘과 관전하는 사람까지
     peer.on('open',id=>{ me.peer=id; if(host) ready(); else {
       const t=relayOk()?relayTicket():''; attach(conn=peer.connect(P2P.prefix+code,{serialization:'json',reliable:false,metadata:{relay:t}}));
       if(t) setTimeout(()=>{ if(!done&&!peer.destroyed){ const r=relayLink(t,'g',P2P.prefix+code); attach(r); drop.push(r); } },RELAY.wait);   // 잠깐 기다려도 직접 이어지지 않으면 중계도 같이 두드린다
@@ -103,6 +106,8 @@ async function joinCode(code){
 // 들어간 방의 모드를 받으면 캐릭터 고르기로 넘어간다
 function follow(all){
   const g=all.find(p=>!p.sameTab)?.presence.g; if(!g||![2,4,5].includes(g.m)) return;
+  // 1 대 1 경기 중에 들어왔으면 바로 관전한다
+  if(g.m===4&&['play','show','call'].includes(g.st)){ const h=all.find(p=>!p.sameTab); if(h.mt&&h.mt.k===g.k&&Array.isArray(h.mt.ids)){ PICK.mode=4; LINK.info=roomInfo({m:4,ct:h.mt.ct,gm:h.mt.gm}); LINK.hostId=h.peer; startShow(h.mt); } return; }
   PICK.mode=g.m; if(g.m===2) PICK.far=1; LINK.info=roomInfo(g); pickAgain();
 }
 const roomInfo=g=>[MODES[g.m].name,COURTS[Math.round(num(g.ct,0,COURTS.length-1))].name,oneOf(g.gm,SETS)+'게임',...g.m===2?['난이도 '+LEVELS[Math.round(num(g.lv,0,LEVELS.length-1,1))].name]:[]].join(', ');
@@ -110,7 +115,7 @@ function pickAgain(){
   if(LINK.room.host) LINK.info=roomInfo({m:PICK.mode,ct:PICK.court,gm:PICK.games,lv:G.level});
   LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
-$('go4').onclick=startHub; $('mix').onclick=shuffleTeams; $('re4').onclick=()=>pickAgain();
-$('teams').onclick=e=>{ const {t,s}=e.target.dataset; if(s) swapSpot(+s); else if(t) askTeam(+t); };
+$('go4').onclick=()=>ring()?ringStart():startHub(); $('mix').onclick=()=>ring()?ringKeep():shuffleTeams(); $('re4').onclick=()=>pickAgain();
+$('teams').onclick=e=>{ const {t,s,w}=e.target.dataset; if(w) ringSwap(w); else if(s) swapSpot(+s); else if(t) askTeam(+t); };
 $('join').onclick=()=>{ audioOn(); sound('ok'); askCode(); };
 $('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('방 번호로 들어가기','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };

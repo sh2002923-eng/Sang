@@ -130,13 +130,14 @@ function newMatch(){
   for(const a of [G.p,G.o,G.q,G.u]) Object.assign(a,{nick:'',won:0,lost:0,look:rest.pop().look,racket:Math.floor(Math.random()*RACKETS.length),pts:[5,5,5,5],ult:Math.floor(Math.random()*ULTS.length)});
   const mine=(a,n,i)=>Object.assign(a,{look:PICK['look'+n],racket:PICK['racket'+n],pts:PICK['pts'+n],ult:PICK['ult'+n],nick:NICK[i]}); G.by=null; G.p.ad=PICK.side; G.q.ad=1-PICK.side; G.o.ad=0; G.u.ad=1; mine(G.p,'',0); if(G.two) mine(G.versus?G.o:G.q,2,1);
   if(hubOn()) castHub();
+  else if(showing()) castShow();
   else if(netOn()){
     [G.o,G.u].forEach((a,i)=>{ [a.look,a.racket,a.nick,a.ult]=LINK.foe[i]; }); if(!G.duo) G.u.nick=''; if(G.o.nick===G.p.nick){ const a=LINK.host?G.o:G.p; a.nick=[...a.nick].slice(0,NICK_MAX-1).join('')+'2'; } G.sv=LINK.host?0:1;
     if(!G.two) [G.q.look,G.q.racket]=LINK.mate;
   }
   G.pts={p:0,o:0}; G.games={p:0,o:0}; G.server='p'; G.second=false; G.best=0; filmReset(); setupServe();
   if(G.duo){ G.q.x=G.p.x-1.35; G.q.y=G.p.y; G.u.x=G.o.x+1.35; G.u.y=G.o.y; }   // 소개 장면에서는 나란히 선다
-  G.phase='intro'; $('call').classList.remove('show');
+  G.phase='intro'; SHOW.ev=[]; $('call').classList.remove('show');
 }
 const spotNames = ['오른쪽 (포)','왼쪽 (백)'];
 // 복식은 네 명이 게임마다 돌아가며 서브한다
@@ -158,7 +159,7 @@ function setupServe(){
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${G.recv===G.p&&!G.two?'내가':ga(nameOf(G.recv))} 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
   else call(`${nameOf(sv)} ${what}`,G.duo&&sv.team==='o'?got:'',1.2);
-  drawBoard();
+  showEv('sv',{c:score(),n:G.second?1:0}); drawBoard();
 }
 // 몸을 트는 각도. 공이 실제로 갈 방향을 멀리서도 보이게 키운 값이고, 친 사람의 오른쪽이 +
 const heading = (a,tx,ty,x,y) => clamp(Math.atan2((tx-x)*a.r,Math.max(3,(ty-y)*a.f))*3.2,-.95,.95);
@@ -439,7 +440,7 @@ function after(){ const b={...G.ball}, r=[]; for(let i=0;i<16;i++){ b.vz-=b.g*ST
 const REVIEW={show:1.4, end:2.4};
 function review(r,then){
   if(notMine()) return;
-  if(netOn()&&!LINK.apply){ const a=Math.max(0,r.base-26); push('rev',{x:r2(r.x),y:r2(r.y),m:r2(r.m),s:r.side?1:0,o:r.out?1:0,b:r.base-a,p:r.path.slice(a,r.base+15).map(q=>q.map(v=>Math.round(v*100)/100))}); }
+  if(netOn()&&(!LINK.apply||feeding())){ const a=Math.max(0,r.base-26); push('rev',{x:r2(r.x),y:r2(r.y),m:r2(r.m),s:r.side?1:0,o:r.out?1:0,b:r.base-a,p:r.path.slice(a,r.base+15).map(q=>q.map(v=>Math.round(v*100)/100))}); }
   G.phase='review'; G.t=0; G.review={...r,then,said:false}; G.isServe=false; G.fx.length=0; for(const a of crew()) a.swing=null; call('비디오 판독','선에 닿았을까요?',9); sound('drum');
 }
 function stepReview(dt){
@@ -532,9 +533,9 @@ addEventListener('pointerdown',()=>lockEnd(),true);
 function finish(){
   G.phase='over'; G.ball.live=false; const win=G.games.p>G.games.o;
   for(const a of crew()) a.mood=(a.team==='p')===win?'cheer':'sad'; G.hype=6;
-  G.fx.push({k:'confetti'}); if(win||G.versus) sound('cheer');
+  G.fx.push({k:'confetti'}); if(win||G.versus||showing()) sound('cheer');
   $('endT').textContent=G.versus?(win?'1P 승리!':'2P 승리!'):win?'승리!':'아쉬운 패배';
   $('endS').textContent=`${MODES[PICK.mode].name}${rival()?'':', '+L().name+' 난이도'}, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
-  saveMatch(); count('done'); showResult(); $('end').hidden=false; lockEnd(true);
+  ringDone(); if(showing()){ $('endT').textContent=`${tagName(win?G.p:G.o)} 승리!`; $('endEv').hidden=true; } else saveMatch(); $('again').textContent=ring()&&(showing()||LINK.fanN>0)?'대기실로':'한 번 더'; count('done'); showResult(); $('end').hidden=false; lockEnd(true);
   $('hud').hidden=$('pause').hidden=true; $('call').classList.remove('show');
 }

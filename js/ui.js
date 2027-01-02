@@ -98,7 +98,7 @@ function begin(){
 function dressMatch(){
   const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#c95d32','#392eaa','#8ea56c','#5b9560','#7dbba7','#303138'][court]);   // 화면 밖 띠도 코트 바닥색으로
   shown=null; placePeople(); P.length=0;
-  document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
+  document.body.classList.toggle('two',G.two); document.body.classList.toggle('watch',showing()); $('watchB').hidden=!showing(); $('hud2').hidden=!G.two; eyes[1].was=false;
   $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look); $('fO').src=facePic(G.o.look); drawMatch(0,G.time,true);
 }
 function setPause(on){
@@ -133,21 +133,21 @@ function between(f,draw){
 function frame(now){
   requestAnimationFrame(frame);                                  // 먼저 예약해 둔다. 한 번 오류가 나도 화면이 멈추지 않게
   const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
-  tuneQ(now); talkTick();
+  tuneQ(now); talkTick(); if(showing()) showTick(dt);
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
   else if(G.cine){
-    const cut=cutIn(); if(!halted()){ G.cine.t+=dt; stepCine(dt); } was=null; const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
+    const cut=cutIn(); if(!halted()){ G.cine.t+=dt; stepCine(dt); } was=null; showRec(); const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
     $('ult').hidden=k<.2; document.body.classList.toggle('cine',cut); $('ult').firstElementChild.textContent=tagName(G.cine.who); $('ult').lastElementChild.textContent=c.name; $('ult').style.setProperty('--u',ULTC[c.fx][0]);
     $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0;
     hud(); if(k>=1){ if(G.cine.who.me) buzz('boom'); G.cine=null; document.body.classList.remove('cine'); IMP.fresh=true; G.fx=G.fx.filter(f=>f.k!=='dust'); $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock,cut); } else drawCine(clock);
   }else{
     if(!halted()&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
-      acc+=dt*k; while(acc>=STEP){ was=spots(); step(STEP); acc-=STEP; }
+      if(showing()) was=null; else{ acc+=dt*k; while(acc>=STEP){ was=spots(); step(STEP); acc-=STEP; } }
       filmTick(); if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>18) G.ball.trail.shift(); }
     }
-    hud(); between(acc/STEP,()=>drawMatch(halted()?0:dt,clock));
+    showRec(); hud(); between(acc/STEP,()=>drawMatch(halted()?0:dt,clock));
   }
 }
 
@@ -170,7 +170,7 @@ addEventListener('keydown',e=>{
   }
   if((c==='Escape'||c==='KeyP')&&!e.repeat){ setPause(!G.paused); return; }
   if(!e.repeat&&talkKey(c)) return;
-  if(G.paused||idle()) return;                                   // 멈춤, 결과 창에서는 버튼의 기본 동작을 살린다
+  if(G.paused||idle()||showing()) return;                        // 멈춤, 결과 창에서는 버튼의 기본 동작을 살린다
   gameKey(e);
 });
 addEventListener('keyup',e=>freeKey(e.code));
@@ -223,7 +223,7 @@ function padRun(){
 const dropStick=()=>{ hand.id=null; hand.far=hand.ran=false; pad.classList.remove('run'); stick.x=stick.y=0; nub.style.transform=pad.style.translate=''; pad.classList.remove('on'); };
 $('c').onpointerdown=e=>{
   if(G.phase==='intro') pressSwing('fore');
-  if(!TOUCH||hand.id!==null||$('hud').hidden||e.clientX>innerWidth*STICK.zone) return;
+  if(!TOUCH||showing()||hand.id!==null||$('hud').hidden||e.clientX>innerWidth*STICK.zone) return;
   const r=pad.getBoundingClientRect();
   Object.assign(hand,{id:e.pointerId,x:e.clientX,y:e.clientY}); $('c').setPointerCapture(e.pointerId);
   pad.style.translate=`${e.clientX-r.left-r.width/2}px ${e.clientY-r.top-r.height/2}px`; pad.classList.add('on');
