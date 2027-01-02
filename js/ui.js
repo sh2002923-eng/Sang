@@ -8,7 +8,7 @@ const STEPS={
 for(const n of ['','2']){
   const p=n?'2P ':'', who=n?2:1;
   STEPS['look'+n]={tab:p+'캐릭터'};
-  STEPS['ult'+n]={key:'ult'+n,tab:p+'능력치',title:p+'능력치와 필살샷',list:ULTS,pic:'ults',bg:['#ffe0c2','#c9f3ec','#f0dcc8','#e6d9ff','#d3efdc','#e3f5cf'],cols:3,who,skill:true};
+  STEPS['ult'+n]={key:'ult'+n,tab:p+'능력치',title:p+'능력치와 필살샷',list:ULTS,pic:'ults',bg:['#ffe0c2','#c9f3ec','#f0dcc8','#e6d9ff','#d3efdc','#e3f5cf','#cfefff','#dcd6f5'],cols:4,who,skill:true};
   STEPS['racket'+n]={key:'racket'+n,tab:p+'라켓',title:p+'라켓 고르기',list:RACKETS,kind:true,bg:BGR,cols:5,who};
   for(const q of PARTS) STEPS[q.k+n]={key:q.k+n,title:p+(q.rack?'라켓 꾸미기':'캐릭터 꾸미기'),list:q.list,part:q,bg:BGC,cols:q.k==='skin'||q.free?8:6,who};
 }

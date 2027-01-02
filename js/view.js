@@ -384,7 +384,7 @@ function resize(){
   // 메뉴의 캐릭터 자리: 세우면 위쪽, 노트북은 왼쪽 절반, 눕힌 폰은 왼쪽 3분의 1
   const low=innerHeight<=480, tall=!low&&innerWidth<760; menuCam.fov=tall?54:low?32:28; menuCam.setViewOffset(W,H,tall?0:low?W/2-bleed-seenW*.17:W*.25,tall?H*.25:low?-H*.05:0,W,H); menuCam.updateProjectionMatrix();
 }
-const TRAILC={top:'#fffbb0',moon:'#ff6fc4',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c',quake:'#ffb300'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#d8f02e','#ffffff'],hop:['#ff8a2a','#5fd35f']};
+const TRAILC={top:'#fffbb0',moon:'#ff6fc4',slice:'#7fe3ff',drop:'#c9a8ff',volley:'#a8ffb0',smash:'#ff9a3c',quake:'#ffb300'}, ULTC={fire:['#ff4b3e','#ffd23c'],curve:['#5ff0d8','#ffffff'],quake:['#a86a3c','#ffb300'],clone:['#fff6a0','#ff9ed0'],giant:['#d8f02e','#ffffff'],hop:['#ff8a2a','#5fd35f'],ice:['#8fe6ff','#ffffff'],ghost:['#f4f1ff','#8f7bd8']};
 // 선수 뒤를 따라가는 카메라 자리
 function chase(a,c,l){
   let x=a.x*a.r, y=Math.abs(a.y);
@@ -404,15 +404,18 @@ function drawMatch(dt,t,snap){
     const face=party&&hero===G.p; q.g.visible=!rev; q.g.rotation.y=(near?0:Math.PI)+(face&&near?Math.PI:0)+(G.phase==='intro'&&near?Math.PI*clamp(1-(G.t-1.4)/.5,0,1):0);
     const lk=b.live?clamp(Math.atan2(-(b.x-a.x)*a.r,Math.max(.5,(b.y-a.y)*a.f)),-1,1):0; q.g.scale.setScalar(near||G.phase==='intro'?1:1.3);        // 멀리 있는 상대는 조금 크게
     holdPose(a,()=>q.pose(G.phase==='intro'?{...a,mood:'pose'}:a.mood==='cheer'&&isPair(team(a.team))?{...a,mood:'heart'}:a,t,lk));
+    if(a.ice>G.time){ if(!q.ice){ q.ice=mesh(new THREE.IcosahedronGeometry(.42,0),new THREE.MeshStandardMaterial({color:'#a5ecff',transparent:true,opacity:.72,roughness:.15,flatShading:true}),0,.16,0); q.ice.scale.y=.62; q.g.add(q.ice); } } if(q.ice) q.ice.visible=a.ice>G.time;
     if(a.free>G.time){ const k=clamp(1-(a.free-G.time),0,1), h=Math.sin(Math.PI*k), o=q.holder; o.position.x+=h*1.5; o.position.y+=h*1.5; o.rotateX(k*19); }   // 놓친 라켓이 빙글빙글 날아갔다가 돌아온다
   }
   ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); squash(ball,b); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
   // 분신: 셋이 똑같이 생겼고 진짜가 가운데라는 법도 없다. 꼬리와 바닥 표시는 진짜를 알려 주므로 감추고, 땅에 닿으면 가짜가 사라진다
+  // 유령 공: 네트를 넘은 뒤 땅에 닿을 때까지 안 보인다. 그림자와 꼬리도 같이 사라진다
+  const gost=b.live&&G.special==='ghost'&&!G.bounces&&!rev&&b.y*b.vy>0; if(gost) ball.visible=spot.visible=false;
   const fake=b.live&&G.special==='clone'&&!G.bounces&&!rev; if(fake) spot.visible=false;
   twins.forEach((m,i)=>{ m.visible=fake; if(fake){ m.position.copy(ball.position); m.quaternion.copy(ball.quaternion); m.scale.copy(ball.scale); m.position.x+=[[1,2],[-1,1],[-2,-1]][b.real||0][i]*Math.min(1.3,Math.max(0,IMP.t-.05)*3); } });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
   const hot=blaze(), [hx,hy]=IMP.at, gone=b===G.ball?99:Math.hypot(b.x-hx,b.y-hy);   // 공이 멈칫하는 동안에는 꼬리도 공보다 앞서지 않는다
-  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev&&!fake&&(gone>98||Math.hypot(p[0]-hx,p[1]-hy)<=gone); if(m.visible){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:b.spin==='moon'?.17:.1)*(i+3)/20*(1+hot)); m.material.color.set(G.special?ULTC[G.special][i%2]:hot>.45?'#ffffff':TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:b.spin==='moon'?.8:.45+.5*hot); } });
+  trail.forEach((m,i)=>{ const p=b.live&&b.trail[b.trail.length-18+i]; m.visible=!!p&&!rev&&!fake&&!gost&&(gone>98||Math.hypot(p[0]-hx,p[1]-hy)<=gone); if(m.visible){ m.position.set(p[0],p[2]+.1,p[1]); m.scale.setScalar((G.special?.26*Math.sqrt(size):b.spin==='smash'?.16:b.spin==='moon'?.17:.1)*(i+3)/20*(1+hot)); m.material.color.set(G.special?ULTC[G.special][i%2]:hot>.45?'#ffffff':TRAILC[b.spin]); m.material.opacity=i/18*(G.special?.85:b.spin==='moon'?.8:.45+.5*hot); } });
   // 카메라
   if(G.phase==='intro'&&!calm){
     const k=G.t, w=G.duo?.68:0, z=G.duo?4.9:4.2; if(k<1.7){ camTo.set(G.p.x-w+1.6-k*.5,1.5,G.p.y+z); lookTo.set(G.p.x-w+.35,.95,G.p.y); } else { camTo.set(G.o.x+w-1.6+(k-1.7)*.5,1.5,G.o.y+z); lookTo.set(G.o.x+w-.3,.95,G.o.y); } snap=k<.05||(k>1.7&&k<1.75);
@@ -435,7 +438,7 @@ function drawMatch(dt,t,snap){
   dyn.rotation.y=0; renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
 }
 // ───────── 필살샷 컷신 ─────────
-const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#2f8f4e',hop:'#6cc93f'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15;
+const cineScene=new THREE.Scene(), CINEBG={fire:'#ff9d1c',curve:'#0f8f88',quake:'#7a4524',clone:'#6a4fd6',giant:'#2f8f4e',hop:'#6cc93f',ice:'#2a8fd6',ghost:'#3a2f6b'}, cineCam=new THREE.PerspectiveCamera(32,1,.1,60), CINE=1.15;
 cineScene.add(new THREE.HemisphereLight('#ffffff','#ffd0a0',2)); { const l=new THREE.DirectionalLight('#ffffff',2.6); l.position.set(-3,4,5); cineScene.add(l); }
 const rays=mesh(new THREE.CircleGeometry(16,64),new THREE.MeshBasicMaterial({color:'#fff'}),0,1,-7,false); cineScene.add(rays);
 const props=new THREE.Group(); cineScene.add(props); let cineFor=-1;
@@ -447,6 +450,8 @@ function cineProp(fx){
   if(fx==='clone'){ const s=new THREE.Shape(); for(let i=0;i<10;i++){ const r=i%2?.12:.28, q=i*Math.PI/5+Math.PI/2; s[i?'lineTo':'moveTo'](Math.cos(q)*r,Math.sin(q)*r); } g.add(mesh(new THREE.ExtrudeGeometry(s,{depth:.07,bevelSize:.03,bevelThickness:.03,bevelSegments:3}),A)); }
   if(fx==='giant'){ g.add(blob(A,0,0,0,.25)); for(const x of [-.15,.15]){ const l=mesh(new THREE.TorusGeometry(.2,.016,8,36),B,x,0,0); l.rotation.y=Math.PI/2; g.add(l); } }
   if(fx==='hop') for(let k=0;k<4;k++){ const c=mesh(new THREE.TorusGeometry(.17,.035,10,28),k%2?B:A,0,-.2+k*.13,0); c.rotation.x=Math.PI/2-.22; g.add(c); }
+  if(fx==='ice'){ for(let k=0;k<3;k++){ const c=mesh(new THREE.BoxGeometry(.07,.56,.07),k?A:B,0,0,0); c.rotation.z=k*Math.PI/3; g.add(c); for(const s of [-1,1]){ const d=mesh(new THREE.OctahedronGeometry(.075),B,-Math.sin(c.rotation.z)*.27*s,Math.cos(c.rotation.z)*.27*s,0); g.add(d); } } g.add(mesh(new THREE.OctahedronGeometry(.12),A,0,0,.03)); }
+  if(fx==='ghost'){ g.add(blob(A,0,.06,0,.21),mesh(new THREE.CylinderGeometry(.21,.22,.2,20),A,0,-.05,0)); for(let k=0;k<6;k++){ const q=k*Math.PI/3; g.add(blob(A,Math.cos(q)*.15,-.16,Math.sin(q)*.15,.075,.09,.075)); } for(const x of [-.075,.075]) g.add(blob(M('#2b2350'),x,.07,.185,.033,.05,.03)); g.add(blob(M('#2b2350'),0,-.03,.2,.03,.035,.03)); }
   return g;
 }
 function dressCine(){

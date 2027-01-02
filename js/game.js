@@ -17,7 +17,9 @@ const ULTS = [
   {fx:'quake', name:'대지 강타',       note:'땅이 흔들려 상대 발이 묶이고, 공은 머리 위로 튀어요'},
   {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 갈라져요. 진짜는 하나, 매번 달라요'},
   {fx:'giant', name:'왕공 폭탄',       note:'무거운 공. 받아 낸 상대가 뒤로 쭉 밀려나요'},
-  {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿는 순간 상대 반대쪽으로 확 튀어요'}];
+  {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿는 순간 상대 반대쪽으로 확 튀어요'},
+  {fx:'ice',   name:'꽁꽁 얼음샷',     note:'속도가 7칸보다 적은 상대는 받는 순간 발이 얼어붙어요'},
+  {fx:'ghost', name:'유령 공',         note:'네트를 넘으면 사라졌다가 땅에 닿을 때 나타나요'}];
 const RACKETS = [
   {id:'basic',   name:'올라운더', note:'누구에게나 잘 맞는 기본 라켓', spd:0,pow:0,tec:0,rng:0,  a:'#ff4b3e',b:'#ffffff', w:.165,h:.215, gauge:1},
   {id:'thunder', name:'썬더',     note:'공이 아주 빨라져요. 타이밍은 까다로워요', spd:0,pow:5,tec:-2,rng:0, a:'#ffc400',b:'#25253a', w:.155,h:.22, gauge:1},
@@ -57,7 +59,7 @@ const SPIN = {
   smash: {g:11,  up:.86, go:.86, name:'스매시'},
   quake: {g:16,  up:1.4,  go:.45, name:'대지 강타'}};          // 필살샷. 세게 내리찍혀 높이 솟는다
 const SMASH = 1.5;        // 스매시로 칠 수 있는 가장 낮은 높이
-const FIRM = 7;           // 불꽃 스트라이크를 받고도 라켓을 놓치지 않는 파워 칸
+const FIRM = 7;           // 불꽃 스트라이크를 받고도 라켓을 놓치지 않는 파워 칸, 얼음샷에 얼지 않는 속도 칸
 const NET_ZONE = 8;       // 이 안쪽에서 바운드 전에 치면 발리
 const LEVELS = [          // 공 비행시간, 속도, 앞으로 달려들 때 배율, 반응, 실수율, 코너 공략, 서브 비행시간, 빈 곳을 노릴 확률, 짧은 각도, 드롭샷 확률, 칠 곳을 정하고 자세를 잡는 시점(치기 몇 초 전), 내 타이밍 폭
   {name:'쉬움',   T:1.5,  speed:2.8, dash:1.35, react:.32, err:.10,  wide:2.1,  serve:1.1, smart:.45, short:7.2, drop:0, read:0.7, win:1.15},
@@ -149,7 +151,7 @@ function setupServe(){
   G.recv=G.duo?foes.find(a=>a.ad===(side()<0?1:0)):foes[0];     // 복식: 듀스 코트는 포 자리, 애드 코트는 백 자리 사람이 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
-    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6,free:0,stun:0,shove:0});
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6,free:0,stun:0,shove:0,ice:0});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${G.recv===G.p&&!G.two?'내가':ga(nameOf(G.recv))} 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
@@ -268,9 +270,10 @@ function trySwing(a){
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }
   if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
   if(spin==='moon'||spin==='drop'||style==='slice') pw=1;        // 힘을 빼고 치는 공
+  const iced=hard==='ice'&&cell('spd',a)<FIRM; if(iced){ T*=1.3; pw=Math.min(pw,1); }      // 손까지 굳어 되받은 공이 느려진다
   if(hard==='giant'){ T*=1.5; pw=Math.min(pw,1); }              // 무거워서 되받은 공이 느려진다
   if(over){ depth=8.8; T=[.5,.58,.85][q]; margin=.08; pw*=[1.25,1.15,1][q]; }
-  if(sp){ spin=ult.fx==='quake'?'quake':'top'; pw*={fire:1.7,quake:1.3,giant:1.12,clone:1.1}[ult.fx]||1; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?13:26); }
+  if(sp){ spin=ult.fx==='quake'?'quake':'top'; pw*={fire:1.7,quake:1.3,giant:1.12,clone:1.1,ice:1.15,ghost:1.1}[ult.fx]||1; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?13:26); }
   launch(a.team,tx*a.r,a.f*(depth+wild),T,margin,spin,ax*a.r,pw); b.real=Math.floor(Math.random()*3);
   if(sp&&ult.fx==='hop') b.hop=(foe.x>tx*a.r?-1:1)*7;
   // 타이밍이 아주 나쁘면 네트에 걸린다 (쉬움에서는 봐준다)
@@ -284,14 +287,15 @@ const brain = a => a.team==='o'&&PICK.mode!==5?L():MATE;
 // 강한 필살샷을 받아 내면 몸이 흔들린다. 불꽃: 파워가 모자라면 라켓이 튕겨 나간다. 왕공: 뒤로 밀린다
 function takeHard(a,hard,drop){
   if(drop){ a.free=G.time+1; sound('hit'); G.fx.push({k:'star',...pos()}); tag(a.me?'라켓을 놓쳤어요!':'라켓이 날아갔어요!',2,a); }
+  else if(hard==='ice'&&cell('spd',a)<FIRM){ a.ice=G.time+1.7; a.dash=false; sound('hit'); tag(a.me?'발이 얼었어요!':'꽁꽁!',2,a); }
   else if(hard==='giant'){ a.shove=G.time+.55; G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); tag(a.me?'묵직해요!':'밀려났어요!',1,a); }
 }
 // 그동안 발이 얼마나 느려지는지
-const limp = a => (a.stun>G.time?.18:1)*(a.free>G.time?.6:1);
+const limp = a => a.ice>G.time?0:(a.stun>G.time?.18:1)*(a.free>G.time?.6:1);
 const shoved = (a,dt) => { if(a.shove>G.time) a.y-=a.f*6.5*dt; };
 function makePlan(t){
   if(team(t).every(a=>a.me||a.remote)){ G.plan=null; return; }             // 사람끼리는 스스로 정한다
-  const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me&&!a.remote); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0;
+  const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me&&!a.remote); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1,ice:.25,ghost:.5}[G.special]||0;
   while(T<5){
     T+=STEP; b.vz-=b.g*STEP; b.vx+=b.ax*STEP; b.x+=b.vx*STEP; b.y+=b.vy*STEP; b.z+=b.vz*STEP;
     // 네트 앞에 있는 선수는 바운드 전에 끊는다
@@ -370,7 +374,7 @@ function pickShot(a,k,pl,late){
   return {x,y:a.f*y,T,st,vol,go:!!p.go&&!miss,stand:p.stand||12.6,weak:!lob&&st!=='drop'&&st!=='smash'&&!vol,pose:vol||base==='smash'?base:st==='drop'?'slice':st,far:lob?1:st==='drop'?-1:0};
 }
 function hitAI(a,k,p){
-  const hard=G.special, drop=hard==='fire'&&cell('pow',a)<FIRM; G.by=a; takeHard(a,hard,drop); if(drop) p={...p,y:Math.min(p.y,7.5),T:1.5,st:'top',weak:false}; else if(hard==='giant') p={...p,T:p.T*1.45};
+  const hard=G.special, drop=hard==='fire'&&cell('pow',a)<FIRM; G.by=a; takeHard(a,hard,drop); if(drop) p={...p,y:Math.min(p.y,7.5),T:1.5,st:'top',weak:false}; else if(hard==='giant') p={...p,T:p.T*1.45}; else if(hard==='ice'&&cell('spd',a)<FIRM) p={...p,T:p.T*1.3};
   G.isServe=false; G.special=false; G.fx.push({k:p.st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||p.go; a.stand=p.stand;
   launch(a.team,p.x,p.y,p.T*(p.weak&&a.team==='o'&&G.weak?.87:1),p.st==='smash'||p.vol?.12:.3,p.st); punch(a,1);
 }
