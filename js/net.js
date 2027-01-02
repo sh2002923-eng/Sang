@@ -19,6 +19,7 @@ const oneOf = (v,list) => list.includes(v)?v:list[0];
 // ───────── 상대 찾기 ─────────
 function lobbyText(title,text){ $('lobT').textContent=title; $('lobS').textContent=text; }
 async function enterLobby(){
+  evNames();
   flushNick();
   LINK.bots=BOTS.map(b=>[b.look,Math.floor(Math.random()*RACKETS.length)]).sort(()=>Math.random()-.5); LINK.mate=pair()?[PICK.look2,PICK.racket2]:LINK.bots[0];
   Object.assign(LINK,{state:'wait',peer:'',key:'',foe:null,cand:null,out:[],nonce:LINK.nonce+1,lost:0,stop:false}); $('lobby').hidden=false; $('end').hidden=$('note').hidden=true; $('lobX').focus();

@@ -33,7 +33,7 @@ try{ const s=JSON.parse(localStorage.getItem('tennis-log')||'{}'); LEVELS.forEac
 const shareLog=()=>LOG.list.slice(-20);                          // 대기실에서 서로 나누는 최근 기록
 function hearLog(id,g){ if(!Array.isArray(g?.rk)) return; const sig=g.rk.length+':'+g.rk.map(r=>r?.k).join(); if(heardLog[id]===sig) return; heardLog[id]=sig; mergeLog(g.rk); }
 function saveMatch(){
-  featMatch(); const T=standing(), H=T.filter(r=>r.human), won=G.games.p>G.games.o;
+  featMatch(); evMatch(); const T=standing(), H=T.filter(r=>r.human), won=G.games.p>G.games.o;
   if(rival()){ if(H.length>1) mergeLog([{k:netOn()?LINK.key:`h${Date.now()}-${Math.floor(Math.random()*1e6)}`,t:Math.round(Date.now()/60000),p:H.map(r=>[r.name,r.win?1:0,r.w,r.e])}]); }
   else{ LOG.solo[G.level][won?0:1]++; saveLog(); }
 }
