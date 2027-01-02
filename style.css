@@ -211,7 +211,7 @@ header{padding-right:330px}.touch header{padding-right:260px}
 }
 @media(max-height:480px) and (max-width:640px){#steps{display:none}}
 .touch .panel{box-shadow:-80px 0 #25305a99,80px 0 #25305a99}.touch .win{box-shadow:none}#flash{box-shadow:0 0 0 80px #fff}
-html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action:pan-y}#viewI{font-size:13px;color:#5a648c}
+html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action:pan-y}html.deep #c{position:absolute;top:0;left:0}body.home{background:var(--ground,#8ea56c)}#viewI{font-size:13px;color:#5a648c}
 /* 경기 화면의 판과 버튼은 코트가 비치게 */
 #board div,.gauge,.key,body:not(.menu) #tools button{background:#ffffffb8}#board img{background:#dff3ffb0}#board b+b{background:#ff4b3ed9}#board div+div b+b{background:#36b3ffd9}
 .gauge div{background:#e6eaf5b0}.gauge.full{background:#ff4b3ed9}

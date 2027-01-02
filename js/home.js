@@ -6,6 +6,11 @@ function goHome(){
   openMenu(0); atHome=true; $('menu').hidden=true; $('home').hidden=false; document.body.classList.add('home'); homeSwing.s=null;
   $('homeN').textContent=`${NICK[0]} 선수, 오늘도 한 판 어때요?`; evHome(); shown=null; clearBodies();
 }
+// 화면 그림이 닿지 않는 자리가 있어도 티가 나지 않게, 홈 그림 맨 아래 색을 배경색으로 쓴다
+let tintAt='';
+function groundTint(){
+  const k=[PICK.court,W,H].join(); if(k===tintAt) return; tintAt=k; const gl=renderer.getContext(), p=new Uint8Array(4); gl.readPixels(gl.drawingBufferWidth>>1,2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p); if(p[3]) document.body.style.setProperty('--ground',`rgb(${p[0]},${p[1]},${p[2]})`);
+}
 function leaveHome(){ atHome=false; $('home').hidden=true; document.body.classList.remove('home'); homeCrew.removeFromParent(); homeCrew.clear(); dyn.visible=true; }
 function drawHome(dt,t){
   const sc=enterCourt(PICK.court), z0=4.6; dyn.visible=false; if(homeCrew.parent!==sc) sc.add(homeCrew);
@@ -18,5 +23,5 @@ function drawHome(dt,t){
   });
   const tall=innerWidth<760&&innerHeight>480, sway=calm?0:Math.sin(t*.25)*.5; homeCam.aspect=W/H; homeCam.fov=tall?44:30;
   homeCam.position.set(sway,1.75,z0+(tall?9.3:innerHeight<=480?7.1:6.6)); homeCam.lookAt(0,1.12,z0-.6); homeCam.setViewOffset(W,H,tall?0:-W*.18,tall?H*.06:0,W,H); homeCam.updateProjectionMatrix();
-  sc.userData.crowd(t,.25); sc.userData.move.forEach(f=>f(t)); renderer.render(sc,homeCam);
+  sc.userData.crowd(t,.25); sc.userData.move.forEach(f=>f(t)); renderer.render(sc,homeCam); groundTint();
 }

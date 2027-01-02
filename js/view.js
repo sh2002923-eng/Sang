@@ -368,7 +368,15 @@ function stripStart(){
   for(const t of [350,1200]) setTimeout(()=>{ if(!strip.on||turn!==strip.turn) return; const w=probe.getBoundingClientRect().width, x=renderer.domElement.getBoundingClientRect().left; strip.said=`${Math.round(w)}/${seenW}, ${Math.round(x)}`; if(Math.abs(w-seenW)>2||Math.abs(x+bleed)>2){ strip.off=true; stripEnd(); resize(); } },t);
 }
 addEventListener('scroll',()=>{ if(strip.on&&scrollX!==bleed&&strip.fix<3&&document.activeElement?.tagName!=='INPUT'){ strip.fix++; setTimeout(()=>{ if(strip.on) scrollTo(bleed,0); },200); } });
-const viewInfo=()=>`${innerWidth}x${innerHeight}, ${screen.width}x${screen.height}, ${bleed}, ${strip.on?'on':strip.off?'off':'-'}, ${strip.said}`;
+// 홈 화면에 추가한 아이폰 앱은 처음 열 때 세로 높이를 위쪽 상태 줄만큼 짧게 알려 줘서 아래에 빈 띠가 남는다.
+// 문서와 경기 그림을 실제 화면 높이까지 늘려 덮는다. 아이폰이 나중에 높이를 바로잡으면 0이 된다
+let drop=0;
+function fillDown(wide){
+  const app=IPHONE&&navigator.standalone===true&&!wide, full=Math.max(screen.width,screen.height), d=full-innerHeight; drop=app&&d>8&&d<80?d:0;
+  ROOT.classList.toggle('deep',drop>0); if(drop) ROOT.style.minHeight=full+'px'; else if(!app) ROOT.style.minHeight='';
+}
+addEventListener('scroll',()=>{ if(!strip.on&&scrollY&&ROOT.style.minHeight&&document.activeElement?.tagName!=='INPUT') scrollTo(0,0); });
+const viewInfo=()=>`${innerWidth}x${innerHeight}, ${screen.width}x${screen.height}, ${bleed}, ${drop}, ${strip.on?'on':strip.off?'off':'-'}, ${strip.said}`;
 function resize(){
   const wide=innerWidth>innerHeight;
   if(strip.on&&wide) seenH=innerHeight;
@@ -379,7 +387,7 @@ function resize(){
     if(gap){ R.setProperty('--sl','0px'); R.setProperty('--sr','0px'); if(!strip.off) stripStart(); }
     const c=renderer.domElement.style; c.left=-bleed+'px'; c.width=bleed?seenW+bleed*2+'px':'100%';
   }
-  W=seenW+bleed*2; H=seenH; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
+  if(!strip.on) fillDown(wide); W=seenW+bleed*2; H=seenH+drop; renderer.domElement.style.height=drop?H+'px':''; renderer.setPixelRatio(Math.min(maxDPR,devicePixelRatio||1)); renderer.setSize(W,H,false);
   cam.aspect=menuCam.aspect=W/H; const half=Math.max(.325,.36/cam.aspect); cam.fov=2*Math.atan(half)*180/Math.PI; cam.updateProjectionMatrix();
   // 메뉴의 캐릭터 자리: 세우면 위쪽, 노트북은 왼쪽 절반, 눕힌 폰은 왼쪽 3분의 1
   const low=innerHeight<=480, tall=!low&&innerWidth<760; menuCam.fov=tall?54:low?32:28; menuCam.setViewOffset(W,H,tall?0:low?W/2-bleed-seenW*.17:W*.25,tall?H*.25:low?-H*.05:0,W,H); menuCam.updateProjectionMatrix();
