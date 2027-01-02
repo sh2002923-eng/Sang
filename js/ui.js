@@ -144,7 +144,7 @@ function frame(now){
 const onButton=()=>document.activeElement?.tagName==='BUTTON';
 addEventListener('keydown',e=>{
   if(!$('keysP').hidden){ setKey(e); return; }
-  if(!$('recP').hidden||!$('appP').hidden||!$('diaP').hidden||!$('featP').hidden){ if(e.code==='Escape'){ closeFeats(); closeRecord(); closeDiary(); $('appP').hidden=true; } return; }
+  if(!$('recP').hidden||!$('appP').hidden||!$('diaP').hidden||!$('featP').hidden||!$('evP').hidden){ if(e.code==='Escape'){ closeEvent(); closeFeats(); closeRecord(); closeDiary(); $('appP').hidden=true; } return; }
   if(e.ctrlKey||e.metaKey||e.altKey) return; const c=e.code;
   if(!$('lobby').hidden){ if(c==='Escape') cancelLobby(); else if(!$('room4').hidden){ const t={KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1}[c]; if(t!==undefined&&!e.repeat) askTeam(t); } return; }
   if(atHome){ if((c==='Space'||c==='Enter')&&!onButton()&&!e.repeat){ e.preventDefault(); $('homeGo').onclick(); } return; }

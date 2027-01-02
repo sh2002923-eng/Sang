@@ -42,7 +42,7 @@
 <div id="vs" hidden><div class="who"><b></b><span></span></div></div>
 
 <section id="home" hidden><button id="diaB" aria-label="개발일지 열기"></button><div>
-  <h1><span>스매시</span> <span>테니스</span></h1><p id="homeN"></p>
+  <h1><span>스매시</span> <span>테니스</span></h1><p id="homeN"></p><button id="evB" hidden></button>
   <button class="go" id="homeGo">경기하기</button>
   <div id="homeRow"><button id="homeJoin" hidden>방 <span>번호로 </span>들어가기</button><button id="homeDress">꾸미기</button><button id="homeFeat"></button></div>
 </div></section>
@@ -91,6 +91,10 @@
   <h2>도전 과제</h2><p>하나 깰 때마다 꾸미기 선물을 받아요. 기록은 이 기기에 남아요.</p><div id="featL"></div>
   <button class="go" id="featOk">닫기</button>
 </div></section>
+<section class="panel" id="evP" hidden><div>
+  <h2 id="evT"></h2><p id="evS"></p><p id="evE" role="alert" hidden></p><div id="evL"></div>
+  <button id="evOk">닫기</button>
+</div></section>
 <div id="featT" role="status" hidden></div>
 <section class="panel" id="appP" hidden><div>
   <h2>전체 화면으로 하기</h2>
@@ -130,6 +134,7 @@
 <script src="js/p2p.js"></script>
 <script src="js/record.js"></script>
 <script src="js/feats.js"></script>
+<script src="js/event.js"></script>
 <script src="js/screen.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/talk.js"></script>

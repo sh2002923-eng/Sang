@@ -4,7 +4,7 @@ const homeCam=new THREE.PerspectiveCamera(30,1,.3,300), homeCrew=new THREE.Group
 const HOMEAT=[[-1.12,-.6],[1.12,-.6],[-2.05,-1.5],[2.05,-1.5],[.56,-1.9]];
 function goHome(){
   openMenu(0); atHome=true; $('menu').hidden=true; $('home').hidden=false; document.body.classList.add('home'); homeSwing.s=null;
-  $('homeN').textContent=`${NICK[0]} 선수, 오늘도 한 판 어때요?`; shown=null; clearBodies();
+  $('homeN').textContent=`${NICK[0]} 선수, 오늘도 한 판 어때요?`; evHome(); shown=null; clearBodies();
 }
 function leaveHome(){ atHome=false; $('home').hidden=true; document.body.classList.remove('home'); homeCrew.removeFromParent(); homeCrew.clear(); dyn.visible=true; }
 function drawHome(dt,t){
