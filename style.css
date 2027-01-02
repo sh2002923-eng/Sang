@@ -377,3 +377,6 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 #end>div{grid-template-columns:2fr 1fr!important}#end #again{grid-column:1/-1!important}#end #change,#end #endHome{margin:8px 0 0!important;min-height:46px;padding:4px 6px;line-height:1.2;font-size:15px;background:#eaf1ff;border-radius:16px;align-self:stretch}#end #change{grid-column:1!important}#end #endHome{grid-column:2!important}
 @media(max-height:480px){#end>div{grid-template-columns:1.35fr 1.25fr .8fr!important;gap:0 6px!important}#end #again{grid-column:1!important}#end #change{grid-column:2!important}#end #endHome{grid-column:3!important}#end #change,#end #endHome{margin:0!important;font-size:13px;padding:4px}}
 @media(max-width:379px) and (min-height:481px){#homeRow{gap:7px}#homeRow button{padding:0 6px;font-size:15px}}
+/* 휴대폰 결과창을 바닥에서 띄운다. 화면이 길수록 더 올리고, 시상식은 그 위 빈자리에 맞춰 선다 */
+@media(max-width:759px) and (min-height:481px){#end{padding-bottom:calc(clamp(26px,(100dvh - 560px)*.36,120px) + var(--sb))}}
+@media(max-height:480px){#end{padding-bottom:calc(clamp(6px,(100dvh - 310px)*.5,44px) + var(--sb))}}
