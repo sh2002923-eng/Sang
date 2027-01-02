@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">스매시 테니스</string>
+  <color name="sun">#FFD23C</color>
+  <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://smash-tennis-nine.vercel.app\"}}]</string>
+</resources>

@@ -1,0 +1,11 @@
+// 게임 사이트를 크롬으로 화면 가득 여는 어플. 게임을 고쳐도 어플은 다시 깔지 않아도 된다
+// 서명 열쇠는 저장소에 두지 않는다: SMASH_KEY(파일), SMASH_PASS(비밀번호)로 넘긴다
+plugins { id 'com.android.application' }
+android {
+  namespace 'app.smashtennis.game'
+  compileSdk 36
+  defaultConfig { applicationId 'app.smashtennis.game'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' }
+  signingConfigs { release { if (System.getenv('SMASH_KEY')) { storeFile file(System.getenv('SMASH_KEY')); storePassword System.getenv('SMASH_PASS'); keyAlias 'smash'; keyPassword System.getenv('SMASH_PASS') } } }
+  buildTypes { release { signingConfig signingConfigs.release; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }
