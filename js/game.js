@@ -274,9 +274,9 @@ function trySwing(a){
   if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
   if(spin==='moon'||spin==='drop'||style==='slice') pw=1;        // 힘을 빼고 치는 공
   const iced=hard==='ice'; if(iced){ T*=1.3; pw=Math.min(pw,1); }      // 손까지 굳어 되받은 공이 느려진다
-  if(hard==='giant'){ T*=1.5; pw=Math.min(pw,1); }              // 무거워서 되받은 공이 느려진다
+  if(hard==='giant'){ T*=1.45; pw=Math.min(pw,1); }              // 무거워서 되받은 공이 느려진다
   if(over){ depth=8.8; T=[.5,.58,.85][q]; margin=.08; pw*=[1.25,1.15,1][q]; }
-  if(sp){ spin=ult.fx==='quake'?'quake':'top'; pw*={fire:1.7,quake:1.3,giant:1.12,clone:1.1,ice:1.15,ghost:1.1}[ult.fx]||1; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?13:26); }
+  if(sp){ spin=ult.fx==='quake'?'quake':'top'; pw*={fire:1.7,curve:1.1,quake:1.3,giant:1.12,clone:1.1,ice:1.15,ghost:1.1}[ult.fx]||1; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?20:26); }
   launch(a.team,tx*a.r,a.f*(depth+wild),T,margin,spin,ax*a.r,pw); b.real=Math.floor(Math.random()*3);
   if(sp&&ult.fx==='hop') b.hop=(foe.x>tx*a.r?-1:1)*7;
   // 타이밍이 아주 나쁘면 네트에 걸린다 (쉬움에서는 봐준다)
