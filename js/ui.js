@@ -184,7 +184,7 @@ $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').oncli
 $('homeGo').onclick=()=>{ audioOn(); sound('ok'); openMenu(0); document.activeElement.blur(); };
 $('homeJoin').hidden=!useCode(); $('homeJoin').onclick=()=>$('join').onclick();
 $('homeDress').onclick=()=>{ audioOn(); sound('ok'); openMenu(flow().indexOf('look')); homeStop=true; openStep(step3); };
-$('toHome').onclick=()=>{ sound('back'); goHome(); };
+$('toHome').onclick=$('endHome').onclick=()=>{ sound('back'); goHome(); };
 $('wearT').onclick=e=>{ if(e.target.dataset.w){ e.target.blur(); openPart(e.target.dataset.w); } };
 $('randB').onclick=e=>{ e.currentTarget.blur(); sound('ok'); const s=now(); PICK[s.who===2?'look2':'look']=anyLook(myLook(s),!looking()); savePick(); openStep(step3); };
 $('baseB').onclick=e=>{ e.currentTarget.blur(); sound('ok'); const s=now(), k=s.who===2?'look2':'look'; PICK[k]=withRacket(HOSTS[PICK[k][0]],PICK[k]); savePick(); openStep(step3); };

@@ -373,3 +373,7 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-height:480px){#turnB{min-height:40px;font-size:15px}}
 /* 세로 휴대폰은 카드가 받침대를 덮으므로 제목과 소리 버튼 사이에 둔다 */
 @media(max-width:759px) and (min-height:481px){#turnB{left:auto!important;right:calc(82px + var(--sr));top:calc(38px + var(--st))!important;transform:translateY(-50%);padding:0 12px;font-size:14px}}
+/* 결과창 단추: 한 번 더는 크게 한 줄, 그 아래에 바꾸기와 홈으로. 눕힌 휴대폰은 높이가 모자라 한 줄에 셋 */
+#end>div{grid-template-columns:2fr 1fr!important}#end #again{grid-column:1/-1!important}#end #change,#end #endHome{margin:8px 0 0!important;min-height:46px;padding:4px 6px;line-height:1.2;font-size:15px;background:#eaf1ff;border-radius:16px;align-self:stretch}#end #change{grid-column:1!important}#end #endHome{grid-column:2!important}
+@media(max-height:480px){#end>div{grid-template-columns:1.35fr 1.25fr .8fr!important;gap:0 6px!important}#end #again{grid-column:1!important}#end #change{grid-column:2!important}#end #endHome{grid-column:3!important}#end #change,#end #endHome{margin:0!important;font-size:13px;padding:4px}}
+@media(max-width:379px) and (min-height:481px){#homeRow{gap:7px}#homeRow button{padding:0 6px;font-size:15px}}
