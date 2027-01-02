@@ -123,10 +123,12 @@ function hear(all,now){
 // 내 팀이 공을 친 순간의 상태를 그대로 보낸다
 function sendHit(){
   const a=LINK.hit; if(!a) return; LINK.hit=null; if(hubOn()) return hubHit(a); if(!netOn()||a.team!=='p') return; const b=G.ball;
-  push('hit',{i:a===G.q?1:0,b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.ax,b.g,b.hop||0].map(r2),s:b.spin,l:[r2(G.land.x),r2(G.land.y)],f:G.special||0,v:G.isServe?1:0,e:IMP.q,n:G.rally,w:[a.swing?.kind||'fore',a.swing?.style||'top',r2(a.swing?.z||1)],c:score()});
+  push('hit',{i:a===G.q?1:0,b:[b.x,b.y,b.z,b.vx,b.vy,b.vz,b.ax,b.g,b.hop||0].map(r2),s:b.spin,l:[r2(G.land.x),r2(G.land.y)],f:G.special||0,rl:b.real||0,dr:a.free>G.time?1:0,v:G.isServe?1:0,e:IMP.q,n:G.rally,w:[a.swing?.kind||'fore',a.swing?.style||'top',r2(a.swing?.z||1)],c:score()});
   LINK.late=0; LINK.hold=Math.min(.5,LINK.rtt/2+.05);              // 상대의 응답이 돌아올 시간만큼 건너편에서 공을 천천히 보낸다
 }
 const other2 = i => team('o')[i?1:0]||G.o;
+// 진짜 공이 몇 번째인지, 친 사람이 라켓을 놓쳤는지
+function heardHard(a,d){ G.ball.real=Math.round(num(d.rl,0,2)); if(d.dr){ a.free=G.time+1; tag('라켓이 날아갔어요!',2,a); } }
 const HEAR={
   toss(d){ const was=score()+''; setScore(d.c); if(!['serve','toss'].includes(G.phase)||score()+''!==was) setupServe(); const a=server(); if(a.team==='o') toss(a); },
   hit(d){
@@ -137,7 +139,7 @@ const HEAR={
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
     a.ready=null; a.dir=heading(a,-num(d.l?.[0],-20,20),-num(d.l?.[1],-20,20),b.x,b.y);
     Object.assign(G,{last:'o',bounces:0,netHit:false,land:{x:-num(d.l?.[0],-20,20),y:-num(d.l?.[1],-20,20)},rally:Math.round(num(d.n,1,999,1)),phase:'rally',isServe:!!d.v,review:null,close:null,hist:[],missWhy:'',weak:false}); G.best=Math.max(G.best,G.rally);
-    G.special=ULTS.some(c=>c.fx===d.f)?d.f:false;
+    G.special=ULTS.some(c=>c.fx===d.f)?d.f:false; heardHard(a,d);
     LINK.late=Math.min(.4,LINK.rtt/2+.02); LINK.hold=0;
     if(G.special){ G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } G.fx.push({k:G.special?'special':'hit',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()}); punch(a,Math.round(num(d.e,0,2,1)),!!G.special,true);
     makePlan('p'); if(G.plan){ G.plan.at-=LINK.late; G.plan.go-=LINK.late; }

@@ -148,7 +148,7 @@ const lagOf = a => LINK.host?(a.remote?(LINK.links[a.id]?.rtt||.1)/2:0):a.me?0:(
 function syncBall(have,to){ const T=team(to), want=T.some(a=>!a.remote)?0:Math.max(...T.map(lagOf))+.02; LINK.late=clamp(have-want,0,.45); LINK.hold=clamp(want-have,0,.5); LINK.gave=0; }
 const graceFor = t => { const T=team(t).filter(a=>a.remote); return !T.length?0:T.length===2?.16:lagOf(T[0])+.12; };
 function sendBall(a,lag){
-  const b=G.ball, S=LINK.S; emit('hit',{i:a.seat,h:r2(lag),pl:G.plan?G.plan.who.seat:-1,k:G.weak?1:0,b:[S*b.x,S*b.y,b.z,S*b.vx,S*b.vy,b.vz,S*b.ax,b.g,S*(b.hop||0)].map(r2),s:b.spin,l:[r2(S*G.land.x),r2(S*G.land.y)],f:G.special||0,v:G.isServe?1:0,e:IMP.q,n:G.rally,w:[a.swing?.kind||'fore',a.swing?.style||'top',r2(a.swing?.z||1)],c:hubScore()});
+  const b=G.ball, S=LINK.S; emit('hit',{i:a.seat,h:r2(lag),pl:G.plan?G.plan.who.seat:-1,k:G.weak?1:0,b:[S*b.x,S*b.y,b.z,S*b.vx,S*b.vy,b.vz,S*b.ax,b.g,S*(b.hop||0)].map(r2),s:b.spin,l:[r2(S*G.land.x),r2(S*G.land.y)],f:G.special||0,rl:b.real||0,dr:a.free>G.time?1:0,v:G.isServe?1:0,e:IMP.q,n:G.rally,w:[a.swing?.kind||'fore',a.swing?.style||'top',r2(a.swing?.z||1)],c:hubScore()});
 }
 function hubHit(a){ LINK.plan=null; sendBall(a,0); syncBall(0,other(a.team)); }
 const HUB={
@@ -171,7 +171,7 @@ const HUB={
     a.toss=false; a.swing={kind:oneOf(d.w?.[0],['fore','back','serve']),style:oneOf(d.w?.[1],Object.keys(SPIN)),t:CONTACT,z:num(d.w?.[2],.4,3,1),hit:true};
     a.ready=null; a.dir=heading(a,S*num(d.l?.[0],-20,20),S*num(d.l?.[1],-20,20),b.x,b.y);
     Object.assign(G,{last:a.team,dead:false,wait:null,bounces:0,netHit:false,land:{x:S*num(d.l?.[0],-20,20),y:S*num(d.l?.[1],-20,20)},rally:Math.round(num(d.n,1,999,1)),phase:'rally',isServe:!!d.v,review:null,close:null,hist:[],missWhy:'',weak:!!d.k}); G.best=Math.max(G.best,G.rally);
-    G.special=ULTS.some(c=>c.fx===d.f)?d.f:false; syncBall(lag,other(a.team));
+    G.special=ULTS.some(c=>c.fx===d.f)?d.f:false; heardHard(a,d); syncBall(lag,other(a.team));
     if(G.special){ G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } G.fx.push({k:G.special?'special':'hit',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()}); punch(a,Math.round(num(d.e,0,2,1)),!!G.special,true);
     makePlan(other(a.team)); if(G.plan){ G.plan.at-=LINK.late; G.plan.go-=LINK.late; }
     if(LINK.host) emit('hit',{...d,i:a.seat,h:r2(lag),pl:G.plan?G.plan.who.seat:-1,c:hubScore()});

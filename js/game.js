@@ -12,12 +12,12 @@ const STATS = [['spd','속도'],['pow','파워'],['tec','정확도'],['rng','범
 const CELLS = 20, CELLMAX = 10, CELLTOP = 12;
 // 필살샷. 능력치와 상관없이 마음대로 고른다
 const ULTS = [
-  {fx:'fire',  name:'불꽃 스트라이크', note:'불붙은 공이 곧게 꽂혀요'},
+  {fx:'fire',  name:'불꽃 스트라이크', note:'가장 빠른 공. 파워가 7칸보다 적은 상대는 라켓을 놓쳐요'},
   {fx:'curve', name:'회오리 커브',     note:'날아가면서 옆으로 크게 휘어요'},
-  {fx:'quake', name:'대지 강타',       note:'땅을 울리며 높이 튀어요'},
-  {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 보여서 헷갈려요'},
-  {fx:'giant', name:'왕공 폭탄',       note:'공이 엄청나게 커져요'},
-  {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿으면 옆으로 튀어요'}];
+  {fx:'quake', name:'대지 강타',       note:'땅이 흔들려 상대 발이 묶이고, 공은 머리 위로 튀어요'},
+  {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 갈라져요. 진짜는 하나, 매번 달라요'},
+  {fx:'giant', name:'왕공 폭탄',       note:'무거운 공. 받아 낸 상대가 뒤로 쭉 밀려나요'},
+  {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿는 순간 상대 반대쪽으로 확 튀어요'}];
 const RACKETS = [
   {id:'basic',   name:'올라운더', note:'누구에게나 잘 맞는 기본 라켓', spd:0,pow:0,tec:0,rng:0,  a:'#ff4b3e',b:'#ffffff', w:.165,h:.215, gauge:1},
   {id:'thunder', name:'썬더',     note:'공이 아주 빨라져요. 타이밍은 까다로워요', spd:0,pow:5,tec:-2,rng:0, a:'#ffc400',b:'#25253a', w:.155,h:.22, gauge:1},
@@ -46,7 +46,7 @@ const HOSTS = [[0,1,12,'#1d1b22',0,0,0,'#ffffff',2,...RACK0,1],[1,0,13,'#5b3526'
 // side: 복식에서 내(1P) 자리. 0 오른쪽(포), 1 왼쪽(백)
 const PICK = {mode:0, side:0, racket:0, racket2:0, court:0, here:1, games:6, look:HOSTS[0], look2:HOSTS[1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
 const cells = (pts,r) => STATS.map(([k],i)=>clamp(pts[i]+RACKETS[r][k],0,CELLTOP));
-const total = (k,a) => 1+.4*cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)];
+const cell = (k,a) => cells(a.pts,a.racket)[STATS.findIndex(s=>s[0]===k)], total = (k,a) => 1+.4*cell(k,a);
 // 구질: 중력(회전에 따른 체공), 바운드 높이, 바운드 뒤 남는 속도
 const SPIN = {
   top:   {g:11,  up:.76, go:.8,  name:'스트로크'},
@@ -54,7 +54,10 @@ const SPIN = {
   slice: {g:7.4, up:.5,  go:.8,  name:'슬라이스'},
   drop:  {g:8,   up:.5,  go:.42, name:'드롭샷'},
   volley:{g:11,  up:.62, go:.74, name:'발리'},
-  smash: {g:11,  up:.86, go:.86, name:'스매시'}};
+  smash: {g:11,  up:.86, go:.86, name:'스매시'},
+  quake: {g:16,  up:1.4,  go:.45, name:'대지 강타'}};          // 필살샷. 세게 내리찍혀 높이 솟는다
+const SMASH = 1.5;        // 스매시로 칠 수 있는 가장 낮은 높이
+const FIRM = 7;           // 불꽃 스트라이크를 받고도 라켓을 놓치지 않는 파워 칸
 const NET_ZONE = 8;       // 이 안쪽에서 바운드 전에 치면 발리
 const LEVELS = [          // 공 비행시간, 속도, 앞으로 달려들 때 배율, 반응, 실수율, 코너 공략, 서브 비행시간, 빈 곳을 노릴 확률, 짧은 각도, 드롭샷 확률, 칠 곳을 정하고 자세를 잡는 시점(치기 몇 초 전), 내 타이밍 폭
   {name:'쉬움',   T:1.5,  speed:2.8, dash:1.35, react:.32, err:.10,  wide:2.1,  serve:1.1, smart:.45, short:7.2, drop:0, read:0.7, win:1.15},
@@ -146,7 +149,7 @@ function setupServe(){
   G.recv=G.duo?foes.find(a=>a.ad===(side()<0?1:0)):foes[0];     // 복식: 듀스 코트는 포 자리, 애드 코트는 백 자리 사람이 받는다
   for(const a of crew()){
     const mine=a.team===G.server, back=a===sv||a===G.recv, x=(mine?s:-s)*(back?(mine?(G.duo?1.9:1.1):2.9):-2.5), y=back?(mine?12.15:12.9):mine?4.2:5;
-    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6});
+    Object.assign(a,{x,y:-a.f*y,home:Math.sign(x),net:!back,swing:null,toss:false,ready:null,dir:0,vx:0,vy:0,mood:'',stam:1,dash:false,stand:12.6,free:0,stun:0,shove:0});
   }
   const what=G.second?'세컨드 서브':'서브', got=G.duo?`${G.recv===G.p&&!G.two?'내가':ga(nameOf(G.recv))} 받아요`:'';
   if(sv.me) call(sv===G.p&&!G.two?(G.second?what:'내 서브'):`${nameOf(sv)} ${what}`,`${TOUCH?'포핸드 버튼으':keyLabel(sv===G.p?0:1,'fore')+' 키'}로 공을 띄우고 가장 높을 때 한 번 더`,2.2);
@@ -162,9 +165,10 @@ function toss(a){
   Object.assign(G.ball,{x:a.x+a.r*.25,y:a.y+a.f*.35,z:1.35,vx:0,vy:0,vz:TOSS_V,ax:0,g:GRAV,spin:'top',live:true,trail:[]});
 }
 // 목표 지점과 비행시간으로 발사 속도를 정하고, 네트를 넘을 때까지 더 높게 띄운다
-function launch(who,tx,ty,T,margin=.3,spin='top',ax=0){
+// pow: 세게 친 만큼 같은 궤적을 더 빠르게 날아간다. 시간만 줄이면 네트를 넘기느라 도로 느려져서 힘이 티가 안 난다
+function launch(who,tx,ty,T,margin=.3,spin='top',ax=0,pow=1){
   // 대결에서는 랠리가 길어질수록 같은 궤적을 더 빠르게 날아가서 승부가 난다
-  const b=G.ball, pace=rival()?Math.min(1.6,1+G.rally*.03):1, gr=SPIN[spin].g*pace*pace; T/=pace; ax*=pace*pace; Object.assign(b,{g:gr,spin,ax,hop:0});
+  const b=G.ball, pace=Math.min(2,(rival()?Math.min(1.6,1+G.rally*.03):1)*pow), gr=SPIN[spin].g*pace*pace; T/=pace; ax*=pace*pace; Object.assign(b,{g:gr,spin,ax,hop:0});
   const frac=b.y/(b.y-ty);
   for(let i=0;i<80;i++,T+=.03){
     b.vz=(gr*T*T/2-b.z)/T;
@@ -195,7 +199,7 @@ function hitServe(a){
   if(a.me){
     const err=Math.abs(G.t-TOSS_PEAK), m=aim(a);
     const q=err<.07?0:err<.16?1:2, long=Math.max(0,err-.2)*14;
-    launch(who, -s*2.05+m.x*a.r*1.55+(q===2?rnd(-.5,.5):0), a.f*(5.2+long), [.78,.95,1.2][q]*power(a), .15);
+    launch(who, -s*2.05+m.x*a.r*1.55+(q===2?rnd(-.5,.5):0), a.f*(5.2+long), [.78,.95,1.2][q], .15, 'top', 0, power(a));
     tag(['완벽한 서브!','좋은 서브','느린 서브'][q],q,a); G.fx.push({k:q?'hit':'star',...pos()}); if(!q) charge(a,12); punch(a,q);
   }else{
     const p=a.shot||serveShot(a); a.shot=null; a.stand=12.6; a.net=p.net;
@@ -203,7 +207,7 @@ function hitServe(a){
   }
 }
 const pos = () => ({x:G.ball.x,y:G.ball.y,z:G.ball.z});
-const power = a => 1.15-.05*total('pow',a);
+const power = a => 1+.032*(cell('pow',a)-5);
 function charge(a,n){
   const was=a.gauge; a.gauge=Math.min(100,a.gauge+n*RACKETS[a.racket].gauge);
   if(was<100&&a.gauge>=100) sound('full');
@@ -222,10 +226,10 @@ function incoming(a){
   return {t,dx:(b.x+b.vx*t-a.x)*a.r,z:b.z+b.vz*t-b.g*t*t/2};
 }
 const styleAt = (z,slice,a) => {
-  if(G.bounces===0&&Math.abs(a.y)<NET_ZONE) return z>1.85?'smash':slice?'slice':'volley';
+  if(G.bounces===0&&Math.abs(a.y)<NET_ZONE) return slice?'slice':'volley';
   return slice?'slice':'top';
 };
-// slice: 깎아 치기. kind가 'auto'면 공이 오는 쪽으로 고른다
+// slice: 깎아 치기. kind가 'auto'면 공이 오는 쪽으로 고른다. 'smash'는 머리 위로 내리치기라 높은 공에만 맞는다
 function pressSwing(kind,slice=false,a=G.p){
   if(G.paused||!a.me) return;
   if(halted()) return;
@@ -236,9 +240,10 @@ function pressSwing(kind,slice=false,a=G.p){
   if(G.phase==='serve'&&server()===a){ if(G.t>.25) toss(a); return; }
   if(G.phase==='toss'&&server()===a){ if(G.t>.3) hitServe(a); return; }
   if(!['serve','toss','rally'].includes(G.phase)) return;
-  if(a.swing&&a.swing.t<.34) return;
+  if(a.swing&&a.swing.t<.34||a.free>G.time) return;
   const at=incoming(a), live=coming(a)&&at.t<.6;
   if(kind==='auto') kind=at.dx>=0?'fore':'back';
+  if(kind==='smash'){ a.swing={kind:'fore',slice:false,over:true,style:'smash',t:0,z:live?clamp(at.z,1.4,1.9):1.9,hit:false,why:''}; return; }
   a.swing={kind,slice,style:live?styleAt(at.z,slice,a):slice?'slice':'top',t:0,z:clamp(live?at.z:1,.4,1.9),hit:false,why:''};
 }
 function trySwing(a){
@@ -247,32 +252,43 @@ function trySwing(a){
   if(G.isServe&&(G.bounces===0||G.recv!==a)) return;
   const dy=by-contactY(a);
   if(dy<-.12||dy>1.7) return;
-  const dx=(b.x-a.x)*a.r, on=s.kind==='fore'?dx:-dx, style=styleAt(b.z,s.slice,a), over=style==='smash';
-  if(on<(over?-1.1:-.35)){ s.why=s.kind==='fore'?'공이 왼쪽이에요. 백핸드로 치세요':'공이 오른쪽이에요. 포핸드로 치세요'; return; }
+  const dx=(b.x-a.x)*a.r, on=s.kind==='fore'?dx:-dx, over=!!s.over, style=over?'smash':styleAt(b.z,s.slice,a);
+  if(over&&b.z<SMASH){ s.why='공이 낮아서 스매시가 안 맞았어요'; return; }
+  if(on<(over?-1.3:-.35)){ s.why=over?'공이 너무 멀어요':s.kind==='fore'?'공이 왼쪽이에요. 백핸드로 치세요':'공이 오른쪽이에요. 포핸드로 치세요'; return; }
   if(on>1.72+.11*total('rng',a)||b.z>(over?3.2:2.7)){ s.why='공이 너무 멀어요'; return; }
   // err > 0: 일찍 휘두름, err < 0: 늦게 휘두름
-  const err=s.t-CONTACT-dy/v, e=Math.abs(err), k=(rival()?.88:L().win)*(.88+.04*total('tec',a))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim(a);
-  G.by=a; a.lastHit=style; s.hit=true; s.style=style; G.isServe=false;
+  const err=s.t-CONTACT-dy/v, e=Math.abs(err), k=(rival()?.88:L().win)*(.88+.04*total('tec',a))*(style==='slice'?1.35:style==='volley'?1.2:1), hard=G.special, drop=hard==='fire'&&cell('pow',a)<FIRM, q=drop?2:Math.max(hard==='giant'?1:0,e<.045*k?0:e<.095*k?1:2), m=aim(a);
+  G.by=a; takeHard(a,hard,drop); a.lastHit=style; s.hit=true; s.style=style; G.isServe=false;
   const pull=err*10/k*(s.kind==='fore'?-1:1);                    // 빠르면 당겨지고 늦으면 밀린다
-  const sp=a.gauge>=100&&q<2, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
+  const sp=a.gauge>=100&&q<2&&!drop, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()});
   if(sp){ a.gauge=0; G.slow=.2; G.shake=.35; G.cine={t:0,who:a}; } else { charge(a,[20,9,2][q]); }
-  G.weak=q===2; const pw=power(a), wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:8.8, T=[.92,1.1,1.5][q]*pw, ax=0, margin=.3;
+  G.weak=q===2; let pw=power(a); const wild=q===2?e*6:0, reach=G.duo?4.5:3.2; let spin=style, tx=m.x*reach+pull, depth=m.y<-.3?10.6:8.8, T=[.92,1.1,1.5][q], ax=0, margin=.3;
   if(style==='top'&&m.y>.5){ spin='moon'; depth=[10.6,9.9,7.6][q]; T=[1.95,1.9,1.75][q]; }   // 뒤로 누른 채 치면 문볼. 타이밍이 나쁘면 짧아서 스매시를 맞는다
   if(style==='slice'){ depth=m.y<-.3?10.7:9.4; T=[1.3,1.4,1.55][q]; if(m.y>.3){ spin='drop'; depth=[2.6,3.4,5][q]; T=[1.15,1.2,1.3][q]; margin=.12; } }
-  if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]*pw; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
-  if(over){ depth=8.8; T=[.5,.58,.85][q]*pw; margin=.08; }
-  if(sp){ spin=ult.fx==='quake'?'smash':'top'; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?13:26); }
-  launch(a.team,tx*a.r,a.f*(depth+wild),T,margin,spin,ax*a.r);
-  if(sp&&ult.fx==='hop') b.hop=(foe.x>tx*a.r?-1:1)*5.5;
+  if(style==='volley'){ depth=m.y>.3?3:8.6; T=[.62,.75,1.1][q]; margin=.12; if(m.y>.3){ spin='drop'; T=.95; } }
+  if(spin==='moon'||spin==='drop'||style==='slice') pw=1;        // 힘을 빼고 치는 공
+  if(hard==='giant'){ T*=1.5; pw=Math.min(pw,1); }              // 무거워서 되받은 공이 느려진다
+  if(over){ depth=8.8; T=[.5,.58,.85][q]; margin=.08; pw*=[1.25,1.15,1][q]; }
+  if(sp){ spin=ult.fx==='quake'?'quake':'top'; pw*={fire:1.7,quake:1.3,giant:1.12,clone:1.1}[ult.fx]||1; depth=9.2; T=.66; tx=clamp(tx,-reach,reach); if(ult.fx==='curve') ax=(m.x||Math.sign(-foe.x*a.r)||1)*(rival()?13:26); }
+  launch(a.team,tx*a.r,a.f*(depth+wild),T,margin,spin,ax*a.r,pw); b.real=Math.floor(Math.random()*3);
+  if(sp&&ult.fx==='hop') b.hop=(foe.x>tx*a.r?-1:1)*7;
   // 타이밍이 아주 나쁘면 네트에 걸린다 (쉬움에서는 봐준다)
-  if(!sp&&(G.level||rival())&&e>.15*k&&by>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
+  if(!sp&&!drop&&(G.level||rival())&&e>.15*k&&by>2){ const t=-b.y/b.vy; b.vz=(NET-.3-b.z)/t+b.g*t/2; }
   punch(a,q,sp);
   const nm=SPIN[spin].name;
-  tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):spin==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
+  if(!drop) tag(sp?ult.name+'!!':q===2?(err>0?'조금 빨랐어요':'조금 늦었어요'):spin==='top'?['완벽해요!','좋아요'][q]:`${q?'좋은':'완벽한'} ${nm}!`,sp?3:q,a);
 }
 // 공이 날아가는 동안 누가 어디서 받을지 미리 정한다 (t: 받는 팀)
 const brain = a => a.team==='o'&&PICK.mode!==5?L():MATE;
+// 강한 필살샷을 받아 내면 몸이 흔들린다. 불꽃: 파워가 모자라면 라켓이 튕겨 나간다. 왕공: 뒤로 밀린다
+function takeHard(a,hard,drop){
+  if(drop){ a.free=G.time+1; sound('hit'); G.fx.push({k:'star',...pos()}); tag(a.me?'라켓을 놓쳤어요!':'라켓이 날아갔어요!',2,a); }
+  else if(hard==='giant'){ a.shove=G.time+.55; G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); tag(a.me?'묵직해요!':'밀려났어요!',1,a); }
+}
+// 그동안 발이 얼마나 느려지는지
+const limp = a => (a.stun>G.time?.18:1)*(a.free>G.time?.6:1);
+const shoved = (a,dt) => { if(a.shove>G.time) a.y-=a.f*6.5*dt; };
 function makePlan(t){
   if(team(t).every(a=>a.me||a.remote)){ G.plan=null; return; }             // 사람끼리는 스스로 정한다
   const b={...G.ball}, sg=t==='o'?-1:1, ai=team(t).filter(a=>!a.me&&!a.remote); let n=G.bounces, T=0, vol=null; const slowed={fire:.22,curve:.2,quake:.45,clone:.42,giant:.3,hop:.1}[G.special]||0;
@@ -305,7 +321,7 @@ function moveAI(a,dt){
       tx=a.home*2.6+clamp(G.ball.x*.15,-.6,.6); ty=sg*(a.net&&Math.abs(m.y)>NET_ZONE?4.2:12.3);
     }
   }
-  if(G.special&&a.team==='o') sp*=.75;
+  if(G.special&&a.team==='o') sp*=.75; sp*=limp(a); shoved(a,dt);
   const dx=tx-a.x, dy=ty-a.y, d=Math.hypot(dx,dy), v=d>.05?Math.min(sp,d/dt):0, e=1-Math.exp(-16*dt);
   a.vx=lerp(a.vx,d?dx/d*v:0,v*dt>=d?1:e); a.vy=lerp(a.vy,d?dy/d*v:0,v*dt>=d?1:e); a.x+=a.vx*dt; a.y=sg*Math.max(1,(a.y+a.vy*dt)*sg);
   a.ready=null; if(!mine||pl.out) return;
@@ -313,7 +329,7 @@ function moveAI(a,dt){
   // 치기 전에 칠 곳을 먼저 정하고, 그쪽으로 몸을 튼 채 라켓을 뒤로 뺀다
   if(!pl.shot&&left<k.read&&G.time>=pl.go) pl.shot=pickShot(a,k,pl,Math.max(0,near-SIDE-sp*Math.max(0,left)));
   const p=pl.shot; if(p&&!(a.swing&&a.swing.hit)){ a.dir=heading(a,p.x,p.y,pl.x,pl.y); if(!a.swing&&near<5) a.ready={kind:pl.side*a.r>=0?'fore':'back',style:p.pose,z:clamp(pl.z||1,.4,1.9),far:p.far}; }
-  if(left<CONTACT&&!a.swing&&near<2.6) a.swing={kind:gap*a.r>=0?'fore':'back',style:p?p.pose:'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
+  if(left<CONTACT&&!a.swing&&near<2.6&&!(a.free>G.time)) a.swing={kind:gap*a.r>=0?'fore':'back',style:p?p.pose:'top',t:0,z:clamp(pl.z||G.ball.z,.4,1.9),hit:false};
   if(left<=0&&a.swing&&!a.swing.hit){ a.swing.hit=true; if(Math.hypot(G.ball.x-a.x,G.ball.y-a.y)<=2) hitAI(a,k,pl.shot||=pickShot(a,k,pl,0)); }
 }
 // 프로 선수처럼 상황을 보고 칠 곳을 고른다: 몰리면 높고 깊은 대각선으로 시간을 벌고, 비슷하면 깊은 대각선으로 버티다가,
@@ -354,17 +370,18 @@ function pickShot(a,k,pl,late){
   return {x,y:a.f*y,T,st,vol,go:!!p.go&&!miss,stand:p.stand||12.6,weak:!lob&&st!=='drop'&&st!=='smash'&&!vol,pose:vol||base==='smash'?base:st==='drop'?'slice':st,far:lob?1:st==='drop'?-1:0};
 }
 function hitAI(a,k,p){
-  G.by=a; G.isServe=false; G.special=false; G.fx.push({k:p.st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||p.go; a.stand=p.stand;
+  const hard=G.special, drop=hard==='fire'&&cell('pow',a)<FIRM; G.by=a; takeHard(a,hard,drop); if(drop) p={...p,y:Math.min(p.y,7.5),T:1.5,st:'top',weak:false}; else if(hard==='giant') p={...p,T:p.T*1.45};
+  G.isServe=false; G.special=false; G.fx.push({k:p.st==='smash'?'star':'hit',...pos()}); a.net=Math.abs(a.y)<NET_ZONE||p.go; a.stand=p.stand;
   launch(a.team,p.x,p.y,p.T*(p.weak&&a.team==='o'&&G.weak?.87:1),p.st==='smash'||p.vol?.12:.3,p.st); punch(a,1);
 }
 function movePlayer(a,dt){
   const m=aim(a), sg=-a.f, serving=server()===a&&(G.phase==='serve'||G.phase==='toss');
-  let v=(G.phase==='toss'&&serving)||G.phase==='point'||G.phase==='final'?0:4.3+.35*total('spd',a); if(a.swing) v*=.55;
+  let v=(G.phase==='toss'&&serving)||G.phase==='point'||G.phase==='final'?0:(4.35+.2*cell('spd',a))*limp(a); if(a.swing) v*=.55;
   if(a.dash&&((!m.x&&!m.y)||a.stam<=0||G.phase!=='rally')) a.dash=false;
-  if(a.dash){ v*=DASH.speed; a.stam=Math.max(0,a.stam-dt/DASH.use); if((a.puff=(a.puff||0)-dt)<0){ a.puff=.13; G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); } } else a.stam=Math.min(1,a.stam+dt/DASH.rest);
+  if(a.dash){ v*=DASH.speed; a.stam=Math.max(0,a.stam-dt/DASH.use/(.7+.06*cell('spd',a))); if((a.puff=(a.puff||0)-dt)<0){ a.puff=.13; G.fx.push({k:'dust',x:a.x,y:a.y,z:.05}); } } else a.stam=Math.min(1,a.stam+dt/DASH.rest);
   const n=Math.max(1,Math.hypot(m.x,m.y)), k=1-Math.exp(-14*dt);
   a.vx=lerp(a.vx,m.x*a.r/n*v,k); a.vy=lerp(a.vy,serving?0:m.y*sg/n*v,k);
-  a.x+=a.vx*dt; a.y+=a.vy*dt;
+  a.x+=a.vx*dt; a.y+=a.vy*dt; shoved(a,dt);
   if(serving){ const s=serveSign(); a.x=s>0?clamp(a.x,.3,3.9):clamp(a.x,-3.9,-.3); }
   a.x=clamp(a.x,-7.6,7.6); a.y=sg*clamp(a.y*sg,1.2,BACK);
   // 스윙 중에는 공 쪽으로 살짝 발을 뻗어 준다
@@ -452,7 +469,7 @@ function bounce(){
   if(G.bounces===1){
     const [m,side]=overLine(serve,far), out=m>0, mk=()=>({x:b.x,y:b.y,m,side,out,path:[...G.hist.slice(-60),[b.x,b.y,0],...after()],base:Math.max(0,Math.min(60,G.hist.length))});
     if(b.hop&&!out){ b.vx+=b.hop; b.hop=0; makePlan(other(h)); if(G.plan) G.plan.go=G.time+.16; G.fx.push({k:'star',...pos()}); }
-    if(G.special==='quake'&&!out){ G.shake=.4; G.fx.push({k:'quake',x:b.x,y:b.y,z:.05}); }
+    if(G.special==='quake'&&!out){ G.shake=.4; G.fx.push({k:'quake',x:b.x,y:b.y,z:.05}); for(const a of team(other(h))) a.stun=G.time+.75-.03*cell('spd',a); }
     G.close=!out&&m>-.1?mk():null;
     if(out){
       const end=()=>serve?fault('서비스 박스 밖'):endPoint(other(h),G.versus?`${sideName(h)} 아웃`:h==='p'?'아웃':'상대 아웃');
