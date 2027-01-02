@@ -15,11 +15,11 @@ const ULTS = [
   {fx:'fire',  name:'불꽃 스트라이크', note:'가장 빠른 공. 파워가 7칸보다 적은 상대는 라켓을 놓쳐요'},
   {fx:'curve', name:'회오리 커브',     note:'날아가면서 옆으로 크게 휘어요'},
   {fx:'quake', name:'대지 강타',       note:'땅이 흔들려 상대 발이 묶이고, 공은 머리 위로 튀어요'},
-  {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 갈라져요. 진짜는 하나, 매번 달라요'},
+  {fx:'clone', name:'별똥별 분신',     note:'공이 셋으로 보여요. 네트를 넘을 때 진짜만 남아요'},
   {fx:'giant', name:'왕공 폭탄',       note:'무거운 공. 받아 낸 상대가 뒤로 쭉 밀려나요'},
   {fx:'hop',   name:'용수철 바운드',   note:'땅에 닿는 순간 상대 반대쪽으로 확 튀어요'},
   {fx:'ice',   name:'꽁꽁 얼음샷',     note:'속도가 7칸보다 적은 상대는 받는 순간 발이 얼어붙어요'},
-  {fx:'ghost', name:'유령 공',         note:'네트를 넘으면 사라졌다가 땅에 닿을 때 나타나요'}];
+  {fx:'ghost', name:'유령 공',         note:'네트를 넘으면 공이 투명해져요. 바닥 그림자를 보고 받아야 해요'}];
 const RACKETS = [
   {id:'basic',   name:'올라운더', note:'누구에게나 잘 맞는 기본 라켓', spd:0,pow:0,tec:0,rng:0,  a:'#ff4b3e',b:'#ffffff', w:.165,h:.215, gauge:1},
   {id:'thunder', name:'썬더',     note:'공이 아주 빨라져요. 타이밍은 까다로워요', spd:0,pow:5,tec:-2,rng:0, a:'#ffc400',b:'#25253a', w:.155,h:.22, gauge:1},

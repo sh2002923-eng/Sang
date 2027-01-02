@@ -408,10 +408,10 @@ function drawMatch(dt,t,snap){
     if(a.free>G.time){ const k=clamp(1-(a.free-G.time),0,1), h=Math.sin(Math.PI*k), o=q.holder; o.position.x+=h*1.5; o.position.y+=h*1.5; o.rotateX(k*19); }   // 놓친 라켓이 빙글빙글 날아갔다가 돌아온다
   }
   ball.visible=spot.visible=b.live; if(b.live){ ball.scale.setScalar(rev?.07:.115*size); ball.position.set(b.x,b.z+(rev?.055:.1*size),b.y); squash(ball,b); spot.position.set(b.x,.035,b.y); spot.scale.setScalar(clamp(1.3-b.z*.15,.5,1.3)*(rev?.35:size)); }
-  // 분신: 셋이 똑같이 생겼고 진짜가 가운데라는 법도 없다. 꼬리와 바닥 표시는 진짜를 알려 주므로 감추고, 땅에 닿으면 가짜가 사라진다
-  // 유령 공: 네트를 넘은 뒤 땅에 닿을 때까지 안 보인다. 그림자와 꼬리도 같이 사라진다
-  const gost=b.live&&G.special==='ghost'&&!G.bounces&&!rev&&b.y*b.vy>0; if(gost) ball.visible=spot.visible=false;
-  const fake=b.live&&G.special==='clone'&&!G.bounces&&!rev; if(fake) spot.visible=false;
+  // 분신: 셋이 똑같이 생겼고 진짜가 가운데라는 법도 없다. 꼬리와 바닥 표시는 진짜를 알려 주므로 감춘다. 찍기가 되지 않게 네트를 넘는 순간 가짜가 사라진다
+  // 유령 공: 네트를 넘은 뒤 땅에 닿을 때까지 안 보인다. 바닥 그림자는 진하게 남아서, 그걸 보고 따라가면 받을 수 있다
+  const gost=b.live&&G.special==='ghost'&&!G.bounces&&!rev&&b.y*b.vy>0; if(gost){ ball.visible=false; spot.scale.multiplyScalar(1.7); } spot.material.opacity=gost?.6:.35;
+  const fake=b.live&&G.special==='clone'&&!G.bounces&&!rev&&b.y*b.vy<=0; if(fake) spot.visible=false;
   twins.forEach((m,i)=>{ m.visible=fake; if(fake){ m.position.copy(ball.position); m.quaternion.copy(ball.quaternion); m.scale.copy(ball.scale); m.position.x+=[[1,2],[-1,1],[-2,-1]][b.real||0][i]*Math.min(1.3,Math.max(0,IMP.t-.05)*3); } });
   mark.visible=!!rev?.landed; if(mark.visible){ mark.position.x=rev.x; mark.position.z=rev.y; }
   const hot=blaze(), [hx,hy]=IMP.at, gone=b===G.ball?99:Math.hypot(b.x-hx,b.y-hy);   // 공이 멈칫하는 동안에는 꼬리도 공보다 앞서지 않는다
