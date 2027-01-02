@@ -236,7 +236,7 @@ let level=1;
 try{ level=+(localStorage.getItem('tennis-level')??1); const s=JSON.parse(localStorage.getItem('tennis-pick')||'{}'); for(const {key,list,part} of Object.values(STEPS)) if(key&&!part&&list[s[key]]) PICK[key]=s[key]; for(const n of ['','2']){ if(Array.isArray(s['look'+n])){ const l=cleanLook(s['look'+n]), old=n?[1,2,8,'#f07a28',0,0,0,'#36b3ff',1,0]:[0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,0]; PICK['look'+n]=myParts(l)===old.join()?withRacket(HOSTS[n?1:0],l):l; } const p=s['pts'+n]; if(Array.isArray(p)&&p.length===4&&p.every(v=>Number.isInteger(v)&&v>=0&&v<=CELLMAX)&&spare(p)>=0) PICK['pts'+n]=p; } PICK.here=s.here===2?2:1; if(SETS.includes(s.games)) PICK.games=s.games; PICK.far=s.far===1?1:0; PICK.side=s.side===1?1:0; }catch{}
 if(TOUCH){ PICK.here=1; PICK.far=1; if(PICK.mode===3) PICK.mode=0; }
 pickLevel(LEVELS[level]?level:1); goHome(); resize(); 
-const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스 명장면 랠리 번 결정구 필살샷 인하대학교'+COURTS.map(c=>c.name).join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
+const font=document.fonts?Promise.race([document.fonts.load('20px Jua','스매시 테니스 명장면 랠리 번 결정구 필살샷 인하대학교'+COURTS.map(c=>c.name).join('')+WORDS.join('')).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
 font.then(()=>{                                                  // 광고판 글씨 때문에 글꼴을 기다렸다가 그림을 찍는다
   pics=makePictures(); shown=null; resize(); goHome(); requestAnimationFrame(frame);
   // 페이지가 새 버전으로 바뀌어도 점수를 이어 간다
