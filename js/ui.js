@@ -96,7 +96,7 @@ function begin(){
   newMatch(); dressMatch(); labelKeys(); freshQ(); counted=''; count('play'); featStart();
 }
 function dressMatch(){
-  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#32278b','#8ea56c','#5b9560','#cbc7b6'][court]);   // 화면 밖 띠도 코트 바닥색으로
+  const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#c95d32','#392eaa','#8ea56c','#5b9560','#7dbba7'][court]);   // 화면 밖 띠도 코트 바닥색으로
   shown=null; placePeople(); P.length=0;
   document.body.classList.toggle('two',G.two); $('hud2').hidden=!G.two; eyes[1].was=false;
   $('nP').textContent=G.versus?'1P '+NICK[0]:team('p').map(tagName).join(', '); $('nO').textContent=G.versus?'2P '+NICK[1]:team('o').map(tagName).join(', '); $('fP').src=facePic(G.p.look); $('fO').src=facePic(G.o.look); drawMatch(0,G.time,true);
