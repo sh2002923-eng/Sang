@@ -9,7 +9,7 @@ const FEATS=[
   ['clean','완벽한 경기','한 게임도 안 내주고 이기기',1,'face',9],
   ['pals','우리는 친구','친구와 10경기 하기',10,'acc',8],
   ['boss','최강을 꺾다','최강 난이도에서 이기기',1,'acc',9],
-  ['courts','코트 정복','네 코트에서 한 번씩 이기기',4,'rcharm',8],
+  ['courts','코트 정복','서로 다른 코트 네 곳에서 이기기',4,'rcharm',8],
   ['all','도전왕','다른 도전 과제 모두 깨기',9,'hat',15]].map(([k,name,note,goal,part,item])=>({k,name,note,goal,item,part:PARTS.find(p=>p.k===part)}));
 let FEAT=null, aces=0;
 const courtsWon=v=>COURTS.reduce((n,_,i)=>n+(v>>i&1),0);
