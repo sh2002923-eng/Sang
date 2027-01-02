@@ -3,9 +3,13 @@
 const HIT={special:[1,.06],smash:[1,.065],perfect:[.75,.05],slice:[.2,.02],volley:[.25,.02],hit:[.2,.02],miss:[0,0]};
 const IMP={t:9,pow:0,hold:0,back:.09,q:1,a:null,sw:null,st:0,fresh:false,ball:true,at:[0,0,0],kick:[new V3(),new V3()]};
 // q: 타이밍 0 완벽, 1 좋음, 2 빗맞음
+// 휴대폰 진동: 내가 친 순간에만 짧게. 안드로이드만 되고, 아이폰은 웹에서 진동을 막아 두어 설정 버튼도 보이지 않는다
+const CANBUZZ=TOUCH&&typeof navigator.vibrate==='function'&&!/iPhone|iPad|iPod/.test(navigator.userAgent);
+const BUZZ={slice:16,volley:18,hit:22,perfect:32,serve:32,smash:45,special:30,miss:[12,35,12],boom:70,drop:[50,40,50]}; let buzzOn=true; try{ buzzOn=localStorage.getItem('tennis-buzz')!=='0'; }catch{}
+function buzz(k){ if(CANBUZZ&&buzzOn) try{ navigator.vibrate(BUZZ[k]); }catch{} }
 function punch(a,q,sp=false,said=false){
   const b=G.ball, s=b.spin, kind=sp?'special':q===2?'miss':s==='smash'?'smash':s==='slice'||s==='drop'?'slice':q===0?'perfect':s==='volley'?'volley':'hit', [p,hold]=HIT[kind==='slice'&&q===0?'perfect':kind];
-  Object.assign(IMP,{t:0,fresh:true,pow:p,hold,q,a,sw:a.swing,st:a.swing?.t||0,ball:!said,at:[b.x,b.y,b.z]}); sound(sp?'charge':G.isServe&&q<2?'serve':kind,a.team==='o'&&!a.me);
+  Object.assign(IMP,{t:0,fresh:true,pow:p,hold,q,a,sw:a.swing,st:a.swing?.t||0,ball:!said,at:[b.x,b.y,b.z]}); sound(sp?'charge':G.isServe&&q<2?'serve':kind,a.team==='o'&&!a.me); if(a.me&&!said) buzz(a.free>G.time?'drop':!sp&&G.isServe&&q<2?'serve':kind);
 }
 const flare=new THREE.Sprite(new THREE.SpriteMaterial({map:paint(128,128,g=>{ g.translate(64,64); for(const [r,w,c] of [[62,13,'#ffd23c'],[50,9,'#ffffff']]){ g.fillStyle=c; g.beginPath(); for(let i=0;i<16;i++){ const a=i*Math.PI/8, k=i%2?w*1.5:i%4?r*.62:r; g.lineTo(Math.cos(a)*k,Math.sin(a)*k); } g.fill(); } }),transparent:true,depthWrite:false})); flare.visible=false; dyn.add(flare);
 // 그릴 때마다 한 번. 보여 줄 공의 자리와 따라잡은 정도(0~1)를 돌려준다

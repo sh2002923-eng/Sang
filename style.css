@@ -368,3 +368,4 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 .cine #hud{position:relative;z-index:4}.cine #hud *{visibility:hidden}.cine.touch #pad,.cine.touch #pad *,.cine.touch #right,.cine.touch #right *{visibility:visible}.cine.touch #ult{bottom:calc(200px + var(--sb))}
 @media(max-height:480px){.cine.touch #ult{bottom:4%;padding:4px 0 8px calc(4vw + 190px + var(--sl));border-block-width:5px}.cine.touch #ult b{font-size:42px}}
 .cine #board i{visibility:hidden!important}.cine #split{display:none}
+#setRow{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}#setRow [hidden]{display:none}

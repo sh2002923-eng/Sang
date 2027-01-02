@@ -129,7 +129,7 @@ function frame(now){
     const cut=cutIn(); if(!halted()){ G.cine.t+=dt; stepCine(dt); } was=null; const c=ULTS[G.cine.who.ult], k=G.cine.t/CINE;
     $('ult').hidden=k<.2; document.body.classList.toggle('cine',cut); $('ult').firstElementChild.textContent=tagName(G.cine.who); $('ult').lastElementChild.textContent=c.name; $('ult').style.setProperty('--u',ULTC[c.fx][0]);
     $('flash').style.opacity=k<.05?1-k*20:k>.88?(k-.88)*8:0;
-    hud(); if(k>=1){ G.cine=null; document.body.classList.remove('cine'); IMP.fresh=true; G.fx=G.fx.filter(f=>f.k!=='dust'); $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock,cut); } else drawCine(clock);
+    hud(); if(k>=1){ if(G.cine.who.me) buzz('boom'); G.cine=null; document.body.classList.remove('cine'); IMP.fresh=true; G.fx=G.fx.filter(f=>f.k!=='dust'); $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock,cut); } else drawCine(clock);
   }else{
     if(!halted()&&!idle()){
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
@@ -188,6 +188,8 @@ $('solo').onclick=e=>{ if(e.target.dataset.s){ PICK.here=+e.target.dataset.s; so
 $('far').onclick=e=>{ if(e.target.dataset.f){ PICK.far=+e.target.dataset.f; sound('move'); showInfo(); try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} e.target.blur(); } };
 function cancelLobby(){ leaveNet(); sound('back'); if(G.phase==='over') openMenu(0); }
 $('lobX').onclick=cancelLobby; $('quit').onclick=()=>openMenu(0); $('change').onclick=()=>LINK.room?.code?pickAgain():openMenu(0);
+$('buzzB').hidden=!CANBUZZ; const buzzText=()=>$('buzzB').textContent=`진동 ${buzzOn?'켬':'끔'}`; buzzText();
+$('buzzB').onclick=()=>{ buzzOn=!buzzOn; buzzText(); sound('move'); buzz('perfect'); try{ localStorage.setItem('tennis-buzz',buzzOn?'1':'0'); }catch{} };
 $('resume').onclick=()=>setPause(false); $('pause').onclick=()=>setPause(true);
 $('mute').onclick=e=>{ audioOn(); setAudio((audioMode+1)%3); e.target.textContent=['소리 켬','노래만 끔','소리 끔'][audioMode]; e.target.blur(); };
 // 브라우저는 첫 입력 전에는 소리를 막는다. 어떤 키나 클릭이든 바로 노래를 켠다
