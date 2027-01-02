@@ -75,7 +75,7 @@ function openStep(n){
 function setPart(s,v){ const k=s.who===2?'look2':'look'; PICK[k]=partSet(s.part,PICK[k],v); showInfo(); showDemo(); savePick(); }
 function choose(i,dir=1){
   const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n;
-  if(s.part){ if(dir===0){ const f=lockOf(s.part,i); if(f){ sound('back'); $('iN').textContent=s.list[i].name; $('iT').textContent=`도전 과제 「${f.name}」 선물이에요. ${f.note} (${featAt(f)}/${f.goal})`; return; } } else for(let k=0;k<n&&lockOf(s.part,i);k++) i=(i+dir+n)%n; } if(picked(s)!==i) sound('move');
+  if(s.part){ if(dir===0){ const f=lockOf(s.part,i); if(f){ sound('back'); $('iN').textContent=s.list[i].name; $('iT').textContent=lockText(f); return; } } else for(let k=0;k<n&&lockOf(s.part,i);k++) i=(i+dir+n)%n; } if(picked(s)!==i) sound('move');
   if(s.part){ setPart(s,partValue(s.part,i)); return; }
   PICK[s.key]=i; showInfo(); if(s.who) showDemo(i%2?'back':'fore'); savePick();
 }
@@ -132,7 +132,7 @@ function between(f,draw){
 }
 function frame(now){
   requestAnimationFrame(frame);                                  // 먼저 예약해 둔다. 한 번 오류가 나도 화면이 멈추지 않게
-  const dt=Math.min(.05,(now-prev)/1000); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
+  const gone=Math.min(.3,(now-prev)/1000), dt=Math.min(.05,gone); prev=now; netTick(); padRun(); if(!halted()) clock+=dt;
   tuneQ(now); talkTick(); if(showing()) showTick(dt);
   $('rev').hidden=!G.review;
   if(G.phase==='menu') drawMenu(dt,clock);
@@ -143,6 +143,7 @@ function frame(now){
     hud(); if(k>=1){ if(G.cine.who.me) buzz('boom'); G.cine=null; document.body.classList.remove('cine'); IMP.fresh=true; G.fx=G.fx.filter(f=>f.k!=='dust'); $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); if(G.tag) G.tag.t=performance.now(); sound('special'); drawMatch(0,clock,cut); } else drawCine(clock);
   }else{
     if(!halted()&&!idle()){
+      if(!showing()) featTime(gone);
       let k=1; if(G.slow>0){ G.slow-=dt; k=.22; }                // 잘 맞은 순간은 느리게
       if(showing()) was=null; else{ acc+=dt*k; while(acc>=STEP){ was=spots(); step(STEP); acc-=STEP; } }
       filmTick(); if(G.ball.live){ G.ball.trail.push([G.ball.x,G.ball.y,G.ball.z]); if(G.ball.trail.length>18) G.ball.trail.shift(); }

@@ -536,6 +536,6 @@ function finish(){
   G.fx.push({k:'confetti'}); if(win||G.versus||showing()) sound('cheer');
   $('endT').textContent=G.versus?(win?'1P 승리!':'2P 승리!'):win?'승리!':'아쉬운 패배';
   $('endS').textContent=`${MODES[PICK.mode].name}${rival()?'':', '+L().name+' 난이도'}, 게임 스코어 ${G.games.p} 대 ${G.games.o}, 가장 긴 랠리 ${G.best}번`;
-  ringDone(); if(showing()){ $('endT').textContent=`${tagName(win?G.p:G.o)} 승리!`; $('endEv').hidden=true; } else saveMatch(); $('again').textContent=ring()&&(showing()||LINK.fanN>0)?'대기실로':'한 번 더'; count('done'); showResult(); $('end').hidden=false; lockEnd(true);
+  ringDone(); if(showing()){ $('endT').textContent=`${tagName(win?G.p:G.o)} 승리!`; $('endEv').hidden=true; featWatch(); } else saveMatch(); $('again').textContent=ring()?'대기실로':'한 번 더'; count('done'); showResult(); $('end').hidden=false; lockEnd(true);
   $('hud').hidden=$('pause').hidden=true; $('call').classList.remove('show');
 }

@@ -53,7 +53,7 @@ function drawRoom(seats,asks,ct){
   $('room4').hidden=false;
   $('teams').innerHTML=[0,1].map(t=>`<div class="team t${t}"><h3>${TEAMS[t]}</h3>${[seats[t],seats[t+2]].map(s=>{ const me=s[0]===LINK.id, two=seats.filter(q=>q[0]&&q[0]===s[0]).length>1;
     return `<div class="seat${s[0]?'':' bot'}${me?' me':''}"><img alt="" src="${facePic(s[2])}"><span>${s[0]?s[5]:'빈자리'}<small>${!s[0]?'컴퓨터가 채워요':[me?'나':'',s[0]===LINK.hostId?'방장':'',two?`${s[1]+1}P`:'',s[4]==='pick'?'고르는 중':s[4]==='play'?'결과 보는 중':'',asks.includes(s[0])?'팀 바꾸고 싶어요':''].filter(Boolean).join(', ')||'준비 완료'}</small></span><em>${s[7]?'백':'포'}</em></div>`; }).join('')}<button data-t="${t}" ${my===t&&!asks.includes(LINK.id)?`data-s="${spot}"`:''}>${my===t?(asks.includes(LINK.id)?'그냥 있을게요':'포, 백 바꾸기'):asks.includes(LINK.id)?'기다리는 중':'이 팀으로'}</button></div>`).join('');
-  $('go4').hidden=$('mix').hidden=!host; $('mix').textContent='팀 섞기'; $('go4').disabled=!ready;
+  $('go4').hidden=$('mix').hidden=!host; $('mix').textContent='팀 섞기'; $('go4').textContent='경기 시작!'; $('go4').classList.remove('off'); $('go4').disabled=!ready;
   $('tip4').textContent=PICK.here===2&&mine.length===1?'자리가 모자라서 1P만 들어가요.':host?(LINK.people<2?'친구가 들어오면 여기에 나타나요. 지금 시작하면 컴퓨터와 해요.':ready?(seats.some(s=>!s[0])?'올 친구가 더 있으면 기다려 주세요. 시작하면 빈자리는 컴퓨터가 하고, 끝날 때까지 못 들어와요.':'모두 준비됐어요.'):'아직 준비하지 않은 친구가 있어요.'):'방장이 시작하면 바로 경기가 열려요.';
 }
 function startHub(){

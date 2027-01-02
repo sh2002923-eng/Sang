@@ -115,7 +115,7 @@ function pickAgain(){
   if(LINK.room.host) LINK.info=roomInfo({m:PICK.mode,ct:PICK.court,gm:PICK.games,lv:G.level});
   LINK.state='pick'; LINK.sent=0; $('lobby').hidden=true; openMenu(0,true); }
 $('codeMake').onclick=()=>joinCode();
-$('go4').onclick=()=>ring()?ringStart():startHub(); $('mix').onclick=()=>ring()?ringKeep():shuffleTeams(); $('re4').onclick=()=>pickAgain();
+$('go4').onclick=()=>ring()?LINK.room.host?ringStart():ringReady():startHub(); $('mix').onclick=()=>ring()?ringKeep():shuffleTeams(); $('re4').onclick=()=>pickAgain();
 $('teams').onclick=e=>{ const {t,s,w}=e.target.dataset; if(w) ringSwap(w); else if(s) swapSpot(+s); else if(t) askTeam(+t); };
 $('join').onclick=()=>{ audioOn(); sound('ok'); askCode(); };
 $('codeForm').onsubmit=e=>{ e.preventDefault(); const v=$('codeN').value.replace(/\D/g,''); if(v.length===4) joinCode(v); else { lobbyText('방 번호로 들어가기','방 번호는 숫자 네 자리예요.'); $('codeN').focus(); } };

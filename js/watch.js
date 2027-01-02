@@ -4,10 +4,11 @@
 const ring = () => useCode()&&PICK.mode===4&&!!LINK.room?.code;
 const showing = () => LINK.state==='play'&&!!LINK.watch;
 const WATCHMAX=4;
-// seats: 선수 둘(방장이 정한다), line: 온 순서, lo: 저마다의 차림, match: 지금 경기, crowd: 셋 이상 모였거나 경기가 끊긴 적이 있어 방장이 직접 시작하는지, lost: 방금 진 사람, done: 끝까지 본 경기(다시 들어가지 않는다)
-const ringNew = () => ({seats:['',''],line:[],lo:{},st:{},match:null,crowd:false,lost:'',done:'',pick:'',sent:0,feedAt:0,mtAt:0});
+// seats: 선수 둘(방장이 정한다), line: 온 순서, lo: 저마다의 차림, match: 지금 경기, st: 저마다의 상태(ready는 「준비 완료」를 누른 것), rdy: 내가 눌렀는지, lost: 방금 진 사람, done: 끝까지 본 경기(다시 들어가지 않는다)
+const ringNew = () => ({seats:['',''],line:[],lo:{},st:{},match:null,rdy:false,ready:false,lost:'',done:'',pick:'',sent:0,feedAt:0,mtAt:0});
 const RING=ringNew(), ringReset=()=>{ Object.assign(RING,ringNew()); FANS.clear(); LINK.watch=false; LINK.fanN=0; };
 const okCast = e => [cleanLook(e?.[0]),Math.round(num(e?.[1],0,RACKETS.length-1)),cleanNick(e?.[2])||'선수',cleanUlt(e?.[3])];
+const SEATST=['wait','pick','play','show','ready'];
 const playing = id => !!RING.match&&RING.match.ids.includes(id)&&netOn();
 
 // ───────── 대기실 ─────────
@@ -19,21 +20,21 @@ function ringTick(all,now){
 function bossTick(others,now){
   const R=RING, ids=[LINK.id,...others.map(p=>p.peer)]; R.line=R.line.filter(i=>ids.includes(i)); for(const i of ids) if(!R.line.includes(i)) R.line.push(i);
   R.seats=R.seats.map(i=>ids.includes(i)?i:''); for(const k of [0,1]) if(!R.seats[k]) R.seats[k]=R.line.find(i=>!R.seats.includes(i))||'';
-  R.lo[LINK.id]=team2()[0]; R.st[LINK.id]=LINK.state; for(const id of Object.keys(R.lo)) if(!ids.includes(id)){ delete R.lo[id]; delete R.st[id]; FANS.delete(id); }
-  LINK.hostId=LINK.id; LINK.fanN=ids.length-2; if(ids.length>2) R.crowd=true;
+  R.lo[LINK.id]=team2()[0]; R.st[LINK.id]=LINK.state==='wait'?'ready':LINK.state; for(const id of Object.keys(R.lo)) if(!ids.includes(id)){ delete R.lo[id]; delete R.st[id]; FANS.delete(id); }
+  LINK.hostId=LINK.id; LINK.fanN=ids.length-2;
   for(const p of others){
-    const g=p.presence.g; if(!g) continue; if(Array.isArray(g.lo)&&g.lo!==R.lo[p.peer]?.from){ R.lo[p.peer]=Object.assign(okCast(g.lo[0]),{from:g.lo}); } R.st[p.peer]=oneOf(g.st,['pick','wait','play','show']);
+    const g=p.presence.g; if(!g) continue; if(Array.isArray(g.lo)&&g.lo!==R.lo[p.peer]?.from){ R.lo[p.peer]=Object.assign(okCast(g.lo[0]),{from:g.lo}); } R.st[p.peer]=g.st==='wait'&&g.rd?'ready':oneOf(g.st,['pick','wait','play','show']);
     const l=linkOf(p.peer); if(netOn()&&g!==l.last){ l.last=g; if(g.st==='show') hearWord(fanOf(p.peer,g.n),g.y); if(LINK.watch&&playing(p.peer)&&g.k===LINK.key) passOn(p.peer,g); }
     if(p.feed&&p.feed!==l.feed){ l.feed=p.feed; if(LINK.watch&&p.peer===R.match?.ids[0]&&p.feed.k===LINK.key){ const q=withFans(p.feed); LINK.room.to(ids.filter(i=>i!==LINK.id&&!playing(i)),{g:q},true); showHear(q,now); } }
   }
   if(!netOn()){
-    const fresh=R.seats.every(i=>i&&R.st[i]==='wait'); R.ready=LINK.state==='wait'&&fresh; if(LINK.state==='wait'){ if(R.ready&&!R.crowd) return ringStart(); drawRing(ringTable(),R.seats); }
-    if(!LINK.sent||now-LINK.sent>400){ LINK.sent=now; LINK.room.presence({g:{st:LINK.state,m:4,ct:PICK.court,gm:PICK.games,tb:ringTable(),se:R.seats,cr:R.crowd?1:0,rk:shareLog(),lo:team2()}}); } return;
+    const was=R.ready; R.ready=LINK.state==='wait'&&R.seats.every(i=>i&&R.st[i]==='ready'); if(LINK.state==='wait'){ if(R.ready&&!was) sound('ok'); drawRing(ringTable(),R.seats); }
+    if(!LINK.sent||now-LINK.sent>400){ LINK.sent=now; LINK.room.presence({g:{st:LINK.state,m:4,ct:PICK.court,gm:PICK.games,tb:ringTable(),se:R.seats,rk:shareLog(),lo:team2()}}); } return;
   }
   const M=R.match, over=['over','final'].includes(G.phase), yet=i=>{ const g=linkOf(i).last; return !(g?.st==='play'&&g.k===M.k); };
   if(!LINK.watch){ hear([...others],now); if(!netOn()) return; if(!LINK.sent||now-LINK.sent>=36){ LINK.sent=now; const rest=ids.filter(i=>!M.ids.includes(i)); LINK.room.to([LINK.peer],{g:{...withFans(packet(now)),...yet(LINK.peer)&&{mt:M}}}); if(rest.length) sendShow(now,g=>LINK.room.to(rest,{g:withFans(g)},true)); } return; }
   if(now-R.sent>150){ R.sent=now; const call=M.ids.filter(i=>ids.includes(i)&&yet(i)); if(call.length&&!over) LINK.room.to(call,{g:{st:'call',m:4,k:M.k,mt:M}}); }
-  if(!over&&M.ids.some(i=>!ids.includes(i))) return ringBack('선수가 나가서 경기가 끝났어요'); showCheck(now,['wait','pick'].includes(R.st[M.ids[0]]));
+  if(!over&&M.ids.some(i=>!ids.includes(i))) return ringBack('선수가 나가서 경기가 끝났어요'); showCheck(now,['wait','pick','ready'].includes(R.st[M.ids[0]]));
 }
 // 방장이 관전할 때: 한 선수의 소식을 다른 선수에게 그대로 전한다
 function passOn(from,g){ const to=RING.match.ids.find(i=>i!==from), l=linkOf(to).last; if(l?.st==='play'&&l.k===LINK.key) LINK.room.to([to],{g:withFans(g)}); }
@@ -41,9 +42,10 @@ function guestTick(h,now){
   const g=h?.presence.g, R=RING; if(!h) return; LINK.hostId=h.peer; const mt=h.mt, live=g&&mt&&['play','show','call'].includes(g.st)&&mt.k===g.k&&mt.k!==R.done&&Array.isArray(mt.ids);
   if(g) LINK.fanN=Math.round(num(g.fn,0,WATCHMAX));
   if(LINK.state==='wait'||LINK.state==='pick'){
+    if(LINK.state==='pick') R.rdy=false;
     if(live&&LINK.state==='wait') return mt.ids.includes(LINK.id)?ringPlay(mt):startShow(mt);
-    if(LINK.state==='wait'){ if(Array.isArray(g?.tb)&&Array.isArray(g.se)){ R.crowd=!!g.cr; drawRing(g.tb.slice(0,WATCHMAX+2).map(t=>[String(t?.[0]),cleanLook(t?.[1]),cleanNick(t?.[2])||'선수',oneOf(t?.[3],['wait','pick','play','show'])]),g.se.map(String)); } else if(g){ $('room4').hidden=true; lobbyText('준비 완료','방장을 기다리고 있어요.'); } }
-    if(!LINK.sent||now-LINK.sent>400){ LINK.sent=now; LINK.room.presence({g:{st:LINK.state,m:4,lo:team2(),rk:shareLog()}}); } return;
+    if(LINK.state==='wait'){ if(Array.isArray(g?.tb)&&Array.isArray(g.se)){ drawRing(g.tb.slice(0,WATCHMAX+2).map(t=>[String(t?.[0]),cleanLook(t?.[1]),cleanNick(t?.[2])||'선수',oneOf(t?.[3],SEATST)]),g.se.map(String)); } else if(g){ $('room4').hidden=true; lobbyText('준비 완료','방장을 기다리고 있어요.'); } }
+    if(!LINK.sent||now-LINK.sent>400){ LINK.sent=now; LINK.room.presence({g:{st:LINK.state,m:4,rd:R.rdy?1:0,lo:team2(),rk:shareLog()}}); } return;
   }
   if(!netOn()) return;
   if(LINK.watch){
@@ -54,6 +56,8 @@ function guestTick(h,now){
   hear([h],now); if(!netOn()||LINK.sent&&now-LINK.sent<36) return; LINK.sent=now; LINK.room.presence({g:packet(now)}); if(feeding()) sendShow(now,q=>LINK.room.feed(q));
 }
 const ringTable = () => RING.line.map(i=>[i,RING.lo[i]?.[0]||PICK0,RING.lo[i]?.[2]||'선수',RING.st[i]||'pick']);
+// 손님이 「준비 완료」를 누르거나 푼다. 한 경기가 끝나면 다시 눌러야 한다
+function ringReady(){ if(LINK.state!=='wait') return; RING.rdy=!RING.rdy; sound(RING.rdy?'ok':'back'); LINK.sent=0; LINK.drew=''; netTick(); }
 // 선수 둘을 정해 모두에게 알리고 시작한다. 방장이 선수면 늘 첫째 자리라서 중계도 방장이 한다
 function ringStart(){
   const R=RING; if(LINK.state!=='wait'||!LINK.room.host||!R.ready) return; const ids=[...R.seats]; if(ids[1]===LINK.id) ids.reverse();
@@ -61,10 +65,10 @@ function ringStart(){
   ids.includes(LINK.id)?ringPlay(R.match):startShow(R.match);
 }
 function ringPlay(mt){
-  const i=mt.ids.indexOf(LINK.id); Object.assign(LINK,{mt,key:mt.k,host:i===0,peer:LINK.room.host?mt.ids[1-i]:LINK.hostId,watch:false,last:null,lost:0}); showReset(); startNet({lo:[mt.lo?.[1-i]],gm:mt.gm,ct:mt.ct,mt:1});
+  const i=mt.ids.indexOf(LINK.id); Object.assign(LINK,{mt,key:mt.k,host:i===0,peer:LINK.room.host?mt.ids[1-i]:LINK.hostId,watch:false,last:null,lost:0}); RING.rdy=false; showReset(); startNet({lo:[mt.lo?.[1-i]],gm:mt.gm,ct:mt.ct,mt:1});
 }
 // 경기가 중간에 끝나도 방은 그대로 두고 대기실로 돌아간다
-function ringBack(why){ RING.crowd=true; RING.done=LINK.key; openMenu(0,true); enterLobby(); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
+function ringBack(why){ RING.done=LINK.key; openMenu(0,true); enterLobby(); $('note').textContent=why; $('note').hidden=false; setTimeout(()=>$('note').hidden=true,5000); }
 // 방이 살아 있으면 대기실로, 아니면 처음 화면으로
 const matchGone = why => ring()&&LINK.room.peers().length>(LINK.room.host?0:1)?ringBack(why):netEnd(why);
 // 경기가 끝났을 때 방장이 진 사람을 기억한다. 「이긴 사람 계속」에 쓴다
@@ -79,15 +83,15 @@ function ringSwap(id){
   const k=R.seats.indexOf(id); if(k<0) R.pick=R.pick===id?'':id; else if(R.line.includes(R.pick)){ R.seats[k]=R.pick; R.pick=''; R.lost=''; } LINK.sent=0; netTick();
 }
 function drawRing(tb,seats){
-  const host=LINK.room.host, R=RING, by=i=>tb.find(t=>t[0]===i), fans=tb.filter(t=>!seats.includes(t[0])), many=R.crowd&&tb.length>1; if(R.pick&&!fans.some(t=>t[0]===R.pick)) R.pick='';
-  const keep=host&&!!R.lost&&seats.includes(R.lost)&&fans.length>0, sig=JSON.stringify(['ring',tb,seats,R.pick,R.ready,keep,many]); if(LINK.drew===sig&&!$('room4').hidden) return; LINK.drew=sig;
+  const host=LINK.room.host, R=RING, by=i=>tb.find(t=>t[0]===i), fans=tb.filter(t=>!seats.includes(t[0])), mine=R.rdy, slow=tb.filter(t=>t[3]!=='ready'&&!seats.includes(t[0])).length; if(R.pick&&!fans.some(t=>t[0]===R.pick)) R.pick='';
+  const keep=host&&!!R.lost&&seats.includes(R.lost)&&fans.length>0, sig=JSON.stringify(['ring',tb,seats,R.pick,R.ready,keep,R.rdy]); if(LINK.drew===sig&&!$('room4').hidden) return; LINK.drew=sig;
   lobbyText(`방 번호 ${LINK.room.code}`,host?'친구가 「방 번호로 들어가기」를 누르고 입력해요. 번호를 보낸 뒤 이 화면을 켜 두세요.':seats.includes(LINK.id)?'이번 경기의 선수예요.':'이번 경기는 관전해요. 경기가 시작되면 바로 보여요.');
   if($('room4').hidden&&document.activeElement===$('lobX')) $('lobX').blur(); $('room4').hidden=false;
   const row=(t,player)=>{ if(!t) return `<div class="seat bot"><img alt="" src="${facePic(PICK0)}"><span>빈자리<small>${player?'친구를 기다려요':''}</small></span></div>`; const me=t[0]===LINK.id, btn=!host||!fans.length?'':player?R.pick?'여기로':'':R.pick===t[0]?'취소':'선수로';
-    return `<div class="seat${me?' me':''}${R.pick===t[0]?' sel':''}"><img alt="" src="${facePic(t[1])}"><span>${t[2]}<small>${[me?'나':'',t[0]===LINK.hostId?'방장':'',t[3]==='pick'?'고르는 중':t[3]==='play'||t[3]==='show'?'결과 보는 중':''].filter(Boolean).join(', ')||'준비 완료'}</small></span>${btn?`<button data-w="${t[0]}">${btn}</button>`:''}</div>`; };
+    return `<div class="seat${me?' me':''}${R.pick===t[0]?' sel':''}"><img alt="" src="${facePic(t[1])}"><span>${t[2]}<small>${[me?'나':'',t[0]===LINK.hostId?'방장':'',t[3]==='pick'?'고르는 중':t[3]==='wait'?'아직 준비 안 함':t[3]==='play'||t[3]==='show'?'결과 보는 중':''].filter(Boolean).join(', ')||'준비 완료'}</small></span>${btn?`<button data-w="${t[0]}">${btn}</button>`:''}</div>`; };
   $('teams').innerHTML=`<div class="team t0 ring"><h3>선수</h3>${row(by(seats[0]),1)}${row(by(seats[1]),1)}</div><div class="team t1 ring"><h3>관전 ${fans.length}/${WATCHMAX}</h3>${fans.length?fans.map(t=>row(t,0)).join(''):'<p>셋째로 들어온 친구부터 여기에서 구경해요.</p>'}</div>`;
-  $('go4').hidden=!host||!many; $('go4').disabled=!R.ready; $('mix').hidden=!keep; $('mix').textContent='이긴 사람 계속';
-  $('tip4').textContent=R.pick?'누구와 바꿀지 선수 쪽에서 「여기로」를 누르세요.':!host?(many?'방장이 시작하면 바로 열려요.':'둘 다 준비되면 바로 시작해요.'):!many?(tb.length<2?'친구가 들어와서 준비하면 바로 시작해요.':'친구가 고르고 있어요. 준비되면 바로 시작해요.'):R.ready?'선수 둘이 준비됐어요.':'아직 준비하지 않은 선수가 있어요.';
+  $('go4').hidden=false; $('go4').disabled=host&&!R.ready; $('go4').textContent=host?'경기 시작!':mine?'준비 취소':'준비 완료'; $('go4').classList.toggle('off',!host&&mine); $('mix').hidden=!keep; $('mix').textContent='이긴 사람 계속';
+  $('tip4').textContent=R.pick?'누구와 바꿀지 선수 쪽에서 「여기로」를 누르세요.':!host?(mine?'준비됐어요. 방장이 시작하면 경기가 열려요.':'준비됐으면 「준비 완료」를 누르세요.'):tb.length<2?'친구가 들어와서 준비하면 시작할 수 있어요.':!R.ready?'선수가 「준비 완료」를 누르면 시작할 수 있어요.':slow?`시작할 수 있어요. 관전하는 친구 ${slow}명은 아직 준비 중이에요.`:'모두 준비됐어요. 「경기 시작!」을 누르세요.';
 }
 
 // ───────── 관전하는 사람의 한마디 ─────────
@@ -121,6 +125,7 @@ function sendShow(now,send){
 
 // ───────── 관전하기 ─────────
 function startShow(mt){
+  RING.rdy=false;
   const ids=mt.ids.map(String), lo=[0,1].map(i=>okCast(mt.lo?.[i])); if(lo[0][2]===lo[1][2]) lo[1][2]=[...lo[1][2]].slice(0,NICK_MAX-1).join('')+'2';
   LINK.cast=lo; Object.assign(LINK,{state:'play',watch:true,key:mt.k,host:false,peer:'',last:null,lost:0,stop:false,fin:null,finAt:0,err:null,hit:null,out:[],games:oneOf(mt.gm,SETS),court:Math.round(num(mt.ct,0,COURTS.length-1))});
   showReset(); $('lobby').hidden=$('ping').hidden=true; begin(); LINK.sent=0; netTick();

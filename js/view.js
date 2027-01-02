@@ -85,7 +85,7 @@ function buildPerson(look3){
   if(cloth){ const P=torso.geometry.attributes.position, U=torso.geometry.attributes.uv; for(let i=0;i<P.count;i++) U.setY(i,P.getY(i)/.67+.5); }   // 무늬가 늘어나지 않게 높이대로 다시 편다
   const stripe=mesh(new THREE.CylinderGeometry(.219,.219,.075,28),trim,0,.27,0); stripe.scale.set(b,1,b*.82); if(c.top) body.add(buildTop(c.top,c,shirt,b)); else body.add(stripe);
   if(c.skirt){ const k=mesh(new THREE.CylinderGeometry(.2,.33,.2,28),short,0,-.02,0); k.scale.set(b,1,b*.88); body.add(k); } else body.add(blob(short,0,.02,0,.225*b,.15,.19*b));
-  const neck=buildNeck(c.acc,b); body.add(neck);
+  const neck=buildNeck(c.acc,b,[7,13].includes(c.style)?.16:0); body.add(neck);
   body.add(blob(skin,0,.5,0,.085,.1,.085));
   const head=buildHead(c); body.add(head); head.position.y=HEAD-HIP;
   // 팔다리는 통과 공 두 가지 모양뿐이라 한 번에 모아 그린다. 무늬 있는 소매만 따로 둔다
