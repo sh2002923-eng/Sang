@@ -1,15 +1,12 @@
 // 전체 화면, 두 번 눌러 확대되는 것 막기, 화질 조절
 const root=document.documentElement, askFull=root.requestFullscreen||root.webkitRequestFullscreen, isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const asApp=navigator.standalone===true||matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches, canFull=!!askFull&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false;
-// 카카오톡 안에서 열면 위아래가 잘린다. 사파리나 크롬으로 다시 여는 버튼을 대신 보여 준다
-const inKakao=/KAKAOTALK/i.test(navigator.userAgent);
-if(inKakao){ $('fullB').textContent='크게 열기'; $('fullB').classList.add('kakao'); $('fullB').onclick=()=>{ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href); }; }
-else if(asApp||(!canFull&&!TOUCH)) $('fullB').remove();               // 홈 화면에서 연 앱은 이미 전체 화면
+if(asApp||(!canFull&&!TOUCH)) $('fullB').remove();               // 홈 화면에서 연 앱은 이미 전체 화면
 else $('fullB').onclick=async e=>{
   e.currentTarget.blur(); audioOn(); sound('ok'); if(!canFull){ $('viewI').textContent='화면 정보: '+viewInfo()+', '+audioInfo(); $('appP').hidden=false; return; }   // 아이폰은 브라우저가 전체 화면을 허락하지 않는다
   try{ if(isFull()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document); else{ await askFull.call(root,{navigationUI:'hide'}); if(TOUCH) await screen.orientation?.lock?.('landscape'); } }catch{}
 };
-for(const n of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(n,()=>{ if($('fullB')&&!inKakao) $('fullB').textContent=isFull()?'작은 화면':'전체 화면'; resize(); });
+for(const n of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(n,()=>{ if($('fullB')) $('fullB').textContent=isFull()?'작은 화면':'전체 화면'; resize(); });
 $('appOk').onclick=()=>{ sound('ok'); $('appP').hidden=true; };
 
 // 확대: 손가락 설정에 따라 기기마다 다르게 확대돼서, 경기 화면의 터치는 브라우저가 건드리지 못하게 한다

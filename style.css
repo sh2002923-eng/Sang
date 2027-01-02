@@ -344,4 +344,3 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 #homeFeat b{font-weight:400;color:#d2382c}
 @media(max-width:620px){#featL{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px){#homeRow button{padding:0 6px!important}#homeJoin span{display:none}#featT{bottom:calc(8px + var(--sb));font-size:17px;padding:6px 18px 7px}#featT small{font-size:13px}.feat,.feat img{min-height:0}.feat{grid-template-columns:56px minmax(0,1fr) auto}.feat img{width:56px;height:56px}}
-#tools #fullB.kakao{background:var(--sun)}
