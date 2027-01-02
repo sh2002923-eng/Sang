@@ -76,6 +76,18 @@ function buildHead(c){
   const hat=buildHat(c.hat,c.trim==='#ffffff'?c.shirt:c.trim); if(c.hat>3&&[2,4,5,10].includes(c.style)) hat.position.y+=.09;   // 풍성한 머리 위에는 조금 높게 얹는다
   h.add(buildHair(c.style,hair,c.hat),hat,buildFace(c.face,c),buildEar(c.acc)); h.userData.parts=[eyes,glad]; return h;
 }
+// 제작자의 후광. 보는 쪽에서 늘 몸 뒤에 놓이고, 빛살이 천천히 돈다. 그림은 모두가 같이 쓴다
+const auraMaps={};
+function buildAura(i){
+  const T=auraMaps[i]||=(()=>{ const rgb=i===2?['#ff6b6b','#ffb13d','#ffe45c','#62dd7c','#55c2ff','#7d8bff','#d07bff']:['#ffd23c','#ffe98a'];
+    const fade=(g,l)=>{ const q=g.createRadialGradient(128,128,0,128,128,128); for(const [a,o] of l) q.addColorStop(a,`rgba(0,0,0,${o})`); g.globalCompositeOperation='destination-in'; g.fillStyle=q; g.fillRect(0,0,256,256); g.globalCompositeOperation='source-over'; };
+    const rays=paint(256,256,g=>{ for(let k=0;k<14;k++){ const q=k*Math.PI/7, w=k%2?.1:.16; g.fillStyle=rgb[k%rgb.length]; g.beginPath(); g.moveTo(128,128); g.lineTo(128+Math.cos(q-w)*(k%2?100:128),128+Math.sin(q-w)*(k%2?100:128)); g.lineTo(128+Math.cos(q+w)*(k%2?100:128),128+Math.sin(q+w)*(k%2?100:128)); g.fill(); } fade(g,[[0,.9],[.45,.85],[1,0]]); });
+    const glow=paint(256,256,g=>{ if(i===2&&g.createConicGradient){ const q=g.createConicGradient(0,128,128); [...rgb,rgb[0]].forEach((c,k)=>q.addColorStop(k/7,c)); g.fillStyle=q; } else g.fillStyle=rgb[0]; g.fillRect(0,0,256,256); fade(g,[[0,1],[.5,.8],[.72,.3],[1,0]]); g.strokeStyle=i===2?'#ffffff':'#fff6c8'; g.lineWidth=5; g.globalAlpha=.85; g.beginPath(); g.arc(128,128,88,0,7); g.stroke(); });
+    return [rays,glow]; })(), o=new THREE.Group(), at=new V3(), eye=new V3();
+  T.forEach((map,n)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false,opacity:n?.62:.8})); s.position.y=1.12; s.scale.setScalar(n?2.05:2.75); s.renderOrder=-2+n;
+    s.onBeforeRender=(r,sc,cam)=>{ s.updateWorldMatrix(true,false); const e=s.matrixWorld.elements, k=s.parent.getWorldScale(at).x; at.setFromMatrixPosition(s.matrixWorld); eye.setFromMatrixPosition(cam.matrixWorld); eye.subVectors(at,eye).normalize().multiplyScalar((n?.55:.6)*k); e[12]+=eye.x; e[13]+=eye.y; e[14]+=eye.z; s.material.rotation=n?0:performance.now()*.00025; }; o.add(s); });
+  return o;
+}
 const UP=new V3(0,1,0), tmpA=new V3(), tmpB=new V3(), tmpM=new THREE.Matrix4();
 function buildPerson(look3){
   const c=bodySpec(look3), g=new THREE.Group(), body=new THREE.Group(), b=c.bulk, skin=M(c.skin), cloth=c.top===1||c.top===2?clothPaint(c.top,c.shirt):null, shirt=M(cloth?'#ffffff':c.shirt,{map:cloth}), short=M(c.short), trim=M(c.trim), sock=M('#fff'), shoe=M(c.trim==='#ffffff'?c.shirt:c.trim,{roughness:.35});
@@ -85,6 +97,7 @@ function buildPerson(look3){
   if(cloth){ const P=torso.geometry.attributes.position, U=torso.geometry.attributes.uv; for(let i=0;i<P.count;i++) U.setY(i,P.getY(i)/.67+.5); }   // 무늬가 늘어나지 않게 높이대로 다시 편다
   const stripe=mesh(new THREE.CylinderGeometry(.219,.219,.075,28),trim,0,.27,0); stripe.scale.set(b,1,b*.82); if(c.top) body.add(buildTop(c.top,c,shirt,b)); else body.add(stripe);
   if(c.skirt){ const k=mesh(new THREE.CylinderGeometry(.2,.33,.2,28),short,0,-.02,0); k.scale.set(b,1,b*.88); body.add(k); } else body.add(blob(short,0,.02,0,.225*b,.15,.19*b));
+  if(c.aura) g.add(buildAura(c.aura));
   const neck=buildNeck(c.acc,b,[7,13].includes(c.style)?.16:0); body.add(neck);
   body.add(blob(skin,0,.5,0,.085,.1,.085));
   const head=buildHead(c); body.add(head); head.position.y=HEAD-HIP;

@@ -15,8 +15,8 @@ for(const n of ['','2']){
 let partTab='sex', rackTab='racket', homeStop=false;                                // 열려 있는 꾸미기 탭, 홈에서 바로 꾸미기를 열었는지
 const looking=()=>flow()[step3].startsWith('look');
 // 지금 단계의 탭. 라켓은 첫 탭에서 종류를 고르고 나머지에서 꾸민다
-const MYTABS=PARTS.filter(p=>!p.rack&&p.k!=='top'); MYTABS.splice(-1,0,PARTS.find(p=>p.k==='top'));
-const tabs=()=>looking()?MYTABS:flow()[step3].startsWith('racket')?[{k:'racket',tab:'종류'},...PARTS.filter(p=>p.rack)]:[];
+const MYTABS=PARTS.filter(p=>!p.rack&&p.k!=='top'&&p.k!=='aura'); MYTABS.splice(-1,0,PARTS.find(p=>p.k==='top'));
+const tabs=()=>looking()?maker&&now().who!==2?[...MYTABS,PARTS.find(p=>p.k==='aura')]:MYTABS:flow()[step3].startsWith('racket')?[{k:'racket',tab:'종류'},...PARTS.filter(p=>p.rack)]:[];
 const picked=s=>s.part?partIndex(s.part,PICK[s.who===2?'look2':'look']):PICK[s.key];
 const savePick=()=>{ try{ localStorage.setItem('tennis-pick',JSON.stringify(PICK)); }catch{} };
 const staying=()=>LINK.state==='pick';                            // 방에 들어가 있는 채로 캐릭터를 고르는 중
@@ -70,7 +70,7 @@ function openStep(n){
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
   $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${hueOf(s,it.c)}" aria-label="${it.name}">${it.c?'':'원래'}</button>`:`<button class="card ${s.key}${s.part&&lockOf(s.part,i)?' lock':''}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
     +(s.part?.free?`<label class="card dot any" aria-label="색 직접 고르기"><input type="color" id="anyC" value="${hueOf(s,myLook(s)[s.part.at])}">직접</label>`:'');
-  $('back').textContent=homeStop&&looking()||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?looking()?'다음: 라켓 꾸미기':'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
+  $('back').textContent=homeStop&&looking()||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?looking()?'다음: 라켓 꾸미기':'꾸미기 완료':n===flow().length-1?staying()?ring()?'대기실로':'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
 function setPart(s,v){ const k=s.who===2?'look2':'look'; PICK[k]=partSet(s.part,PICK[k],v); showInfo(); showDemo(); savePick(); }
 function choose(i,dir=1){

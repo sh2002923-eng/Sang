@@ -45,9 +45,9 @@ const MODES = [
 const apart = () => PICK.mode===2&&PICK.far===1;              // 둘이 한 팀을 노트북 두 대로
 const pair = () => (PICK.mode===2&&!apart())||PICK.mode===3||(PICK.mode===5&&PICK.here===2);
 const RACK0 = ['','','','',0,0,'',0];                          // 라켓 꾸미기의 처음 값. 색이 ''이면 라켓 원래 색
-const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,...RACK0,0]; // 값이 빠졌을 때 쓰는 차림. 순서는 wear.js의 PARTS
+const PICK0 = [0,1,0,'#4a2c1f',0,0,0,'#ff4b3e',0,...RACK0,0,0]; // 값이 빠졌을 때 쓰는 차림. 순서는 wear.js의 PARTS
 // 남자와 여자의 기본 캐릭터. 둘이 한 팀이 되면 숨은 연출이 나온다 (isPair)
-const HOSTS = [[0,1,12,'#1d1b22',0,0,0,'#ffffff',2,...RACK0,1],[1,0,13,'#5b3526',0,0,0,'#ffffff',1,...RACK0,2]];
+const HOSTS = [[0,1,12,'#1d1b22',0,0,0,'#ffffff',2,...RACK0,1,0],[1,0,13,'#5b3526',0,0,0,'#ffffff',1,...RACK0,2,0]];
 // side: 복식에서 내(1P) 자리. 0 오른쪽(포), 1 왼쪽(백)
 const PICK = {mode:0, side:0, racket:0, racket2:0, court:0, here:1, games:6, look:HOSTS[0], look2:HOSTS[1], pts:[5,5,5,5], pts2:[5,5,5,5], ult:0, ult2:1};
 const cells = (pts,r) => STATS.map(([k],i)=>clamp(pts[i]+RACKETS[r][k],0,CELLTOP));
