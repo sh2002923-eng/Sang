@@ -200,27 +200,27 @@ function arena(T,add,box,paint,R,sc){
   const face=(w,h,o,x,y,z,ry=0,rx=0)=>{ const m=add(mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial(o),x,y,z,false)); m.rotation.order='YXZ'; m.rotation.set(rx,ry,0); return m; };
   const ADD={transparent:true,depthWrite:false,blending:THREE.AdditiveBlending};
   // LED 광고 띠
-  const led=(a,b,n)=>paint(2048,104,(g,w,h)=>{ const k=g.createLinearGradient(0,0,w,0); k.addColorStop(0,a); k.addColorStop(.5,'#10121a'); k.addColorStop(1,b); g.fillStyle=k; g.fillRect(0,0,w,h); g.fillStyle='#00000030'; for(let y=0;y<h;y+=4) g.fillRect(0,y,w,1.5); g.fillStyle='#ffffff'; g.font='60px Jua,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; for(let j=0;j<n;j++) g.fillText(['스매시 테니스','SMASH','블랙 아레나'][j%3],w*(j+.5)/n,h*.53); g.fillStyle='#ffffff'; g.fillRect(0,0,w,5); });
-  const ribbon=(w,map,x,z,ry)=>{ face(w,1.5,{map},x,.75,z,ry); };
+  const led=(a,b,n)=>paint(2048,104,(g,w,h)=>{ const k=g.createLinearGradient(0,0,w,0); k.addColorStop(0,a); k.addColorStop(.5,'#10121a'); k.addColorStop(1,b); g.fillStyle=k; g.fillRect(0,0,w,h); g.fillStyle='#00000030'; for(let y=0;y<h;y+=4) g.fillRect(0,y,w,1.5); g.fillStyle='#ffffff'; g.font='60px Jua,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; for(let j=0;j<n;j++) g.fillText(['스매시 테니스','SMASH','블랙 아레나'][j%3],w*(j+.5)/n,h*.53); g.fillStyle='#ffffff66'; g.fillRect(0,0,w,4); });
+  const ribbon=(w,map,x,z,ry)=>{ face(w,1.5,{map,color:'#8a8a8a'},x,.75,z,ry); };   // 눈부시지 않게 밝기를 낮춘다
   ribbon(28.4,led(RED,BLUE,5),0,-18.1,0); ribbon(30,led(RED,RED,5),-14.2,-3.2,q); ribbon(30,led(BLUE,BLUE,5),14.2,-3.2,-q); ribbon(40,led(BLUE,RED,7),0,20.5,Math.PI);
   B(28.7,1.5,.2,T.wall,0,.75,-18.25); for(const s of [-1,1]) B(.2,1.5,30,T.wall,s*14.35,.75,-3.2);
   // 바닥에 비친 LED 빛과 천장 조명이 고인 자리
   const spot=paint(128,128,g=>{ const k=g.createRadialGradient(64,64,0,64,64,64); k.addColorStop(0,'rgba(255,255,255,.95)'); k.addColorStop(.5,'rgba(255,255,255,.42)'); k.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=k; g.fillRect(0,0,128,128); });
   const pool=(w,d,color,opacity,x,z)=>face(w,d,{map:spot,color,opacity,...ADD},x,.02,z,0,-q);
-  pool(7,38,RED,.55,-13,-3); pool(7,38,BLUE,.55,13,-3); pool(15,5,RED,.4,-8,-16.8); pool(15,5,BLUE,.4,8,-16.8); pool(19,34,'#cdd8ff',.24,0,0);
+  pool(6,38,RED,.24,-13.2,-3); pool(6,38,BLUE,.24,13.2,-3); pool(15,4,RED,.17,-8,-17); pool(15,4,BLUE,.17,8,-17); pool(19,34,'#cdd8ff',.24,0,0);
   // 위층 관중석: 어둠 속에서 반짝이는 휴대폰 불빛
   const dark=paint(1024,256,(g,w,h)=>{ const k=g.createLinearGradient(0,0,0,h); k.addColorStop(0,'#04050a'); k.addColorStop(1,'#171a28'); g.fillStyle=k; g.fillRect(0,0,w,h); for(let y=14;y<h;y+=17) for(let x=(y%2)*6;x<w;x+=12){ const u=.25+.75*y/h; g.globalAlpha=(.25+R()*.35)*u; g.fillStyle=['#5a6080','#7a5560','#4f6a8c','#6d6a7c'][R()*4|0]; g.beginPath(); g.arc(x+R()*3,y+R()*3,4.2,0,7); g.fill(); } for(let j=0;j<150;j++){ g.globalAlpha=.5+R()*.5; g.fillStyle=['#ffffff','#dff0ff','#fff2cf'][R()*3|0]; g.beginPath(); g.arc(R()*w,R()*h,1+R()*1.4,0,7); g.fill(); } });
   face(64,16,{map:dark},0,11.6,-29.5,0,.5); for(const s of [-1,1]) face(64,16,{map:dark},s*25.5,11,-4,-s*q,.5); face(64,20,{map:dark},0,9.5,27,Math.PI,.3);
-  for(const y of [5.35]){ lit(RED,17,.16,.1,-8.5,y,-24.6); lit(BLUE,17,.16,.1,8.5,y,-24.6); lit(RED,.1,.16,30,-19.4,4.6,-4.5); lit(BLUE,.1,.16,30,19.4,4.6,-4.5); }
+  { const r='#8f2a24', b='#1f5f9c'; lit(r,17,.12,.1,-8.5,5.35,-24.6); lit(b,17,.12,.1,8.5,5.35,-24.6); lit(r,.1,.12,30,-19.4,4.6,-4.5); lit(b,.1,.12,30,19.4,4.6,-4.5); }
   // 매달린 큰 화면
   const scr=paint(1024,300,(g,w,h)=>{ g.fillStyle='#0a0c14'; g.fillRect(0,0,w,h); let k=g.createLinearGradient(0,0,w*.5,0); k.addColorStop(0,RED); k.addColorStop(1,'#ff443800'); g.fillStyle=k; g.fillRect(0,0,w/2,h); k=g.createLinearGradient(w,0,w*.5,0); k.addColorStop(0,BLUE); k.addColorStop(1,'#2f9bff00'); g.fillStyle=k; g.fillRect(w/2,0,w/2,h); g.fillStyle='#ffffff'; g.textAlign='center'; g.textBaseline='middle'; g.font='118px Jua,sans-serif'; g.fillText('스매시 테니스',w/2,h*.42); g.font='46px Jua,sans-serif'; g.fillText('BLACK ARENA',w/2,h*.8); });
-  B(15.4,4.7,.5,'#0c0e14',0,8.4,-23.7); face(15,4.4,{map:scr},0,8.4,-23.4);
+  B(15.4,4.7,.5,'#0c0e14',0,8.4,-23.7); face(15,4.4,{map:scr,color:'#9a9a9a'},0,8.4,-23.4);
   // 천장 트러스와 조명
   for(const z of [-16,-5,6]){ for(const y of [13,13.9]) B(36,.12,.12,'#3a3f4e',0,y,z); for(let x=-17;x<18;x+=2) B(.08,1.15,.08,'#3a3f4e',x,13.45,z).rotation.z=(x%4?-1:1)*.9; for(let x=-14;x<15;x+=4){ B(.7,.5,.5,'#14161d',x,12.6,z); lit('#f6f9ff',.5,.08,.38,x,12.32,z); } }
   for(const s of [-1,1]) B(.14,.14,40,'#3a3f4e',s*16,13.4,-4);
   // 천천히 움직이는 빛줄기. 공을 가리지 않게 코트 뒤쪽과 옆에만 둔다
   const ray=paint(8,128,(g,w,h)=>{ const k=g.createLinearGradient(0,0,0,h); k.addColorStop(0,'rgba(255,255,255,.9)'); k.addColorStop(.5,'rgba(255,255,255,.28)'); k.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=k; g.fillRect(0,0,w,h); }), cone=new THREE.CylinderGeometry(.12,1.5,15,18,1,true); cone.translate(0,-7.5,0);
-  [[-13,-16,RED],[-8,-17,'#ffffff'],[-3.5,-17,RED],[3.5,-17,BLUE],[8,-17,'#ffffff'],[13,-16,BLUE],[-15,-5,RED],[15,-5,BLUE]].forEach(([x,z,c],j)=>{ const g=add(new THREE.Group()), m=mesh(cone,new THREE.MeshBasicMaterial({map:ray,color:c,opacity:.3,side:THREE.DoubleSide,...ADD}),0,0,0,false); g.add(m); g.position.set(x,12.5,z); sc.userData.move.push(t=>g.rotation.set(-.12+Math.sin(t*.5+j)*.12,0,-Math.sign(x)*.1+Math.sin(t*.37+j*1.7)*.26)); });
+  [[-13,-16,RED],[-8,-17,'#ffffff'],[-3.5,-17,RED],[3.5,-17,BLUE],[8,-17,'#ffffff'],[13,-16,BLUE],[-15,-5,RED],[15,-5,BLUE]].forEach(([x,z,c],j)=>{ const g=add(new THREE.Group()), m=mesh(cone,new THREE.MeshBasicMaterial({map:ray,color:c,opacity:.2,side:THREE.DoubleSide,...ADD}),0,0,0,false); g.add(m); g.position.set(x,12.5,z); sc.userData.move.push(t=>g.rotation.set(-.12+Math.sin(t*.5+j)*.12,0,-Math.sign(x)*.1+Math.sin(t*.37+j*1.7)*.26)); });
   // 팀 소파와 작은 탁자
   for(const [s,c] of [[-1,'#c8342b'],[1,'#1f6fc4']]){ B(.95,.45,3.5,c,s*10.5,.42,-7.6); B(.3,.85,3.5,c,s*11,.75,-7.6); for(const z of [-9.4,-5.8]) B(.95,.62,.3,c,s*10.5,.55,z); B(.6,.4,.6,'#f2f4f8',s*10.4,.2,-4.9); B(.16,.36,.16,'#8fe6ff',s*10.4,.58,-4.9); }
   // 바닥 큰 글씨
