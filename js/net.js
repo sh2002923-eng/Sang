@@ -78,7 +78,7 @@ function lastHear(F,now){
   if(!F||F.k!==LINK.key||!netOn()||G.phase==='over'||G.phase==='menu'||G.paused) return; LINK.finAt||=now; if(now-LINK.finAt<3600) return;   // 보통은 이 안에 스스로 끝난다
   const n=i=>Math.round(num(F.s?.[i],0,9)), h=hubOn(), a=n(0), b=n(1); if(a===b) return; G.games=h?{[teamOf(0)]:a,[teamOf(1)]:b}:{p:b,o:a}; G.pts={p:0,o:0}; G.best=Math.max(G.best,Math.round(num(F.b,0,999)));
   if(h&&Array.isArray(F.t)) LINK.crew.forEach((q,i)=>{ q.won=Math.round(num(F.t[i]?.[0],0,200)); q.lost=Math.round(num(F.t[i]?.[1],0,200)); });
-  G.review=G.close=G.cine=G.wait=null; G.special=false; G.winner=G.games.p>G.games.o?'p':'o'; LINK.stop=false; $('ult').hidden=true; $('flash').style.opacity=0; placePeople(); finish();
+  G.review=G.close=G.cine=G.wait=null; G.special=false; G.winner=G.games.p>G.games.o?'p':'o'; LINK.stop=false; $('ult').hidden=true; document.body.classList.remove('cine'); $('flash').style.opacity=0; placePeople(); finish();
 }
 // ───────── 주고받기 ─────────
 function push(kind,data){ if(hubOn()){ if(!LINK.apply) hubPush(kind,data); } else if(netOn()&&!LINK.apply){ LINK.out.push([++LINK.eid,kind,data]); if(LINK.out.length>6) LINK.out.shift(); LINK.sent=0; } }

@@ -484,7 +484,7 @@ function bounce(){
   }
 }
 // 필살샷 장면이 나오는 동안 공은 멈춰 있지만, 친 사람 말고는 계속 움직여서 미리 자리를 잡을 수 있다
-// 이 화면에 그런 사람이 있으면 장면을 띠로 작게 보여 준다
+// 이 화면에 그런 사람이 있으면 장면 위에도 조이스틱과 버튼을 남겨 둔다
 const cutIn = () => !!G.cine&&crew().some(a=>a.me&&a!==G.cine.who);
 function stepCine(dt){
   for(const a of crew()){ if(a===G.cine.who) continue; if(a.remote) movePuppet(a,dt); else if(a.me) movePlayer(a,dt); else continue; a.run+=Math.hypot(a.vx,a.vy)*dt*2.6; a.yaw=lerp(a.yaw,a.dir,1-Math.exp(-16*dt)); }

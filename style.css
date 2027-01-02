@@ -364,4 +364,7 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 @media(max-width:480px){.touch #tools button{white-space:nowrap;padding:0 11px;font-size:14px;min-width:0}}
 @media(max-height:480px){#cards:has(.ult,.ult2){grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:6px}.skill .card span{font-size:13px;line-height:1.15;word-break:keep-all}}@media(max-width:759px) and (min-height:481px){#cards:has(.ult,.ult2){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 /* 세로 화면에서 고르는 단계에는 소리 버튼만: 나머지는 홈에 있고, 여기서는 카드를 가린다 */@media(max-width:759px) and (min-height:481px){.menu:not(.home) #tools button:not(#mute){display:none}}
-#ult.cut{bottom:auto;top:44%;padding:3px 10vw 5px;border-block-width:4px;transform:rotate(-2deg)}#ult.cut span{display:inline;font-size:16px;margin-right:10px}#ult.cut b{font-size:clamp(24px,4.4vw,46px);-webkit-text-stroke-width:6px}
+/* 상대 필살샷 장면: 화면 가득 나오지만 조이스틱과 치는 버튼은 남는다. 이름 띠는 손가락 위로 올린다 */
+.cine #hud{position:relative;z-index:4}.cine #hud *{visibility:hidden}.cine.touch #pad,.cine.touch #pad *,.cine.touch #right,.cine.touch #right *{visibility:visible}.cine.touch #ult{bottom:calc(200px + var(--sb))}
+@media(max-height:480px){.cine.touch #ult{bottom:4%;padding:4px 0 8px calc(4vw + 190px + var(--sl));border-block-width:5px}.cine.touch #ult b{font-size:42px}}
+.cine #board i{visibility:hidden!important}.cine #split{display:none}
