@@ -1,6 +1,6 @@
 // 동아리 이벤트 참가 등록. 둘이 한 팀이고, 이름과 비밀번호 네 자리로 어느 기기에서든 이어진다
 // 기록 서버(api/event)가 아직 없어서 꺼 둔다. 켜기 전에는 홈 화면에 아무것도 보이지 않는다
-const EVENT={on:false, title:'라파움 이벤트', call:async(act,data)=>{ const r=await fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({act,...data})}); return r.json(); }};
+const EVENT={on:false, title:'라품 이벤트', call:async(act,data)=>{ const r=await fetch('/api/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({act,...data})}); return r.json(); }};
 // me: 등록한 이름과 열쇠, team: 우리 팀. 비밀번호는 기기에 남기지 않고 서버가 준 열쇠만 남긴다
 let evMe=null, evTeam=null, evAt='start', evBusy=false, evSaid='';
 const EVERR={code:'참가 코드가 달라요. 톡방 공지를 확인해 주세요',taken:'이미 있는 이름이에요. 등록한 적이 있으면 「이미 등록했어요」를 눌러 주세요',pin:'이름이나 비밀번호가 달라요',wait:'여러 번 틀렸어요. 10분 뒤에 다시 해 주세요',team:'그런 팀 번호가 없어요',full:'이미 두 명이 모인 팀이에요',tname:'이미 있는 팀 이름이에요',net:'서버와 이어지지 않아요. 잠시 뒤에 다시 해 주세요'};
