@@ -1,10 +1,13 @@
 // 방 번호로 노트북들을 바로 잇는다. 여러 대면 모두 방장과만 이어진다 (로그인이 필요 없는 웹사이트용).
-// 처음 서로를 찾을 때만 PeerJS 공개 서버를 거치고, 그 뒤에는 WebRTC로 직접 주고받는다.
+// 처음 서로를 찾을 때만 우리 서버(api/peerjs)를 거치고, 그 뒤에는 WebRTC로 직접 주고받는다. 우리 서버가 쉬면 PeerJS 공개 서버를 쓴다.
 // 통신사나 와이파이가 직접 연결을 막으면 우리 중계(relay.js)로 넘어간다.
 // net.js가 쓰는 claude.ai의 room과 같은 모양(peers, presence, onPeers)으로 만든다.
 const P2P={prefix:'sang-smash-tennis-', options:{config:{sdpSemantics:'unified-plan',iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
   // 직접 이어지지 않을 때 거쳐 가는 PeerJS 공개 중계. UDP를 막는 인터넷을 위해 TCP 길도 같이 찾는다
   {urls:['eu-0','us-0'].flatMap(h=>['','?transport=tcp'].map(t=>`turn:${h}.turn.peerjs.com:3478${t}`)),username:'peerjs',credential:'peerjsp'}]}}};
+// 우리 서버가 켜져 있는지 물어본다. 방장과 손님이 같은 답을 받아야 같은 곳에서 만난다
+const ourPeer = async () => { if(!relayOk()) return false; try{ return (await (await fetch('/api/peerjs',{cache:'no-store',signal:AbortSignal.timeout?.(5000)})).json()).on===true; }catch{ return false; } };
+const peerOptions = own => own?{...P2P.options,host:location.hostname,port:+location.port||(location.protocol==='https:'?443:80),secure:location.protocol==='https:',path:'/api/'}:P2P.options;
 const useCode = () => !window.claude?.use;
 let peerLib=null;
 const loadPeer = () => peerLib||=new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='js/peerjs.min.js'; s.onload=ok; s.onerror=()=>{ peerLib=null; no(new Error('load')); }; document.head.append(s); });
@@ -12,20 +15,20 @@ const loadPeer = () => peerLib||=new Promise((ok,no)=>{ const s=document.createE
 // code가 없으면 새 방을 만들고, 있으면 그 방에 들어간다. 실패하면 이유를 담아 거절한다
 // 들어가는 쪽은 잠시 계속 다시 찾는다. 방장이 번호를 보내러 다른 앱에 가 있으면 그동안 방장 쪽이 멈춰 있기 때문이다
 async function openRoom(code,gone=()=>false,tell=()=>{}){
-  await loadPeer();
+  const [own]=await Promise.all([ourPeer(),loadPeer()]); let turn=0;
   const host=!code, from=Date.now(); let until=from+45000;
-  while(!host) try{ return await tryRoom(code,false); }catch(e){
+  while(!host) try{ return await tryRoom(code,false,turn++%3===2?!own&&await ourPeer():own); }catch(e){
     const busy=e.message==='busy', now=Date.now(); if(busy&&now-from<1.2e6) until=now+45000;      // 경기 중이면 끝날 때까지 기다린다
     if(gone()||!busy&&!['peer-unavailable','direct'].includes(e.message)||now>until) throw e; tell(e.message); await new Promise(r=>setTimeout(r,busy?5000:2000)); if(gone()) throw e; }
   for(let tries=0;tries<6;tries++){
     const num4=code||String(1000+Math.floor(Math.random()*9000));
-    try{ return await tryRoom(num4,host); }catch(e){ if(!(host&&e.message==='unavailable-id')) throw e; }
+    try{ return await tryRoom(num4,host,own); }catch(e){ if(!(host&&e.message==='unavailable-id')) throw e; }
   }
   throw new Error('unavailable-id');
 }
-function tryRoom(code,host){
+function tryRoom(code,host,own){
   return new Promise((ok,no)=>{
-    const peer=host?new Peer(P2P.prefix+code,P2P.options):new Peer(P2P.options);
+    const peer=host?new Peer(P2P.prefix+code,peerOptions(own)):new Peer(relayTicket(),peerOptions(own));
     // 늦은 데이터는 버리고 새 데이터만 보내는 통로. 기본 통로는 잃어버린 것을 다시 보내느라 뒤가 밀려서 핑이 튄다
     const FAST={negotiated:true,id:100,ordered:false,maxRetransmits:0};
     let conn=null, picked=null, mine={}, sent=0, done=false, lost=()=>{}; const drop=[], links=new Map();   // 이어진 노트북들
@@ -41,7 +44,7 @@ function tryRoom(code,host){
     let hid=0; const back=()=>{ if(document.hidden){ hid=Date.now(); return; } if(room.open) stayOn(true); if(host&&hid&&Date.now()-hid>4000&&!peer.destroyed&&!peer.disconnected) peer.disconnect(); hid=0; };
     document.addEventListener('visibilitychange',back);
     const wake=host&&(relayWake(),setInterval(()=>{ if(peer.destroyed) clearInterval(wake); else if(room.open&&!document.hidden) relayWake(); },20000));
-    const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); } };
+    const ready=()=>{ if(!done){ done=true; clearTimeout(timer); stayOn(true); ok(room); if(own&&!host) setTimeout(()=>{ if(!peer.destroyed&&!peer.disconnected) peer.disconnect(); },20000); } };   // 손님은 들어간 뒤에 길 찾는 서버가 필요 없어 놓아준다. 경기 연결은 그대로다
     const attach=c=>{
       const l={on:false,seen:0,p:{peer:c.peer,sameTab:false,kind:'viewer',presence:{},updatedAt:Date.now()}}; links.set(c,l); if(host) setTimeout(()=>{ if(!l.on) links.delete(c); },15000);
       const take=d=>{ if(!host&&!done&&c===picked&&d?.no) return fail(d.no==='play'?'busy':'full'); if(!links.has(c)||typeof d?.n!=='number'||d.n<=l.seen||typeof d.p!=='object'||!d.p) return; l.seen=d.n; l.p={...l.p,presence:d.p,updatedAt:Date.now()}; if(!host) ready(); if(LINK.room===room&&netOn()) netTick(); };   // 손님은 방장의 첫 소식을 받아야 들어간 것으로 친다
