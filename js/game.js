@@ -252,7 +252,7 @@ function trySwing(a){
   if(on>1.72+.11*total('rng',a)||b.z>(over?3.2:2.7)){ s.why='공이 너무 멀어요'; return; }
   // err > 0: 일찍 휘두름, err < 0: 늦게 휘두름
   const err=s.t-CONTACT-dy/v, e=Math.abs(err), k=(rival()?.88:L().win)*(.88+.04*total('tec',a))*(style==='slice'?1.35:style==='volley'?1.2:1), q=e<.045*k?0:e<.095*k?1:2, m=aim(a);
-  G.by=a; s.hit=true; s.style=style; G.isServe=false;
+  G.by=a; a.lastHit=style; s.hit=true; s.style=style; G.isServe=false;
   const pull=err*10/k*(s.kind==='fore'?-1:1);                    // 빠르면 당겨지고 늦으면 밀린다
   const sp=a.gauge>=100&&q<2, ult=ULTS[a.ult], foe=team(other(a.team))[0]; G.special=sp?ult.fx:false;
   G.fx.push({k:sp?'special':q&&!over?'hit':'star',c:racketSkin(a.look,RACKETS[a.racket]).a,...pos()});

@@ -14,7 +14,7 @@ const tagName=a=>a.nick||botName(a.look);
 
 // ───────── 경기 안의 성적 ─────────
 // 점수를 따낸 마지막 공은 결정구, 아웃이나 네트로 준 점수는 실수
-function tally(winner){ const a=G.by; if(!a||!crew().includes(a)) return; a.team===winner?a.won++:a.lost++; }
+function tally(winner){ featPoint(winner); const a=G.by; if(!a||!crew().includes(a)) return; a.team===winner?a.won++:a.lost++; }
 const shine=(w,e)=>w*2-e;                                       // 경기 점수
 const standing=()=>crew().map(a=>({name:tagName(a),human:!!a.nick,win:(a.team==='p')===(G.games.p>G.games.o),w:a.won,e:a.lost})).sort((a,b)=>shine(b.w,b.e)-shine(a.w,a.e)||b.win-a.win);
 
@@ -33,7 +33,7 @@ try{ const s=JSON.parse(localStorage.getItem('tennis-log')||'{}'); LEVELS.forEac
 const shareLog=()=>LOG.list.slice(-20);                          // 대기실에서 서로 나누는 최근 기록
 function hearLog(id,g){ if(!Array.isArray(g?.rk)) return; const sig=g.rk.length+':'+g.rk.map(r=>r?.k).join(); if(heardLog[id]===sig) return; heardLog[id]=sig; mergeLog(g.rk); }
 function saveMatch(){
-  const T=standing(), H=T.filter(r=>r.human), won=G.games.p>G.games.o;
+  featMatch(); const T=standing(), H=T.filter(r=>r.human), won=G.games.p>G.games.o;
   if(rival()){ if(H.length>1) mergeLog([{k:netOn()?LINK.key:`h${Date.now()}-${Math.floor(Math.random()*1e6)}`,t:Math.round(Date.now()/60000),p:H.map(r=>[r.name,r.win?1:0,r.w,r.e])}]); }
   else{ LOG.solo[G.level][won?0:1]++; saveLog(); }
 }

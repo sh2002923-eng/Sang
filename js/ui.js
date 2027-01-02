@@ -57,13 +57,14 @@ function showInfo(){
 function openStep(n){
   step3=n; const s=now(), look=!!s.part, dots=s.part&&(s.part.free||s.part.k==='skin'); $('menu').classList.toggle('dress',look); $('menu').classList.toggle('skill',!!s.skill); $('menu').classList.toggle('kind',!!s.kind); $('wearT').innerHTML=tabs().map(p=>`<button data-w="${p.k}">${p.tab}</button>`).join(''); demoP=s.who||1;
   $('cards').style.gridTemplateColumns=`repeat(${s.cols},minmax(0,1fr))`;
-  $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${hueOf(s,it.c)}" aria-label="${it.name}">${it.c?'':'원래'}</button>`:`<button class="card ${s.key}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
+  $('cards').innerHTML=s.list.map((it,i)=>dots?`<button class="card dot" data-i="${i}" style="--c:${hueOf(s,it.c)}" aria-label="${it.name}">${it.c?'':'원래'}</button>`:`<button class="card ${s.key}${s.part&&lockOf(s.part,i)?' lock':''}" data-i="${i}" style="--c:${s.bg[i%s.bg.length]}" ${look?`aria-label="${it.name}"`:''} ${taken(s,i)?'disabled':''}><img alt="" src="${cardPic(s,i)}">${look?'':`<span>${it.name}${taken(s,i)?' (키보드용)':''}</span>`}</button>`).join('')
     +(s.part?.free?`<label class="card dot any" aria-label="색 직접 고르기"><input type="color" id="anyC" value="${hueOf(s,myLook(s)[s.part.at])}">직접</label>`:'');
   $('back').textContent=homeStop&&looking()||n===0?staying()?'나가기':'홈':'뒤로'; $('next').textContent=homeStop?looking()?'다음: 라켓 꾸미기':'꾸미기 완료':n===flow().length-1?staying()?'준비 완료!':online()?useCode()?'방 만들기':buddy()+' 찾기':'경기 시작!':'결정'; showInfo(); showDemo();
 }
 function setPart(s,v){ const k=s.who===2?'look2':'look'; PICK[k]=partSet(s.part,PICK[k],v); showInfo(); showDemo(); savePick(); }
 function choose(i,dir=1){
-  const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n; if(picked(s)!==i) sound('move');
+  const s=now(), n=s.list.length; i=(i+n)%n; if(taken(s,i)) i=(i+dir+n)%n;
+  if(s.part){ if(dir===0){ const f=lockOf(s.part,i); if(f){ sound('back'); $('iN').textContent=s.list[i].name; $('iT').textContent=`도전 과제 「${f.name}」 선물이에요. ${f.note} (${featAt(f)}/${f.goal})`; return; } } else for(let k=0;k<n&&lockOf(s.part,i);k++) i=(i+dir+n)%n; } if(picked(s)!==i) sound('move');
   if(s.part){ setPart(s,partValue(s.part,i)); return; }
   PICK[s.key]=i; showInfo(); if(s.who) showDemo(i%2?'back':'fore'); savePick();
 }
@@ -81,7 +82,7 @@ function pickLevel(d){
 }
 function begin(){
   leaveHome(); audioOn(); $('menu').hidden=$('end').hidden=true; $('hud').hidden=true; $('pause').hidden=false; for(const id of ['keyB','recB','fullB']) if($(id)) $(id).hidden=true; document.body.classList.remove('menu'); document.activeElement.blur();
-  newMatch(); dressMatch(); labelKeys(); freshQ(); counted=''; count('play');
+  newMatch(); dressMatch(); labelKeys(); freshQ(); counted=''; count('play'); featStart();
 }
 function dressMatch(){
   const court=netOn()?LINK.court:PICK.court; enterCourt(court); document.body.style.setProperty('--out',['#cb5a30','#32278b','#8ea56c','#5b9560'][court]);   // 화면 밖 띠도 코트 바닥색으로
@@ -143,7 +144,7 @@ function frame(now){
 const onButton=()=>document.activeElement?.tagName==='BUTTON';
 addEventListener('keydown',e=>{
   if(!$('keysP').hidden){ setKey(e); return; }
-  if(!$('recP').hidden||!$('appP').hidden||!$('diaP').hidden){ if(e.code==='Escape'){ closeRecord(); closeDiary(); $('appP').hidden=true; } return; }
+  if(!$('recP').hidden||!$('appP').hidden||!$('diaP').hidden||!$('featP').hidden){ if(e.code==='Escape'){ closeFeats(); closeRecord(); closeDiary(); $('appP').hidden=true; } return; }
   if(e.ctrlKey||e.metaKey||e.altKey) return; const c=e.code;
   if(!$('lobby').hidden){ if(c==='Escape') cancelLobby(); else if(!$('room4').hidden){ const t={KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1}[c]; if(t!==undefined&&!e.repeat) askTeam(t); } return; }
   if(atHome){ if((c==='Space'||c==='Enter')&&!onButton()&&!e.repeat){ e.preventDefault(); $('homeGo').onclick(); } return; }
@@ -167,7 +168,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) setPause(
 // 크기가 정말 바뀌었을 때만 맞춘다. 눕힌 뒤 늦게 바뀌는 폰이 있어서 조금 뒤에 한 번씩 더 본다
 const refit=()=>{ if(innerHeight!==seenH||(innerWidth!==seenW&&!strip.on)) resize(); };
 addEventListener('resize',refit); addEventListener('orientationchange',()=>{ setTimeout(()=>{ stripEnd(); setTimeout(resize,150); },300); for(const t of [100,1000,1600]) setTimeout(refit,t); });
-$('cards').onclick=e=>{ const b=e.target.closest('button.card'); if(b){ audioOn(); choose(+b.dataset.i); b.blur(); } };
+$('cards').onclick=e=>{ const b=e.target.closest('button.card'); if(b){ audioOn(); choose(+b.dataset.i,0); b.blur(); } };
 $('next').onclick=e=>{ e.currentTarget.blur(); confirmStep(); }; $('back').onclick=e=>{ e.currentTarget.blur(); goBack(); };
 $('homeGo').onclick=()=>{ audioOn(); sound('ok'); openMenu(0); document.activeElement.blur(); };
 $('homeJoin').hidden=!useCode(); $('homeJoin').onclick=()=>$('join').onclick();

@@ -37,7 +37,7 @@ function drawAward(dt,t){
     q.pose({...a,vx:0,vy:0,swing:null,toss:false,prep:0,ready:null,mood:win?award.pair?'heart':cup?'champ':'cheer':i?'wail':'cry'},t+(i||0)*.7+(cup?0:x),0); if(cup) A.cup.position.set(.5,1.6+j,-.12);
   }
   if((A.next-=dt)<0&&!calm){ A.next=1.1; G.fx.push({k:'party',x:A.mid,y:AWZ,z:0,w:A.wide}); }
-  if((A.look-=dt)<0){ A.look=.4; A.room=awardRoom(); }
+  if((A.look-=dt)<0||!A.room){ A.look=.4; A.room=awardRoom(); }
   const R=A.room, ppu=Math.min(R.w/A.wide,R.h/(A.film?5.6:3.85),185), c=awardCam, dist=H/ppu/(2*Math.tan(c.fov*Math.PI/360)); c.aspect=W/H;
   c.position.set(A.mid+(calm?0:Math.sin(t*.35)*.35),2.3,AWZ+dist); c.lookAt(A.mid,A.film?2.3:1.58,AWZ); c.setViewOffset(W,H,W/2-(R.x+R.w/2),H/2-(R.y+R.h/2),W,H); c.updateProjectionMatrix();
   updateFx(dt,t); sceneNow.userData.crowd(t,G.hype); sceneNow.userData.move.forEach(f=>f(t)); $('split').hidden=true; eyes[1].on=false; drawLabels(false,c.fov);

@@ -335,3 +335,13 @@ html.strip #c{position:absolute;top:0;left:0!important}html.strip *{touch-action
 /* 안내판: 눕힌 폰에서는 위쪽 버튼 바로 왼쪽에 선다 */
 #call small{text-wrap:balance}
 @media(max-height:480px){.touch #call{left:auto;right:calc(236px + var(--sr));translate:0 0;top:calc(12px + var(--st));max-width:min(300px,max(146px,100vw - 430px));word-break:keep-all}}
+/* 도전 과제 */
+#featP{z-index:5}#featP>div{width:min(820px,100%)}#featL{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.feat{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;background:#f0f5ff;border-radius:16px;padding:8px 12px 8px 8px;word-break:keep-all}.feat img{width:72px;height:72px;border-radius:12px;background:#d6e9ff;object-fit:contain}.feat h3{font-weight:400;font-size:18px;margin:0;line-height:1.2}.feat p{margin:0 0 5px!important;font-size:14px;line-height:1.3;color:#5a648c}.feat small{font-size:13px;color:#5a648c}.feat em{font-style:normal;font-size:15px;color:#5a648c}
+.fbar{height:8px;border-radius:9px;background:#d9e2f5;overflow:hidden}.fbar i{display:block;height:100%;background:var(--sky);border-radius:9px}.feat.ok{background:#fff1b8}.feat.ok img{background:#ffe07a}.feat.ok .fbar i{background:#ffb400}.feat.ok em{color:#9a6200}
+#featT{position:fixed;z-index:6;left:50%;bottom:calc(20px + var(--sb));translate:-50% 0;background:var(--sun);border-radius:20px;padding:9px 24px 10px;font-size:20px;text-align:center;box-shadow:0 5px 0 var(--shade);pointer-events:none;width:max-content;max-width:calc(100vw - 28px);line-height:1.25;word-break:keep-all;animation:featIn .35s var(--pop) both}@media(orientation:portrait){#featT{bottom:auto;top:27%}@keyframes featIn{from{opacity:0;transform:scale(.7)}}}#featT b{font-weight:400;color:#c22a1f}#featT small{display:block;font-size:15px}@keyframes featIn{from{transform:translateY(90px)}}
+.card.lock{position:relative}.card.lock img{filter:grayscale(.75) opacity(.5)}.card.lock::after{content:'잠김';position:absolute;right:4px;bottom:4px;background:var(--ink);color:#fff;border-radius:99px;font-size:12px;padding:1px 8px}
+#homeFeat b{font-weight:400;color:#d2382c}
+@media(max-width:620px){#featL{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:480px){#homeRow button{padding:0 6px!important}#homeJoin span{display:none}#featT{bottom:calc(8px + var(--sb));font-size:17px;padding:6px 18px 7px}#featT small{font-size:13px}.feat,.feat img{min-height:0}.feat{grid-template-columns:56px minmax(0,1fr) auto}.feat img{width:56px;height:56px}}
+#tools #fullB.kakao{background:var(--sun)}

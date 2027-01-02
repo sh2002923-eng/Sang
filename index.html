@@ -44,7 +44,7 @@
 <section id="home" hidden><button id="diaB" aria-label="개발일지 열기"></button><div>
   <h1><span>스매시</span> <span>테니스</span></h1><p id="homeN"></p>
   <button class="go" id="homeGo">경기하기</button>
-  <div id="homeRow"><button id="homeJoin" hidden>방 번호로 들어가기</button><button id="homeDress">꾸미기</button></div>
+  <div id="homeRow"><button id="homeJoin" hidden>방 <span>번호로 </span>들어가기</button><button id="homeDress">꾸미기</button><button id="homeFeat"></button></div>
 </div></section>
 <section id="menu">
   <header><h1 id="mT">스매시 테니스</h1><ol id="steps"></ol></header>
@@ -87,6 +87,11 @@
   <h2>개발일지</h2><div id="diaL"></div><p id="diaN">더 좋은 게임을 만들려고 방문 수와 경기 수를 이름 없이 세고 있어요.</p>
   <button class="go" id="diaOk">닫기</button>
 </div></section>
+<section class="panel" id="featP" hidden><div>
+  <h2>도전 과제</h2><p>하나 깰 때마다 꾸미기 선물을 받아요. 기록은 이 기기에 남아요.</p><div id="featL"></div>
+  <button class="go" id="featOk">닫기</button>
+</div></section>
+<div id="featT" role="status" hidden></div>
 <section class="panel" id="appP" hidden><div>
   <h2>전체 화면으로 하기</h2>
   <p>아이폰은 인터넷 창에서 전체 화면이 안 돼요. 홈 화면에 추가하면 주소창 없이 앱처럼 열려요.</p>
@@ -124,6 +129,7 @@
 <script src="js/relay.js"></script>
 <script src="js/p2p.js"></script>
 <script src="js/record.js"></script>
+<script src="js/feats.js"></script>
 <script src="js/screen.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/talk.js"></script>
